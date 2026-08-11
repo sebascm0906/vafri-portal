@@ -329,7 +329,15 @@
       state.inventory.loaded = inventoryTotal();
       state.inventory.label = `${state.inventory.loaded} piezas disponibles`;
     };
-    const escapeHtmlAttribute = (value) => String(value).replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
+    const escapeHtmlText = (value) => String(value).replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
+    const escapeHtmlAttribute = escapeHtmlText;
+    const recalculateCreditStatus = (customer) => {
+      customer.creditStatus = customer.documents.some((document) => document.days > 60)
+        ? 'blocked'
+        : customer.documents.some((document) => document.days >= 30)
+          ? 'attention'
+          : 'current';
+    };
 
     const navigation = (current) => `
       <nav class="bottom-nav" aria-label="Navegación principal">
@@ -443,7 +451,7 @@
       const customer = selectedCustomer();
       const collection = state.collection;
       if (collection.receipt && collection.receipt.customerId === customer.id) {
-        return layout('customers', `<button class="back-link" type="button" data-nav="client">← ${customer.name}</button>${header('Cobros', 'Comprobante')}<div class="card receipt"><strong>Comprobante ${collection.receipt.folio}</strong><p>${collection.receipt.note} · ${money(collection.receipt.amount)}</p><p>Método: ${collection.receipt.method === 'cash' ? 'Efectivo' : 'Transferencia'}</p>${collection.receipt.reference ? `<p>Referencia: ${collection.receipt.reference}</p>` : ''}<p>Saldo restante: ${money(customer.balance)}</p></div><button class="primary-action" type="button" data-action="new-collection">Registrar otro cobro</button>`);
+        return layout('customers', `<button class="back-link" type="button" data-nav="client">← ${customer.name}</button>${header('Cobros', 'Comprobante')}<div class="card receipt"><strong>Comprobante ${collection.receipt.folio}</strong><p>${collection.receipt.note} · ${money(collection.receipt.amount)}</p><p>Método: ${collection.receipt.method === 'cash' ? 'Efectivo' : 'Transferencia'}</p>${collection.receipt.reference ? `<p>Referencia: ${escapeHtmlText(collection.receipt.reference)}</p>` : ''}<p>Saldo restante: ${money(customer.balance)}</p></div><button class="primary-action" type="button" data-action="new-collection">Registrar otro cobro</button>`);
       }
       const note = customer.documents.find((document) => document.note === collection.note) || customer.documents[0];
       if (!note) return layout('customers', `<button class="back-link" type="button" data-nav="client">← ${customer.name}</button>${header('Cobros', 'Cobrar saldo')}<div class="card receipt"><strong>Sin notas pendientes</strong><p>Este cliente no tiene saldo vencido por cobrar.</p></div>`);
@@ -502,20 +510,38 @@
       }
       if (control.dataset.action === 'confirm-sale') {
         const customer = selectedCustomer();
-        const cart = cartFor(customer.id);
-        const lines = state.products.filter((product) => cart[product.id]).map((product) => ({ id: product.id, name: product.name, quantity: cart[product.id], total: cart[product.id] * product.prices[customer.id] }));
-        if (!lines.length) {
+        const cart = state.carts[customer.id];
+        if (!creditPolicy(customer).allowSale) {
+          renderScreen('client');
+          return;
+        }
+        if (!cart || !Object.keys(cart).length) {
           state.saleNotice = 'Agrega al menos un producto para confirmar la venta.';
           renderScreen('sale');
           return;
         }
-        const subtotal = lines.reduce((total, line) => total + line.total, 0);
-        lines.forEach((line) => { state.products.find((product) => product.id === line.id).stock -= line.quantity; });
+        const lines = Object.entries(cart).map(([productId, quantity]) => {
+          const product = state.products.find((item) => item.id === productId);
+          const otherReserved = Object.entries(state.carts).reduce((total, [customerId, otherCart]) => {
+            const reserved = Number(otherCart[productId]);
+            return customerId === String(customer.id) ? total : total + (Number.isInteger(reserved) && reserved > 0 ? reserved : 0);
+          }, 0);
+          const available = product ? product.stock - otherReserved : 0;
+          return { product, quantity: Number(quantity), available };
+        });
+        if (lines.some((line) => !line.product || !Number.isInteger(line.quantity) || line.quantity <= 0 || line.quantity > line.available)) {
+          state.saleNotice = 'Sin existencias suficientes para confirmar la venta.';
+          renderScreen('sale');
+          return;
+        }
+        const saleLines = lines.map((line) => ({ id: line.product.id, name: line.product.name, quantity: line.quantity, total: line.quantity * line.product.prices[customer.id] }));
+        const subtotal = saleLines.reduce((total, line) => total + line.total, 0);
+        saleLines.forEach((line) => { state.products.find((product) => product.id === line.id).stock -= line.quantity; });
         delete state.carts[customer.id];
         refreshInventory();
         const total = subtotal * (1 - state.requestedDiscount / 100);
         state.metrics.sales += total;
-        state.delivery = { customerId: customer.id, folio: `VTA-${18370 + state.metrics.sales}`, lines, total, signature: false, printer: 'Lista' };
+        state.delivery = { customerId: customer.id, folio: `VTA-${18370 + state.metrics.sales}`, lines: saleLines, total, signature: false, printer: 'Lista' };
         state.requestedDiscount = 0;
         state.saleNotice = '';
         renderScreen('delivery');
@@ -547,6 +573,7 @@
       }
       if (control.dataset.action === 'select-payment-method') {
         state.collection.method = control.dataset.paymentMethod;
+        if (state.collection.method === 'cash') state.collection.transferReference = '';
         state.collection.error = '';
         renderScreen('collections');
       }
@@ -573,7 +600,8 @@
         state.metrics.collections += amount;
         if (document.amount === 0) customer.documents = customer.documents.filter((note) => note !== document);
         customer.overdueDocuments = customer.documents.length;
-        state.collection.receipt = { customerId: customer.id, folio: `COB-${18400 + state.metrics.collections}`, note: document.note, amount, method: state.collection.method, reference: state.collection.transferReference.trim() };
+        recalculateCreditStatus(customer);
+        state.collection.receipt = { customerId: customer.id, folio: `COB-${18400 + state.metrics.collections}`, note: document.note, amount, method: state.collection.method, reference: state.collection.method === 'transfer' ? state.collection.transferReference.trim() : '' };
         state.collection.error = '';
         renderScreen('collections');
       }

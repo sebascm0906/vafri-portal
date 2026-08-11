@@ -214,3 +214,72 @@ test('collections record cash and require a reference for transfers', async () =
   assert.match(runtime.app.innerHTML, /Método: Transferencia/);
   assert.match(runtime.app.innerHTML, /SPEI-88421/);
 });
+
+test('transfer references are rendered as text in a receipt', async () => {
+  const runtime = await createAppRuntime();
+  runtime.state.selectedCustomerId = 2;
+  runtime.listeners.click(eventFor({ action: 'new-collection' }));
+  runtime.listeners.click(eventFor({ action: 'select-payment-method', paymentMethod: 'transfer' }));
+  runtime.listeners.input({ target: { matches: (selector) => selector === '[data-transfer-reference]', value: '<img src=x onerror=alert(1)>' } });
+  runtime.listeners.click(eventFor({ action: 'confirm-collection' }));
+
+  assert.match(runtime.app.innerHTML, /&lt;img src=x onerror=alert\(1\)&gt;/);
+  assert.doesNotMatch(runtime.app.innerHTML, /<img src=x onerror=alert\(1\)>/);
+});
+
+test('forged sale confirmations cannot bypass credit policy or reduce stock', async () => {
+  const runtime = await createAppRuntime();
+  runtime.state.selectedCustomerId = 4;
+  runtime.state.carts[4] = { 'aceite-20w50': 1 };
+  const stockBefore = runtime.state.products.find((product) => product.id === 'aceite-20w50').stock;
+
+  runtime.listeners.click(eventFor({ action: 'confirm-sale' }));
+
+  assert.equal(runtime.state.screen, 'client');
+  assert.equal(runtime.state.products.find((product) => product.id === 'aceite-20w50').stock, stockBefore);
+});
+
+test('forged oversized carts cannot produce negative inventory', async () => {
+  const runtime = await createAppRuntime();
+  runtime.state.selectedCustomerId = 1;
+  runtime.state.carts[1] = { 'aceite-20w50': 99 };
+  const stockBefore = runtime.state.products.find((product) => product.id === 'aceite-20w50').stock;
+
+  runtime.listeners.click(eventFor({ action: 'confirm-sale' }));
+
+  assert.equal(runtime.state.screen, 'sale');
+  assert.equal(runtime.state.products.find((product) => product.id === 'aceite-20w50').stock, stockBefore);
+  assert.match(runtime.app.innerHTML, /Sin existencias suficientes/);
+});
+
+test('collections recalculate blocked credit after partial and full payment', async () => {
+  const partialRuntime = await createAppRuntime();
+  partialRuntime.state.selectedCustomerId = 4;
+  partialRuntime.listeners.click(eventFor({ action: 'new-collection' }));
+  partialRuntime.listeners.input({ target: { matches: (selector) => selector === '[data-collection-amount]', value: '100' } });
+  partialRuntime.listeners.click(eventFor({ action: 'confirm-collection' }));
+  assert.equal(partialRuntime.state.customers.find((customer) => customer.id === 4).creditStatus, 'blocked');
+
+  const fullRuntime = await createAppRuntime();
+  fullRuntime.state.selectedCustomerId = 4;
+  fullRuntime.listeners.click(eventFor({ action: 'new-collection' }));
+  fullRuntime.listeners.click(eventFor({ action: 'confirm-collection' }));
+  fullRuntime.listeners.click(eventFor({ action: 'new-collection' }));
+  fullRuntime.listeners.click(eventFor({ action: 'confirm-collection' }));
+  const customer = fullRuntime.state.customers.find((item) => item.id === 4);
+  assert.equal(customer.documents.length, 0);
+  assert.equal(customer.creditStatus, 'current');
+});
+
+test('switching a transfer back to cash clears its reference and receipt', async () => {
+  const runtime = await createAppRuntime();
+  runtime.state.selectedCustomerId = 2;
+  runtime.listeners.click(eventFor({ action: 'new-collection' }));
+  runtime.listeners.click(eventFor({ action: 'select-payment-method', paymentMethod: 'transfer' }));
+  runtime.listeners.input({ target: { matches: (selector) => selector === '[data-transfer-reference]', value: 'SPEI-SECRET' } });
+  runtime.listeners.click(eventFor({ action: 'select-payment-method', paymentMethod: 'cash' }));
+  assert.equal(runtime.state.collection.transferReference, '');
+  runtime.listeners.click(eventFor({ action: 'confirm-collection' }));
+  assert.match(runtime.app.innerHTML, /Método: Efectivo/);
+  assert.doesNotMatch(runtime.app.innerHTML, /SPEI-SECRET|Referencia:/);
+});
