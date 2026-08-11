@@ -369,3 +369,76 @@ test('client application enforces required fields and submits only an En revisi�
   assert.match(runtime.app.innerHTML, /En revisión/);
   assert.doesNotMatch(runtime.app.innerHTML, /Refacciones El Faro/);
 });
+
+test('offline sales stay En cola until Sincronizar ahora drains them after reconnecting', async () => {
+  const runtime = await createAppRuntime();
+  runtime.renderScreen('home');
+  assert.match(runtime.app.innerHTML, /Conectado/);
+
+  runtime.listeners.click(eventFor({ action: 'toggle-connection' }));
+  assert.equal(runtime.state.connection.online, false);
+  assert.match(runtime.app.innerHTML, /Sin conexión/);
+
+  runtime.state.selectedCustomerId = 1;
+  runtime.state.carts[1] = { 'aceite-20w50': 1 };
+  runtime.listeners.click(eventFor({ action: 'confirm-sale' }));
+  assert.equal(runtime.state.operationQueue.length, 1);
+  assert.equal(runtime.state.operationQueue[0].type, 'Venta');
+  assert.equal(runtime.state.operationQueue[0].status, 'En cola');
+  assert.equal(runtime.state.delivery.syncStatus, 'En cola');
+
+  runtime.renderScreen('home');
+  assert.match(runtime.app.innerHTML, /Pendientes por sincronizar: 1/);
+  runtime.listeners.click(eventFor({ action: 'toggle-connection' }));
+  assert.match(runtime.app.innerHTML, /Conectado/);
+  runtime.listeners.click(eventFor({ nav: 'sync' }));
+  assert.match(runtime.app.innerHTML, /Sincronizar ahora/);
+  runtime.listeners.click(eventFor({ action: 'sync-now' }));
+
+  assert.equal(runtime.state.operationQueue.length, 0);
+  assert.equal(runtime.state.delivery.syncStatus, 'Enviado');
+  assert.match(runtime.app.innerHTML, /0 movimientos pendientes/);
+});
+
+test('offline collections, loads, and customer applications are each added to the operations queue', async () => {
+  const runtime = await createAppRuntime();
+  runtime.listeners.click(eventFor({ action: 'toggle-connection' }));
+
+  runtime.state.selectedCustomerId = 2;
+  runtime.listeners.click(eventFor({ action: 'new-collection' }));
+  runtime.listeners.click(eventFor({ action: 'confirm-collection' }));
+  assert.equal(runtime.state.collection.receipt.syncStatus, 'En cola');
+
+  runtime.listeners.click(eventFor({ action: 'receive-load' }));
+  runtime.listeners.input({ target: { matches: (selector) => selector === '[data-load-quantity="aceite-20w50"]', value: '1' } });
+  runtime.listeners.click(eventFor({ action: 'confirm-load' }));
+  assert.equal(runtime.state.loadReceipt.syncStatus, 'En cola');
+
+  runtime.listeners.click(eventFor({ action: 'new-client-request' }));
+  for (const [selector, value] of [
+    ['[data-client-business-name]', 'Refacciones En Cola'],
+    ['[data-client-contact]', 'Ana Torres'],
+    ['[data-client-rfc]', 'COL010203AB1'],
+    ['[data-client-address]', 'Av. Marina 77'],
+    ['[data-client-location]', '19.4326, -99.1332'],
+    ['[data-client-price-list]', 'Mayoreo Centro'],
+    ['[data-client-evidence]', 'Fachada'],
+  ]) runtime.listeners.input({ target: { matches: (candidate) => candidate === selector, value } });
+  runtime.listeners.click(eventFor({ action: 'submit-client-request' }));
+
+  assert.equal(runtime.state.clientRequests[0].syncStatus, 'En cola');
+  assert.deepEqual(Array.from(runtime.state.operationQueue, (operation) => operation.type), ['Cobro', 'Carga', 'Solicitud de alta']);
+  runtime.renderScreen('more');
+  assert.match(runtime.app.innerHTML, /Pendientes por sincronizar: 3/);
+});
+
+test('printer En cola is independent from the main offline operations queue', async () => {
+  const runtime = await createAppRuntime();
+  runtime.state.selectedCustomerId = 1;
+  runtime.state.carts[1] = { 'aceite-20w50': 1 };
+  runtime.listeners.click(eventFor({ action: 'confirm-sale' }));
+  runtime.listeners.click(eventFor({ action: 'queue-print' }));
+
+  assert.equal(runtime.state.delivery.printer, 'En cola');
+  assert.equal(runtime.state.operationQueue.length, 0);
+});
