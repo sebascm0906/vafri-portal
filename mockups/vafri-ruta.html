@@ -314,6 +314,8 @@
     const selectedCustomer = () => state.customers.find((customer) => customer.id === state.selectedCustomerId);
     const creditPolicy = (customer) => creditPolicies[customer.creditStatus];
     const cartFor = (customerId) => state.carts[customerId] || (state.carts[customerId] = {});
+    const totalReserved = (productId) => Object.values(state.carts).reduce((total, cart) => total + (cart[productId] || 0), 0);
+    const escapeHtmlAttribute = (value) => String(value).replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 
     const navigation = (current) => `
       <nav class="bottom-nav" aria-label="Navegación principal">
@@ -367,7 +369,7 @@
       const search = state.customerSearch.trim().toLocaleLowerCase('es-MX');
       const customers = state.customers.filter((customer) => `${customer.name} ${customer.address}`.toLocaleLowerCase('es-MX').includes(search));
       return layout('customers', `${header('Clientes', 'Directorio de clientes')}
-        <label class="form-field">Buscar cliente<input data-customer-search value="${state.customerSearch}" placeholder="Nombre o dirección"></label>
+        <label class="form-field">Buscar cliente<input data-customer-search value="${escapeHtmlAttribute(state.customerSearch)}" placeholder="Nombre o dirección"></label>
         <div class="customer-list">${customers.map((customer) => `<button class="customer-row" type="button" data-customer-id="${customer.id}"><strong>${customer.name}</strong><small>${customer.address}</small></button>`).join('') || '<div class="placeholder">No encontramos clientes con esa búsqueda.</div>'}</div>`);
     }
 
@@ -395,8 +397,8 @@
       const total = subtotal * (1 - state.requestedDiscount / 100);
       const products = state.products.map((product) => {
         const quantity = cart[product.id] || 0;
-        const available = product.stock - quantity;
-        return `<div class="product-row"><span><strong>${product.name}</strong><p>${product.presentation}</p><small>Lista: ${money(product.prices[customer.id])} · Disponibles: ${available}</small>${available === 0 ? '<small class="sale-error">Sin existencias suficientes</small>' : ''}</span><span class="quantity-control" aria-label="Cantidad de ${product.name}"><button type="button" data-product-id="${product.id}" data-product-change="-1" ${quantity === 0 ? 'disabled' : ''}>−</button><span>${quantity}</span><button type="button" data-product-id="${product.id}" data-product-change="1" ${available === 0 ? 'disabled' : ''}>+</button></span></div>`;
+        const available = product.stock - totalReserved(product.id);
+        return `<div class="product-row"><span><strong>${product.name}</strong><p>${product.presentation}</p><small>Lista: ${money(product.prices[customer.id])} · Disponibles: ${available}</small>${available === 0 ? '<small class="sale-error">Sin existencias suficientes</small>' : ''}</span><span class="quantity-control" aria-label="Cantidad de ${product.name}"><button aria-label="Reducir ${product.name}" type="button" data-product-id="${product.id}" data-product-change="-1" ${quantity === 0 ? 'disabled' : ''}>−</button><span>${quantity}</span><button aria-label="Agregar ${product.name}" type="button" data-product-id="${product.id}" data-product-change="1" ${available === 0 ? 'disabled' : ''}>+</button></span></div>`;
       }).join('');
       return layout('customers', `<button class="back-link" type="button" data-nav="client">← ${customer.name}</button>${header('Nueva venta', 'Productos de la unidad')}
         <div class="credit-banner credit-banner--${policy.className}" data-credit-status="${customer.creditStatus}"><strong>${policy.label}</strong><p>Lista de precios asignada a ${customer.name}.</p></div>
@@ -469,7 +471,7 @@
         const current = cart[product.id] || 0;
         const next = current + Number(control.dataset.productChange);
         state.saleNotice = '';
-        if (next > product.stock) state.saleNotice = 'Sin existencias suficientes para agregar otra unidad.';
+        if (Number(control.dataset.productChange) > 0 && totalReserved(product.id) >= product.stock) state.saleNotice = 'Sin existencias suficientes para agregar otra unidad.';
         else if (next <= 0) delete cart[product.id];
         else cart[product.id] = next;
         renderScreen('sale');
