@@ -8,6 +8,7 @@ const mockupPath = new URL('../mockups/vafri-ruta.html', import.meta.url);
 async function createAppRuntime() {
   const html = await readFile(mockupPath, 'utf8');
   const script = html.match(/<script>([\s\S]*)<\/script>/)[1];
+  const embeddedLogo = html.match(/<template data-screen="login">[\s\S]*?<img src="([^"]+)"/)[1];
   const listeners = {};
   const app = {
     dataset: {},
@@ -15,7 +16,18 @@ async function createAppRuntime() {
     addEventListener(type, listener) { listeners[type] = listener; },
     querySelector() { return { focus() {} }; },
   };
-  const context = { Intl, app, document: { querySelector: () => app }, window: { alert() {} } };
+  const context = {
+    Intl,
+    app,
+    document: {
+      querySelector(selector) {
+        if (selector === '#app') return app;
+        if (selector === 'template[data-screen="login"] img') return { getAttribute: () => embeddedLogo };
+        return null;
+      },
+    },
+    window: { alert() {} },
+  };
   vm.runInNewContext(`${script}\nglobalThis.__test = { state, renderScreen, completedStops };`, context);
   return { app, listeners, ...context.__test };
 }
@@ -83,6 +95,22 @@ test('connection toggle keeps a 44px touch target', async () => {
   const html = await readFile(mockupPath, 'utf8');
 
   assert.match(html, /\.connection-toggle\s*\{[^}]*min-height:\s*44px/);
+});
+
+test('Inicio renders a plausible demo date', async () => {
+  const runtime = await createAppRuntime();
+
+  runtime.renderScreen('home');
+
+  assert.match(runtime.app.innerHTML, /11 de agosto de 2026/);
+});
+
+test('live application header renders the embedded Vafri logo', async () => {
+  const runtime = await createAppRuntime();
+
+  runtime.renderScreen('home');
+
+  assert.match(runtime.app.innerHTML, /<img class="brand-logo" src="data:image\/png;base64,/);
 });
 
 test('blocked customers cannot reach the sale screen', async () => {
@@ -447,4 +475,22 @@ test('printer En cola is independent from the main offline operations queue', as
 
   assert.equal(runtime.state.delivery.printer, 'En cola');
   assert.equal(runtime.state.operationQueue.length, 0);
+});
+
+test('More and synchronization itemize queued operations until they are sent', async () => {
+  const runtime = await createAppRuntime();
+  runtime.listeners.click(eventFor({ action: 'toggle-connection' }));
+  runtime.state.selectedCustomerId = 1;
+  runtime.state.carts[1] = { 'aceite-20w50': 1 };
+  runtime.listeners.click(eventFor({ action: 'confirm-sale' }));
+
+  runtime.renderScreen('more');
+  assert.match(runtime.app.innerHTML, /Venta[\s\S]*En cola/);
+  runtime.renderScreen('sync');
+  assert.match(runtime.app.innerHTML, /Venta[\s\S]*En cola/);
+
+  runtime.listeners.click(eventFor({ action: 'toggle-connection' }));
+  runtime.listeners.click(eventFor({ action: 'sync-now' }));
+  assert.match(runtime.app.innerHTML, /Todos los movimientos están enviados/);
+  assert.doesNotMatch(runtime.app.innerHTML, /Venta[\s\S]*En cola/);
 });

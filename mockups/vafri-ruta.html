@@ -165,6 +165,10 @@
     .bottom-nav button[aria-current="page"] { color: var(--vafri-blue); background: #e8f1fa; }
     .profile { display: grid; gap: 5px; }
     .queue-link { width: 100%; margin-top: 14px; color: var(--vafri-blue); background: #e8f1fa; text-align: left; }
+    .demo-date { margin: 8px 0 0; font-size: .9rem; font-weight: 700; }
+    .operation-queue { display: grid; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
+    .operation-queue li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; border-radius: 10px; background: var(--surface); }
+    .operation-queue .status { margin: 0; }
     .back-link { margin-bottom: 18px; color: var(--vafri-blue); background: #e8f1fa; }
     .credit-banner { margin-top: 16px; padding: 14px; border-radius: 12px; font-weight: 800; }
     .credit-banner p { margin: 6px 0 0; color: inherit; font-size: .88rem; font-weight: 500; }
@@ -288,6 +292,7 @@
 
   <script>
     const app = document.querySelector('#app');
+    const embeddedLogo = document.querySelector('template[data-screen="login"] img').getAttribute('src');
     const state = {
       screen: 'login',
       selectedCustomerId: 1,
@@ -357,6 +362,9 @@
       </nav>`;
 
     const pendingOperations = () => state.operationQueue.length;
+    const queuedOperations = () => state.operationQueue.length
+      ? `<ul class="operation-queue">${state.operationQueue.map((operation) => `<li><strong>${escapeHtmlText(operation.type)}</strong><span class="status status--attention">${escapeHtmlText(operation.status)}</span></li>`).join('')}</ul>`
+      : '';
     const recordOperation = (type, target) => {
       target.syncStatus = state.connection.online ? 'Enviado' : 'En cola';
       if (!state.connection.online) state.operationQueue.push({ type, status: 'En cola', target });
@@ -368,8 +376,9 @@
       });
       state.operationQueue = [];
     };
+    const brandMark = () => `<div class="brand"><img class="brand-logo" src="${embeddedLogo}" alt="Vafri Ruta"></div>`;
     const layout = (current, content) => `<section class="screen screen--app">${content}</section>${navigation(current)}`;
-    const header = (eyebrow, title) => `<div class="top-bar"><div class="brand"><span>Vafri Ruta</span></div><button class="connection-toggle ${state.connection.online ? '' : 'connection-toggle--offline'}" type="button" data-action="toggle-connection" aria-pressed="${!state.connection.online}">${connectionLabel()}</button></div><p class="eyebrow">${eyebrow}</p><h1>${title}</h1>`;
+    const header = (eyebrow, title) => `<div class="top-bar">${brandMark()}<button class="connection-toggle ${state.connection.online ? '' : 'connection-toggle--offline'}" type="button" data-action="toggle-connection" aria-pressed="${!state.connection.online}">${connectionLabel()}</button></div><p class="eyebrow">${eyebrow}</p><h1>${title}</h1>`;
     const connectionLabel = () => state.connection.online ? 'Conectado' : 'Sin conexión';
     const emptyLoadReceipt = () => ({ quantities: {}, discrepancy: '', reportingDiscrepancy: false, confirmed: false, error: '' });
     const emptyClientRequest = () => ({ businessName: '', contact: '', rfc: '', address: '', location: '', priceList: '', evidence: '', error: '', status: 'Borrador' });
@@ -377,7 +386,7 @@
     function loginScreen() {
       return `
         <section class="screen" aria-labelledby="login-title">
-          <div class="brand"><span>Vafri Ruta</span></div>
+          ${brandMark()}
           <p class="eyebrow">Acceso de vendedor</p>
           <h1 id="login-title">Inicia tu ruta</h1>
           <form class="card" data-form="login">
@@ -392,6 +401,7 @@
 
     function homeScreen() {
       return layout('home', `${header('Inicio del día', `Hola, ${state.seller.name.split(' ')[0]}`)}
+        <p class="demo-date">Martes, 11 de agosto de 2026</p>
         <div class="card"><strong>Ruta de hoy</strong><p>${completedStops()} de ${state.customers.length} paradas completadas</p><div class="metric-grid"><div class="metric"><b>${money(state.metrics.sales)}</b><span>Ventas del día</span></div><div class="metric"><b>${money(state.metrics.collections)}</b><span>Cobros del día</span></div></div></div>
         <h2 class="section-title">Carga de la unidad</h2><div class="card"><strong>${state.inventory.label}</strong><p>${state.inventory.lowStock} productos requieren reposición.</p></div>
         <button class="queue-link" type="button" data-nav="sync">Pendientes por sincronizar: ${pendingOperations()}</button>`);
@@ -504,6 +514,7 @@
     function moreScreen() {
       return layout('more', `${header('Más', 'Tu perfil')}<div class="card profile"><strong>${state.seller.name}</strong><span>Vendedor ${state.seller.number}</span><span>${state.seller.territory}</span><p class="status ${state.connection.online ? 'status--online' : 'status--blocked'}">${connectionLabel()}</p></div>
         <button class="queue-link" type="button" data-nav="sync">Pendientes por sincronizar: ${pendingOperations()}</button>
+        ${queuedOperations()}
         <button class="secondary-button" type="button" data-action="support">¿Necesitas ayuda?</button>`);
     }
 
@@ -512,7 +523,7 @@
       const action = state.connection.online
         ? (pending ? '<button class="primary-action" type="button" data-action="sync-now">Sincronizar ahora</button>' : '<p>Todos los movimientos están enviados.</p>')
         : '<p>Reconecta la ruta para sincronizar los movimientos en cola.</p>';
-      return layout('more', `<button class="back-link" type="button" data-nav="more">← Más</button>${header('Conexión', 'Pendientes por sincronizar')}<div class="card"><p class="status ${state.connection.online ? 'status--online' : 'status--blocked'}">${connectionLabel()}</p><strong>${pending} movimientos pendientes</strong>${action}</div>`);
+      return layout('more', `<button class="back-link" type="button" data-nav="more">← Más</button>${header('Conexión', 'Pendientes por sincronizar')}<div class="card"><p class="status ${state.connection.online ? 'status--online' : 'status--blocked'}">${connectionLabel()}</p><strong>${pending} movimientos pendientes</strong>${queuedOperations()}${action}</div>`);
     }
 
     function renderScreen(screenName) {
