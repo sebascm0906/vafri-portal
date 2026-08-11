@@ -91,6 +91,15 @@ test('Vafri Ruta exposes credit-aware sales controls', async () => {
   }
 });
 
+test('Vafri Ruta uses refaccionaria customers and catalogue codes from the provided export', async () => {
+  const runtime = await createAppRuntime();
+
+  assert.equal(runtime.state.customers[0].name, 'Refaccionaria La Esperanza');
+  assert.equal(runtime.state.customers[1].name, 'Taller Mecánico San José');
+  assert.equal(runtime.state.products[0].name, '10026 / 11016');
+  assert.equal(runtime.state.products[1].name, '1005A');
+});
+
 test('connection toggle keeps a 44px touch target', async () => {
   const html = await readFile(mockupPath, 'utf8');
 
@@ -129,7 +138,7 @@ test('vehicle stock is shared by every customer cart', async () => {
   runtime.state.selectedCustomerId = 1;
   runtime.renderScreen('sale');
 
-  assert.match(runtime.app.innerHTML, /Aceite de motor 20W-50[\s\S]*?Disponibles: 0[\s\S]*?data-product-id="aceite-20w50" data-product-change="1" disabled/);
+  assert.match(runtime.app.innerHTML, /10026 \/ 11016[\s\S]*?Disponibles: 0[\s\S]*?data-product-id="aceite-20w50" data-product-change="1" disabled/);
 });
 
 test('discount values clamp to the permitted 0% through 19% range', async () => {
@@ -180,8 +189,8 @@ test('quantity controls have descriptive accessible labels', async () => {
   runtime.state.selectedCustomerId = 1;
   runtime.renderScreen('sale');
 
-  assert.match(runtime.app.innerHTML, /aria-label="Reducir Aceite de motor 20W-50"/);
-  assert.match(runtime.app.innerHTML, /aria-label="Agregar Aceite de motor 20W-50"/);
+  assert.match(runtime.app.innerHTML, /aria-label="Reducir 10026 \/ 11016"/);
+  assert.match(runtime.app.innerHTML, /aria-label="Agregar 10026 \/ 11016"/);
 });
 
 test('confirming a sale reserves delivery and decreases the vehicle inventory', async () => {
@@ -324,7 +333,7 @@ test('inventory lists stock, flags low stock, and receives a load with a discrep
   const stockBefore = oil.stock;
 
   runtime.renderScreen('inventory');
-  assert.match(runtime.app.innerHTML, new RegExp(`Aceite de motor 20W-50[\\s\\S]*?${stockBefore} piezas`));
+  assert.match(runtime.app.innerHTML, new RegExp(`10026 / 11016[\\s\\S]*?${stockBefore} piezas`));
   assert.match(runtime.app.innerHTML, /Existencia baja/);
   assert.match(runtime.app.innerHTML, /Recibir carga/);
 
