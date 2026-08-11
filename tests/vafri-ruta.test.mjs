@@ -308,6 +308,36 @@ test('inventory lists stock, flags low stock, and receives a load with a discrep
   assert.match(runtime.app.innerHTML, /Carga recibida/);
 });
 
+test('load receipt rejects a fractional quantity without changing any inventory', async () => {
+  const runtime = await createAppRuntime();
+  const stockBefore = runtime.state.products.map((product) => product.stock);
+
+  runtime.listeners.click(eventFor({ action: 'receive-load' }));
+  runtime.listeners.input({ target: { matches: (selector) => selector === '[data-load-quantity="aceite-20w50"]', value: '5' } });
+  runtime.listeners.input({ target: { matches: (selector) => selector === '[data-load-quantity="anticongelante"]', value: '1.5' } });
+  runtime.listeners.click(eventFor({ action: 'confirm-load' }));
+
+  assert.deepEqual(runtime.state.products.map((product) => product.stock), stockBefore);
+  assert.match(runtime.app.innerHTML, /cantidad válida/);
+  assert.doesNotMatch(runtime.app.innerHTML, /Carga recibida/);
+});
+
+test('load receipt rejects forged non-finite quantities without changing any inventory', async () => {
+  for (const invalidQuantity of [Infinity, NaN]) {
+    const runtime = await createAppRuntime();
+    const stockBefore = runtime.state.products.map((product) => product.stock);
+
+    runtime.listeners.click(eventFor({ action: 'receive-load' }));
+    runtime.state.loadReceipt.quantities['aceite-20w50'] = 5;
+    runtime.state.loadReceipt.quantities.anticongelante = invalidQuantity;
+    runtime.listeners.click(eventFor({ action: 'confirm-load' }));
+
+    assert.deepEqual(runtime.state.products.map((product) => product.stock), stockBefore);
+    assert.match(runtime.app.innerHTML, /cantidad válida/);
+    assert.doesNotMatch(runtime.app.innerHTML, /Carga recibida/);
+  }
+});
+
 test('client application enforces required fields and submits only an En revisión request', async () => {
   const runtime = await createAppRuntime();
   const customersBefore = runtime.state.customers.length;

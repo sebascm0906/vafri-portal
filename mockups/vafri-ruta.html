@@ -540,13 +540,15 @@
       }
       if (control.dataset.action === 'confirm-load') {
         const quantities = state.loadReceipt.quantities;
-        const lines = state.products.map((product) => ({ product, quantity: Number(quantities[product.id]) || 0 }));
-        if (!lines.some((line) => Number.isInteger(line.quantity) && line.quantity > 0) || lines.some((line) => line.quantity < 0)) {
+        const lines = state.products.map((product) => ({ product, quantity: quantities[product.id] }));
+        const hasInvalidQuantity = lines.some((line) => line.quantity !== undefined && line.quantity !== '' && (!Number.isFinite(line.quantity) || !Number.isInteger(line.quantity) || line.quantity < 0));
+        const hasPositiveQuantity = lines.some((line) => Number.isFinite(line.quantity) && Number.isInteger(line.quantity) && line.quantity > 0);
+        if (hasInvalidQuantity || !hasPositiveQuantity) {
           state.loadReceipt.error = 'Captura al menos una cantidad válida para recibir la carga.';
           renderScreen('inventory');
           return;
         }
-        lines.forEach((line) => { line.product.stock += line.quantity; });
+        lines.forEach((line) => { line.product.stock += line.quantity || 0; });
         refreshInventory();
         state.loadReceipt.confirmed = true;
         state.loadReceipt.error = '';
@@ -717,7 +719,7 @@
       }
       const loadProduct = state.products.find((product) => event.target.matches(`[data-load-quantity="${product.id}"]`));
       if (loadProduct) {
-        state.loadReceipt.quantities[loadProduct.id] = Math.max(0, Number(event.target.value) || 0);
+        state.loadReceipt.quantities[loadProduct.id] = event.target.value === '' ? '' : Number(event.target.value);
       }
     });
 
