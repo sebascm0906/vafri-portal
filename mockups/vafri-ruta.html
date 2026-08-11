@@ -166,6 +166,8 @@
     .bottom-nav svg { width: 20px; height: 20px; stroke: currentColor; stroke-width: 1.9; fill: none; stroke-linecap: round; stroke-linejoin: round; }
     .profile { display: grid; gap: 5px; }
     .queue-link { width: 100%; margin-top: 14px; color: var(--vafri-blue); background: #e8f1fa; text-align: left; }
+    .profile-actions { display: grid; gap: 12px; margin-top: 18px; }
+    .profile-actions .queue-link { margin-top: 0; }
     .demo-date { margin: 8px 0 0; font-size: .9rem; font-weight: 700; }
     .operation-queue { display: grid; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
     .operation-queue li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; border-radius: 10px; background: var(--surface); }
@@ -522,9 +524,9 @@
 
     function moreScreen() {
       return layout('more', `${header('Más', 'Tu perfil')}<div class="card profile"><strong>${state.seller.name}</strong><span>Vendedor ${state.seller.number}</span><span>${state.seller.territory}</span><p class="status ${state.connection.online ? 'status--online' : 'status--blocked'}">${connectionLabel()}</p></div>
-        <button class="queue-link" type="button" data-nav="sync">Pendientes por sincronizar: ${pendingOperations()}</button>
+        <div class="profile-actions"><button class="queue-link" type="button" data-nav="sync">Pendientes por sincronizar: ${pendingOperations()}</button>
         ${queuedOperations()}
-        <button class="secondary-button" type="button" data-action="support">¿Necesitas ayuda?</button>`);
+        <button class="secondary-button" type="button" data-action="support">¿Necesitas ayuda?</button></div>`);
     }
 
     function syncScreen() {

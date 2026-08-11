@@ -84,6 +84,14 @@ test('bottom navigation pairs each destination with an inline SVG icon', async (
   }
 });
 
+test('More stacks its secondary actions with a fixed gap', async () => {
+  const runtime = await createAppRuntime();
+
+  runtime.renderScreen('more');
+
+  assert.match(runtime.app.innerHTML, /class="profile-actions">[\s\S]*?Pendientes por sincronizar[\s\S]*?¿Necesitas ayuda\?/);
+});
+
 test('Vafri Ruta exposes credit-aware sales controls', async () => {
   const html = await readFile(mockupPath, 'utf8');
 
