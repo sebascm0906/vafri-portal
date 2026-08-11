@@ -41,3 +41,20 @@ test('Vafri Ruta exposes the route workflow labels', async () => {
     assert.ok(html.includes(label), `expected workflow label: ${label}`);
   }
 });
+
+test('Vafri Ruta exposes credit-aware sales controls', async () => {
+  const html = await readFile(mockupPath, 'utf8');
+
+  for (const label of [
+    'Al corriente',
+    'Atención',
+    'Venta bloqueada',
+    '19%',
+    'Nueva venta',
+    'Cobrar saldo',
+    'Sin existencias suficientes',
+    'data-credit-status',
+  ]) {
+    assert.ok(html.includes(label), `expected credit or sale control: ${label}`);
+  }
+});

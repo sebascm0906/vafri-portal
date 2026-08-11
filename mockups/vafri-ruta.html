@@ -155,12 +155,35 @@
     .stop small, .customer-row small { color: var(--muted); font-weight: 500; line-height: 1.45; }
     .credit-ok { color: var(--status-green); }
     .credit-attention { color: var(--status-yellow); }
+    .credit-blocked { color: var(--status-red); }
     .bottom-nav { position: fixed; right: 0; bottom: 0; left: 0; z-index: 5; display: flex; gap: 2px; width: min(100%, 480px); margin: auto; padding: 8px 6px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: #fff; }
     .bottom-nav button { flex: 1; min-height: 48px; padding: 4px; border-radius: 8px; color: var(--muted); background: transparent; font-size: .72rem; }
     .bottom-nav button[aria-current="page"] { color: var(--vafri-blue); background: #e8f1fa; }
     .profile { display: grid; gap: 5px; }
     .queue-link { width: 100%; margin-top: 14px; color: var(--vafri-blue); background: #e8f1fa; text-align: left; }
     .back-link { margin-bottom: 18px; color: var(--vafri-blue); background: #e8f1fa; }
+    .credit-banner { margin-top: 16px; padding: 14px; border-radius: 12px; font-weight: 800; }
+    .credit-banner p { margin: 6px 0 0; color: inherit; font-size: .88rem; font-weight: 500; }
+    .credit-banner--current { color: var(--status-green); background: #e9f7ef; }
+    .credit-banner--attention { color: var(--status-yellow); background: #fff6dd; }
+    .credit-banner--blocked { color: var(--status-red); background: #fdecec; }
+    .contact-list, .account-list, .product-list { display: grid; gap: 10px; margin-top: 14px; }
+    .contact-list span { display: block; color: var(--muted); font-size: .86rem; }
+    .contact-list strong { display: block; margin-top: 2px; }
+    .account-item, .product-row { padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+    .account-item { display: grid; gap: 4px; }
+    .account-item small { color: var(--muted); }
+    .product-row { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; }
+    .product-row p { margin: 4px 0; font-size: .86rem; }
+    .quantity-control { display: inline-grid; grid-template-columns: 36px 36px 36px; align-items: center; text-align: center; }
+    .quantity-control button { min-height: 36px; padding: 0; border-radius: 8px; }
+    .quantity-control span { font-weight: 800; }
+    .sale-summary { display: grid; gap: 8px; margin-top: 18px; }
+    .sale-summary div { display: flex; justify-content: space-between; gap: 14px; color: var(--muted); }
+    .sale-summary strong { color: var(--ink); }
+    .sale-warning { margin: 14px 0 0; padding: 12px; border-radius: 10px; color: #895e00; background: #fff6dd; font-weight: 700; }
+    .sale-error { color: var(--status-red); }
+    .primary-action { width: 100%; margin-top: 14px; }
   </style>
 </head>
 <body>
@@ -258,17 +281,39 @@
       selectedCustomerId: 1,
       customerSearch: '',
       seller: { number: '2048', name: 'María González', territory: 'Ruta Centro 14' },
-      metrics: { completedStops: 1, sales: '$12,480', collections: '$4,260' },
-      inventory: { loaded: 84, lowStock: 3, label: '84 cajas disponibles' },
+      metrics: { sales: '$12,480', collections: '$4,260' },
+      inventory: { loaded: 29, lowStock: 1, label: '29 piezas disponibles' },
       connection: { online: true, pending: 3 },
+      accountExpanded: false,
+      saleNotice: '',
+      requestedDiscount: 0,
+      carts: {},
       customers: [
-        { id: 1, name: 'Abarrotes La Esperanza', address: 'Av. Juárez 108, Centro', eta: '09:00', credit: 'Al corriente' },
-        { id: 2, name: 'Mini Súper San José', address: 'Calle Hidalgo 42, Centro', eta: '09:35', credit: 'Saldo vencido' },
-        { id: 3, name: 'Tienda La Esquina', address: 'Morelos 215, Norte', eta: '10:15', credit: 'Al corriente' },
-        { id: 4, name: 'Abarrotes Lupita', address: 'Reforma 71, Norte', eta: '11:00', credit: 'Revisión requerida' },
-        { id: 5, name: 'Miscelánea El Sol', address: 'Insurgentes 560, Poniente', eta: '11:40', credit: 'Al corriente' },
+        { id: 1, name: 'Abarrotes La Esperanza', address: 'Av. Juárez 108, Centro', eta: '09:00', contact: 'Laura Martínez · 55 0182 4401', balance: 0, overdueDocuments: 0, creditStatus: 'current', visited: true, documents: [] },
+        { id: 2, name: 'Mini Súper San José', address: 'Calle Hidalgo 42, Centro', eta: '09:35', contact: 'José Ramírez · 55 2380 9714', balance: 4280, overdueDocuments: 2, creditStatus: 'attention', visited: false, documents: [{ note: 'NV-18342', due: '12 jun 2026', days: 60, amount: 2380 }, { note: 'NV-18506', due: '30 jun 2026', days: 42, amount: 1900 }] },
+        { id: 3, name: 'Tienda La Esquina', address: 'Morelos 215, Norte', eta: '10:15', contact: 'Ernesto Pérez · 55 8104 6602', balance: 1250, overdueDocuments: 0, creditStatus: 'current', visited: false, documents: [] },
+        { id: 4, name: 'Abarrotes Lupita', address: 'Reforma 71, Norte', eta: '11:00', contact: 'Lupita Sánchez · 55 5518 2009', balance: 8760, overdueDocuments: 2, creditStatus: 'blocked', visited: false, documents: [{ note: 'NV-17688', due: '08 may 2026', days: 95, amount: 5100 }, { note: 'NV-17901', due: '23 may 2026', days: 80, amount: 3660 }] },
+        { id: 5, name: 'Miscelánea El Sol', address: 'Insurgentes 560, Poniente', eta: '11:40', contact: 'Rocío Moreno · 55 3088 1706', balance: 0, overdueDocuments: 0, creditStatus: 'current', visited: false, documents: [] },
+      ],
+      products: [
+        { id: 'aceite-20w50', name: 'Aceite de motor 20W-50', presentation: 'Botella de 1 L', stock: 12, prices: { 1: 169, 2: 165, 3: 171, 4: 164, 5: 168 } },
+        { id: 'filtro-aceite', name: 'Filtro de aceite VAF-102', presentation: 'Automóvil compacto', stock: 6, prices: { 1: 118, 2: 115, 3: 120, 4: 114, 5: 117 } },
+        { id: 'anticongelante', name: 'Anticongelante 50/50', presentation: 'Garrafa de 1 L', stock: 3, prices: { 1: 142, 2: 138, 3: 144, 4: 136, 5: 141 } },
+        { id: 'liquido-frenos', name: 'Líquido para frenos DOT 4', presentation: 'Envase de 354 ml', stock: 8, prices: { 1: 96, 2: 93, 3: 98, 4: 92, 5: 95 } },
       ],
     };
+
+    const creditPolicies = {
+      current: { label: 'Al corriente', detail: 'Puede registrar una nueva venta.', className: 'current', allowSale: true },
+      attention: { label: 'Atención · 30–60 días', detail: 'La venta está habilitada; revisa el saldo vencido antes de confirmar.', className: 'attention', allowSale: true },
+      blocked: { label: 'Venta bloqueada · +60 días', detail: 'No se permiten nuevas ventas mientras existan documentos con más de 60 días vencidos.', className: 'blocked', allowSale: false },
+    };
+
+    const money = (amount) => new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 2 }).format(amount);
+    const completedStops = () => state.customers.filter((customer) => customer.visited).length;
+    const selectedCustomer = () => state.customers.find((customer) => customer.id === state.selectedCustomerId);
+    const creditPolicy = (customer) => creditPolicies[customer.creditStatus];
+    const cartFor = (customerId) => state.carts[customerId] || (state.carts[customerId] = {});
 
     const navigation = (current) => `
       <nav class="bottom-nav" aria-label="Navegación principal">
@@ -299,20 +344,21 @@
 
     function homeScreen() {
       return layout('home', `${header('Inicio del día', `Hola, ${state.seller.name.split(' ')[0]}`)}
-        <div class="card"><strong>Ruta de hoy</strong><p>${state.metrics.completedStops} de ${state.customers.length} paradas completadas</p><div class="metric-grid"><div class="metric"><b>${state.metrics.sales}</b><span>Ventas del día</span></div><div class="metric"><b>${state.metrics.collections}</b><span>Cobros del día</span></div></div></div>
+        <div class="card"><strong>Ruta de hoy</strong><p>${completedStops()} de ${state.customers.length} paradas completadas</p><div class="metric-grid"><div class="metric"><b>${state.metrics.sales}</b><span>Ventas del día</span></div><div class="metric"><b>${state.metrics.collections}</b><span>Cobros del día</span></div></div></div>
         <h2 class="section-title">Carga de la unidad</h2><div class="card"><strong>${state.inventory.label}</strong><p>${state.inventory.lowStock} productos requieren reposición.</p></div>
         <button class="queue-link" type="button" data-nav="sync">Pendientes por sincronizar: ${state.connection.pending}</button>`);
     }
 
     function routeScreen() {
       const stops = state.customers.map((customer, index) => {
-        const attention = customer.credit !== 'Al corriente';
-        return `<button class="stop" type="button" data-customer-id="${customer.id}"><span class="stop-number">${index + 1}</span><span><strong>${customer.name}</strong><small>${customer.address} · ETA ${customer.eta}</small><small class="${attention ? 'credit-attention' : 'credit-ok'}">Crédito: ${customer.credit}</small></span></button>`;
+        const policy = creditPolicy(customer);
+        const creditClass = policy.className === 'current' ? 'credit-ok' : policy.className === 'blocked' ? 'credit-blocked' : 'credit-attention';
+        return `<button class="stop" type="button" data-customer-id="${customer.id}" data-credit-status="${customer.creditStatus}"><span class="stop-number">${customer.visited ? '✓' : index + 1}</span><span><strong>${customer.name}</strong><small>${customer.address} · ETA ${customer.eta}</small><small class="${creditClass}">Crédito: ${policy.label}${customer.visited ? ' · Visitada' : ''}</small></span></button>`;
       }).join('');
-      const next = state.customers[Math.min(state.metrics.completedStops, state.customers.length - 1)];
+      const next = state.customers.find((customer) => !customer.visited) || state.customers.at(-1);
       return layout('route', `${header('Ruta de hoy', 'Visitas programadas')}
         <div class="map" role="img" aria-label="Mapa ilustrativo de cinco paradas de la ruta"><span class="map-label">Ruta Centro 14</span>${state.customers.map((_, index) => `<span class="map-stop">${index + 1}</span>`).join('')}</div>
-        <p class="status status--online">${connectionLabel()} · ${state.metrics.completedStops}/${state.customers.length} visitas</p>
+        <p class="status status--online">${connectionLabel()} · ${completedStops()}/${state.customers.length} visitas</p>
         <div class="stop-list">${stops}</div>
         <button type="button" data-customer-id="${next.id}">Siguiente parada: ${next.name}</button>`);
     }
@@ -326,14 +372,48 @@
     }
 
     function clientScreen() {
-      const customer = state.customers.find((item) => item.id === state.selectedCustomerId);
+      const customer = selectedCustomer();
+      const policy = creditPolicy(customer);
+      const account = customer.documents.length
+        ? `<div class="account-list">${customer.documents.map((document) => `<div class="account-item"><strong>${document.note} · ${money(document.amount)}</strong><small>Venció el ${document.due} · ${document.days} días vencida</small><button class="secondary-button" type="button" data-nav="collections">Cobrar saldo</button></div>`).join('')}</div>`
+        : '<p>Sin notas vencidas en la cuenta.</p>';
       return layout('customers', `<button class="back-link" type="button" data-nav="customers">← Clientes</button>${header('Cliente', customer.name)}
-        <div class="card"><strong>${customer.address}</strong><p>Visita programada para las ${customer.eta}.</p><p class="${customer.credit === 'Al corriente' ? 'credit-ok' : 'credit-attention'}">Crédito: ${customer.credit}</p></div>
-        <div class="placeholder">Las ventas, entregas y cobros se incorporarán en una siguiente etapa.</div>`);
+        <div class="card"><strong>${customer.address}</strong><p>Visita programada para las ${customer.eta}.</p><div class="contact-list"><span>Contacto<strong>${customer.contact}</strong></span><span>Saldo<strong>${money(customer.balance)}</strong></span><span>Documentos vencidos<strong>${customer.overdueDocuments}</strong></span></div></div>
+        <div class="credit-banner credit-banner--${policy.className}" data-credit-status="${customer.creditStatus}"><strong>${policy.label}</strong><p>${policy.detail}</p></div>
+        ${customer.creditStatus === 'attention' ? '<p class="sale-warning">Atención: revisa el saldo vencido con el cliente antes de iniciar la venta.</p>' : ''}
+        <div class="card"><strong>Estado de cuenta</strong><p>${customer.overdueDocuments ? `${customer.overdueDocuments} documento(s) vencido(s) para revisar.` : 'Sin vencimientos pendientes.'}</p><button class="secondary-button" type="button" data-action="toggle-account">${state.accountExpanded ? 'Ocultar notas' : 'Ver notas y movimientos'}</button>${state.accountExpanded ? account : ''}</div>
+        ${customer.visited ? '<p class="status status--online">Visita registrada</p>' : '<button class="secondary-button primary-action" type="button" data-action="register-visit">Registrar visita</button>'}
+        ${policy.allowSale ? '<button class="primary-action" type="button" data-nav="sale">Nueva venta</button>' : '<button class="primary-action" type="button" data-nav="collections">Cobrar saldo</button>'}`);
+    }
+
+    function saleScreen() {
+      const customer = selectedCustomer();
+      const policy = creditPolicy(customer);
+      if (!policy.allowSale) return clientScreen();
+      const cart = cartFor(customer.id);
+      const subtotal = state.products.reduce((total, product) => total + (cart[product.id] || 0) * product.prices[customer.id], 0);
+      const total = subtotal * (1 - state.requestedDiscount / 100);
+      const products = state.products.map((product) => {
+        const quantity = cart[product.id] || 0;
+        const available = product.stock - quantity;
+        return `<div class="product-row"><span><strong>${product.name}</strong><p>${product.presentation}</p><small>Lista: ${money(product.prices[customer.id])} · Disponibles: ${available}</small>${available === 0 ? '<small class="sale-error">Sin existencias suficientes</small>' : ''}</span><span class="quantity-control" aria-label="Cantidad de ${product.name}"><button type="button" data-product-id="${product.id}" data-product-change="-1" ${quantity === 0 ? 'disabled' : ''}>−</button><span>${quantity}</span><button type="button" data-product-id="${product.id}" data-product-change="1" ${available === 0 ? 'disabled' : ''}>+</button></span></div>`;
+      }).join('');
+      return layout('customers', `<button class="back-link" type="button" data-nav="client">← ${customer.name}</button>${header('Nueva venta', 'Productos de la unidad')}
+        <div class="credit-banner credit-banner--${policy.className}" data-credit-status="${customer.creditStatus}"><strong>${policy.label}</strong><p>Lista de precios asignada a ${customer.name}.</p></div>
+        ${customer.creditStatus === 'attention' ? '<p class="sale-warning">Atención · 30–60 días: la venta está habilitada con aviso de saldo vencido.</p>' : ''}
+        <div class="product-list">${products}</div>
+        ${state.saleNotice ? `<p class="sale-error">${state.saleNotice}</p>` : ''}
+        <div class="card"><label class="form-field">Descuento solicitado (máximo 19% efectivo)<input data-discount type="number" min="0" max="19" step="1" value="${state.requestedDiscount}" inputmode="numeric"></label><small>Doble descuento de 10% = 19% efectivo.</small><div class="sale-summary"><div><span>Precio de lista</span><strong>${money(subtotal)}</strong></div><div><span>Descuento solicitado</span><strong>${state.requestedDiscount}%</strong></div><div><span>Descuento disponible</span><strong>${19 - state.requestedDiscount}%</strong></div><div><span>Subtotal</span><strong>${money(subtotal)}</strong></div><div><span>Total</span><strong>${money(total)}</strong></div></div></div>
+        <div class="placeholder">La confirmación, entrega y firma se integrarán en una siguiente etapa.</div>`);
     }
 
     function inventoryScreen() {
       return layout('inventory', `${header('Inventario', 'Carga de la unidad')}<div class="card"><strong>${state.inventory.label}</strong><p>${state.inventory.lowStock} productos requieren reposición.</p></div><div class="placeholder">El detalle de carga estará disponible próximamente.</div>`);
+    }
+
+    function collectionsScreen() {
+      const customer = selectedCustomer();
+      return layout('customers', `<button class="back-link" type="button" data-nav="client">← ${customer.name}</button>${header('Cobros', 'Cobrar saldo')}<div class="card"><strong>Saldo pendiente: ${money(customer.balance)}</strong><p>La captura de pagos y el comprobante se integrarán en una siguiente etapa.</p></div>`);
     }
 
     function moreScreen() {
@@ -347,8 +427,9 @@
     }
 
     function renderScreen(screenName) {
+      if (screenName === 'sale' && !creditPolicy(selectedCustomer()).allowSale) screenName = 'client';
       state.screen = screenName;
-      const screens = { login: loginScreen, home: homeScreen, route: routeScreen, customers: customersScreen, client: clientScreen, inventory: inventoryScreen, more: moreScreen, sync: syncScreen };
+      const screens = { login: loginScreen, home: homeScreen, route: routeScreen, customers: customersScreen, client: clientScreen, sale: saleScreen, collections: collectionsScreen, inventory: inventoryScreen, more: moreScreen, sync: syncScreen };
       const render = screens[screenName];
       if (!render) throw new Error(`Pantalla no disponible: ${screenName}`);
       app.innerHTML = render();
@@ -364,14 +445,35 @@
     });
 
     app.addEventListener('click', (event) => {
-      const control = event.target.closest('[data-nav], [data-customer-id], [data-action]');
+      const control = event.target.closest('[data-nav], [data-customer-id], [data-action], [data-product-id]');
       if (!control) return;
       if (control.dataset.nav) renderScreen(control.dataset.nav);
       if (control.dataset.customerId) {
         state.selectedCustomerId = Number(control.dataset.customerId);
+        state.accountExpanded = false;
         renderScreen('client');
       }
       if (control.dataset.action === 'support') window.alert('Soporte Vafri estará disponible próximamente.');
+      if (control.dataset.action === 'toggle-account') {
+        state.accountExpanded = !state.accountExpanded;
+        renderScreen('client');
+      }
+      if (control.dataset.action === 'register-visit') {
+        selectedCustomer().visited = true;
+        renderScreen('client');
+      }
+      if (control.dataset.productId) {
+        const customer = selectedCustomer();
+        const product = state.products.find((item) => item.id === control.dataset.productId);
+        const cart = cartFor(customer.id);
+        const current = cart[product.id] || 0;
+        const next = current + Number(control.dataset.productChange);
+        state.saleNotice = '';
+        if (next > product.stock) state.saleNotice = 'Sin existencias suficientes para agregar otra unidad.';
+        else if (next <= 0) delete cart[product.id];
+        else cart[product.id] = next;
+        renderScreen('sale');
+      }
     });
 
     app.addEventListener('input', (event) => {
@@ -379,6 +481,13 @@
         state.customerSearch = event.target.value;
         renderScreen('customers');
         app.querySelector('[data-customer-search]').focus();
+      }
+      if (event.target.matches('[data-discount]')) {
+        const requested = Number(event.target.value) || 0;
+        state.requestedDiscount = Math.min(19, Math.max(0, requested));
+        event.target.value = state.requestedDiscount;
+        renderScreen('sale');
+        app.querySelector('[data-discount]').focus();
       }
     });
 
