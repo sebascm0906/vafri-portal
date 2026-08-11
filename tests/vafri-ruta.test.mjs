@@ -74,6 +74,16 @@ test('Vafri Ruta exposes the route workflow labels', async () => {
   }
 });
 
+test('bottom navigation pairs each destination with an inline SVG icon', async () => {
+  const runtime = await createAppRuntime();
+
+  runtime.renderScreen('home');
+
+  for (const label of ['Inicio', 'Ruta', 'Inventario', 'Clientes', 'Más']) {
+    assert.match(runtime.app.innerHTML, new RegExp(`data-nav="[^"]+"[^>]*>[\\s\\S]*?<svg[^>]*aria-hidden="true"[\\s\\S]*?${label}`));
+  }
+});
+
 test('Vafri Ruta exposes credit-aware sales controls', async () => {
   const html = await readFile(mockupPath, 'utf8');
 

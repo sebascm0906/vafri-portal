@@ -161,8 +161,9 @@
     .credit-attention { color: var(--status-yellow); }
     .credit-blocked { color: var(--status-red); }
     .bottom-nav { position: fixed; right: 0; bottom: 0; left: 0; z-index: 5; display: flex; gap: 2px; width: min(100%, 480px); margin: auto; padding: 8px 6px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: #fff; }
-    .bottom-nav button { flex: 1; min-height: 48px; padding: 4px; border-radius: 8px; color: var(--muted); background: transparent; font-size: .72rem; }
+    .bottom-nav button { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 48px; padding: 4px; border-radius: 8px; color: var(--muted); background: transparent; font-size: .72rem; }
     .bottom-nav button[aria-current="page"] { color: var(--vafri-blue); background: #e8f1fa; }
+    .bottom-nav svg { width: 20px; height: 20px; stroke: currentColor; stroke-width: 1.9; fill: none; stroke-linecap: round; stroke-linejoin: round; }
     .profile { display: grid; gap: 5px; }
     .queue-link { width: 100%; margin-top: 14px; color: var(--vafri-blue); background: #e8f1fa; text-align: left; }
     .demo-date { margin: 8px 0 0; font-size: .9rem; font-weight: 700; }
@@ -354,10 +355,18 @@
           : 'current';
     };
 
+    const navIcons = {
+      home: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z"/></svg>',
+      route: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm12 12a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM8.5 6H12a3 3 0 0 1 3 3v3a3 3 0 0 0 3 3"/></svg>',
+      inventory: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 7 8-4 8 4-8 4Zm-8 5 8 4 8-4M4 17l8 4 8-4"/></svg>',
+      customers: '<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 21v-2a5 5 0 0 1 10 0v2m3-10a3 3 0 1 0-1-5.8m2 15.8v-2a5 5 0 0 0-2-4"/></svg>',
+      more: '<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="19" cy="12" r="1" fill="currentColor"/></svg>',
+    };
+
     const navigation = (current) => `
       <nav class="bottom-nav" aria-label="Navegación principal">
         ${[['home', 'Inicio'], ['route', 'Ruta'], ['inventory', 'Inventario'], ['customers', 'Clientes'], ['more', 'Más']]
-          .map(([screen, label]) => `<button type="button" data-nav="${screen}" ${current === screen ? 'aria-current="page"' : ''}>${label}</button>`)
+          .map(([screen, label]) => `<button type="button" data-nav="${screen}" ${current === screen ? 'aria-current="page"' : ''}>${navIcons[screen]}<span>${label}</span></button>`)
           .join('')}
       </nav>`;
 
