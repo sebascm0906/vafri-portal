@@ -79,6 +79,12 @@ test('Vafri Ruta exposes credit-aware sales controls', async () => {
   }
 });
 
+test('connection toggle keeps a 44px touch target', async () => {
+  const html = await readFile(mockupPath, 'utf8');
+
+  assert.match(html, /\.connection-toggle\s*\{[^}]*min-height:\s*44px/);
+});
+
 test('blocked customers cannot reach the sale screen', async () => {
   const runtime = await createAppRuntime();
   runtime.state.selectedCustomerId = 4;
