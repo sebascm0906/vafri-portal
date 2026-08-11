@@ -184,6 +184,11 @@
     .sale-warning { margin: 14px 0 0; padding: 12px; border-radius: 10px; color: #895e00; background: #fff6dd; font-weight: 700; }
     .sale-error { color: var(--status-red); }
     .primary-action { width: 100%; margin-top: 14px; }
+    .signature-pad { display: grid; min-height: 120px; place-items: center; margin-top: 12px; border: 2px dashed var(--vafri-blue); border-radius: 12px; color: var(--vafri-blue); background: #f3f8fd; font-family: cursive; font-size: 1.35rem; }
+    .signature-pad--signed { border-style: solid; color: var(--status-green); background: #e9f7ef; }
+    .method-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+    .method-toggle button[aria-pressed="true"] { color: #fff; background: var(--vafri-blue); }
+    .receipt { border-color: #b8dec8; background: #f5fcf7; }
   </style>
 </head>
 <body>
@@ -281,13 +286,15 @@
       selectedCustomerId: 1,
       customerSearch: '',
       seller: { number: '2048', name: 'María González', territory: 'Ruta Centro 14' },
-      metrics: { sales: '$12,480', collections: '$4,260' },
+      metrics: { sales: 12480, collections: 4260 },
       inventory: { loaded: 29, lowStock: 1, label: '29 piezas disponibles' },
       connection: { online: true, pending: 3 },
       accountExpanded: false,
       saleNotice: '',
       requestedDiscount: 0,
       carts: {},
+      delivery: null,
+      collection: { note: '', amount: 0, method: 'cash', transferReference: '', error: '', receipt: null },
       customers: [
         { id: 1, name: 'Abarrotes La Esperanza', address: 'Av. Juárez 108, Centro', eta: '09:00', contact: 'Laura Martínez · 55 0182 4401', balance: 0, overdueDocuments: 0, creditStatus: 'current', visited: true, documents: [] },
         { id: 2, name: 'Mini Súper San José', address: 'Calle Hidalgo 42, Centro', eta: '09:35', contact: 'José Ramírez · 55 2380 9714', balance: 4280, overdueDocuments: 2, creditStatus: 'attention', visited: false, documents: [{ note: 'NV-18342', due: '12 jun 2026', days: 60, amount: 2380 }, { note: 'NV-18506', due: '30 jun 2026', days: 42, amount: 1900 }] },
@@ -315,6 +322,11 @@
     const creditPolicy = (customer) => creditPolicies[customer.creditStatus];
     const cartFor = (customerId) => state.carts[customerId] || (state.carts[customerId] = {});
     const totalReserved = (productId) => Object.values(state.carts).reduce((total, cart) => total + (cart[productId] || 0), 0);
+    const inventoryTotal = () => state.products.reduce((total, product) => total + product.stock, 0);
+    const refreshInventory = () => {
+      state.inventory.loaded = inventoryTotal();
+      state.inventory.label = `${state.inventory.loaded} piezas disponibles`;
+    };
     const escapeHtmlAttribute = (value) => String(value).replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 
     const navigation = (current) => `
@@ -346,7 +358,7 @@
 
     function homeScreen() {
       return layout('home', `${header('Inicio del día', `Hola, ${state.seller.name.split(' ')[0]}`)}
-        <div class="card"><strong>Ruta de hoy</strong><p>${completedStops()} de ${state.customers.length} paradas completadas</p><div class="metric-grid"><div class="metric"><b>${state.metrics.sales}</b><span>Ventas del día</span></div><div class="metric"><b>${state.metrics.collections}</b><span>Cobros del día</span></div></div></div>
+        <div class="card"><strong>Ruta de hoy</strong><p>${completedStops()} de ${state.customers.length} paradas completadas</p><div class="metric-grid"><div class="metric"><b>${money(state.metrics.sales)}</b><span>Ventas del día</span></div><div class="metric"><b>${money(state.metrics.collections)}</b><span>Cobros del día</span></div></div></div>
         <h2 class="section-title">Carga de la unidad</h2><div class="card"><strong>${state.inventory.label}</strong><p>${state.inventory.lowStock} productos requieren reposición.</p></div>
         <button class="queue-link" type="button" data-nav="sync">Pendientes por sincronizar: ${state.connection.pending}</button>`);
     }
@@ -406,16 +418,38 @@
         <div class="product-list">${products}</div>
         ${state.saleNotice ? `<p class="sale-error">${state.saleNotice}</p>` : ''}
         <div class="card"><label class="form-field">Descuento solicitado (máximo 19% efectivo)<input data-discount type="number" min="0" max="19" step="1" value="${state.requestedDiscount}" inputmode="numeric"></label><small>Doble descuento de 10% = 19% efectivo.</small><div class="sale-summary"><div><span>Precio de lista</span><strong>${money(subtotal)}</strong></div><div><span>Descuento solicitado</span><strong>${state.requestedDiscount}%</strong></div><div><span>Descuento disponible</span><strong>${19 - state.requestedDiscount}%</strong></div><div><span>Subtotal</span><strong>${money(subtotal)}</strong></div><div><span>Total</span><strong>${money(total)}</strong></div></div></div>
-        <div class="placeholder">La confirmación, entrega y firma se integrarán en una siguiente etapa.</div>`);
+        <button class="primary-action" type="button" data-action="confirm-sale" ${subtotal === 0 ? 'disabled' : ''}>Confirmar venta</button>`);
     }
 
     function inventoryScreen() {
-      return layout('inventory', `${header('Inventario', 'Carga de la unidad')}<div class="card"><strong>${state.inventory.label}</strong><p>${state.inventory.lowStock} productos requieren reposición.</p></div><div class="placeholder">El detalle de carga estará disponible próximamente.</div>`);
+      return layout('inventory', `${header('Inventario', 'Carga de la unidad')}<div class="card"><strong>${state.inventory.label}</strong><p>${state.inventory.lowStock} productos requieren reposición.</p></div><div class="product-list">${state.products.map((product) => `<div class="product-row"><span><strong>${product.name}</strong><p>${product.presentation}</p></span><strong>${product.stock} piezas</strong></div>`).join('')}</div>`);
+    }
+
+    function deliveryScreen() {
+      const delivery = state.delivery;
+      if (!delivery) return saleScreen();
+      const customer = state.customers.find((item) => item.id === delivery.customerId);
+      const lines = delivery.lines.map((line) => `<div><span>${line.name} × ${line.quantity}</span><strong>${money(line.total)}</strong></div>`).join('');
+      const signed = delivery.signature ? 'Firma capturada' : 'Sin firma';
+      return layout('customers', `<button class="back-link" type="button" data-nav="client">← ${customer.name}</button>${header('Entrega', 'Entrega de venta')}
+        <div class="card"><strong>Venta confirmada · ${delivery.folio}</strong><p>${customer.name}</p><div class="sale-summary">${lines}<div><span>Total</span><strong>${money(delivery.total)}</strong></div></div></div>
+        <div class="card"><strong>Firma de recepción</strong><div class="signature-pad ${delivery.signature ? 'signature-pad--signed' : ''}" aria-label="Firma de recepción">${delivery.signature ? 'María · recibido' : 'Firma pendiente'}</div><p>${signed}</p><div class="form-actions"><button class="secondary-button" type="button" data-action="sign-delivery">Firmar recepción</button><button class="secondary-button" type="button" data-action="clear-signature">Borrar firma</button></div></div>
+        <div class="card"><strong>Impresora portátil: ${delivery.printer}</strong><p>${delivery.printer === 'Lista' ? 'Conectada y lista para imprimir.' : delivery.printer === 'En cola' ? 'Comprobante esperando impresión.' : 'Comprobante entregado al cliente.'}</p><div class="form-actions"><button class="secondary-button" type="button" data-action="queue-print">Enviar a cola</button><button type="button" data-action="print-delivery">Imprimir comprobante</button></div></div>`);
     }
 
     function collectionsScreen() {
       const customer = selectedCustomer();
-      return layout('customers', `<button class="back-link" type="button" data-nav="client">← ${customer.name}</button>${header('Cobros', 'Cobrar saldo')}<div class="card"><strong>Saldo pendiente: ${money(customer.balance)}</strong><p>La captura de pagos y el comprobante se integrarán en una siguiente etapa.</p></div>`);
+      const collection = state.collection;
+      if (collection.receipt && collection.receipt.customerId === customer.id) {
+        return layout('customers', `<button class="back-link" type="button" data-nav="client">← ${customer.name}</button>${header('Cobros', 'Comprobante')}<div class="card receipt"><strong>Comprobante ${collection.receipt.folio}</strong><p>${collection.receipt.note} · ${money(collection.receipt.amount)}</p><p>Método: ${collection.receipt.method === 'cash' ? 'Efectivo' : 'Transferencia'}</p>${collection.receipt.reference ? `<p>Referencia: ${collection.receipt.reference}</p>` : ''}<p>Saldo restante: ${money(customer.balance)}</p></div><button class="primary-action" type="button" data-action="new-collection">Registrar otro cobro</button>`);
+      }
+      const note = customer.documents.find((document) => document.note === collection.note) || customer.documents[0];
+      if (!note) return layout('customers', `<button class="back-link" type="button" data-nav="client">← ${customer.name}</button>${header('Cobros', 'Cobrar saldo')}<div class="card receipt"><strong>Sin notas pendientes</strong><p>Este cliente no tiene saldo vencido por cobrar.</p></div>`);
+      if (collection.note !== note.note) {
+        collection.note = note.note;
+        collection.amount = note.amount;
+      }
+      return layout('customers', `<button class="back-link" type="button" data-nav="client">← ${customer.name}</button>${header('Cobros', 'Cobrar saldo')}<div class="card"><strong>Saldo pendiente: ${money(customer.balance)}</strong><p>Selecciona la nota y el monto que el cliente entrega.</p><div class="account-list">${customer.documents.map((document) => `<button class="account-item secondary-button" type="button" data-action="select-collection-note" data-note="${document.note}" aria-pressed="${note.note === document.note}"><strong>${document.note} · ${money(document.amount)}</strong><small>Venció el ${document.due} · ${document.days} días vencida</small></button>`).join('')}</div><label class="form-field">Monto a cobrar<input data-collection-amount type="number" min="1" max="${note.amount}" value="${collection.amount}" inputmode="decimal"></label><div class="method-toggle" aria-label="Método de pago"><button class="secondary-button" type="button" data-action="select-payment-method" data-payment-method="cash" aria-pressed="${collection.method === 'cash'}">Efectivo</button><button class="secondary-button" type="button" data-action="select-payment-method" data-payment-method="transfer" aria-pressed="${collection.method === 'transfer'}">Transferencia</button></div>${collection.method === 'transfer' ? '<label class="form-field">Referencia de transferencia<input data-transfer-reference required value="' + escapeHtmlAttribute(collection.transferReference) + '" placeholder="Ej. SPEI-88421"></label>' : ''}${collection.error ? `<p class="sale-error">${collection.error}</p>` : ''}<button class="primary-action" type="button" data-action="confirm-collection">Confirmar cobro</button></div>`);
     }
 
     function moreScreen() {
@@ -431,7 +465,7 @@
     function renderScreen(screenName) {
       if (screenName === 'sale' && !creditPolicy(selectedCustomer()).allowSale) screenName = 'client';
       state.screen = screenName;
-      const screens = { login: loginScreen, home: homeScreen, route: routeScreen, customers: customersScreen, client: clientScreen, sale: saleScreen, collections: collectionsScreen, inventory: inventoryScreen, more: moreScreen, sync: syncScreen };
+      const screens = { login: loginScreen, home: homeScreen, route: routeScreen, customers: customersScreen, client: clientScreen, sale: saleScreen, delivery: deliveryScreen, collections: collectionsScreen, inventory: inventoryScreen, more: moreScreen, sync: syncScreen };
       const render = screens[screenName];
       if (!render) throw new Error(`Pantalla no disponible: ${screenName}`);
       app.innerHTML = render();
@@ -464,6 +498,83 @@
         selectedCustomer().visited = true;
         renderScreen('client');
       }
+      if (control.dataset.action === 'confirm-sale') {
+        const customer = selectedCustomer();
+        const cart = cartFor(customer.id);
+        const lines = state.products.filter((product) => cart[product.id]).map((product) => ({ id: product.id, name: product.name, quantity: cart[product.id], total: cart[product.id] * product.prices[customer.id] }));
+        if (!lines.length) {
+          state.saleNotice = 'Agrega al menos un producto para confirmar la venta.';
+          renderScreen('sale');
+          return;
+        }
+        const subtotal = lines.reduce((total, line) => total + line.total, 0);
+        lines.forEach((line) => { state.products.find((product) => product.id === line.id).stock -= line.quantity; });
+        delete state.carts[customer.id];
+        refreshInventory();
+        const total = subtotal * (1 - state.requestedDiscount / 100);
+        state.metrics.sales += total;
+        state.delivery = { customerId: customer.id, folio: `VTA-${18370 + state.metrics.sales}`, lines, total, signature: false, printer: 'Lista' };
+        state.requestedDiscount = 0;
+        state.saleNotice = '';
+        renderScreen('delivery');
+      }
+      if (control.dataset.action === 'sign-delivery' && state.delivery) {
+        state.delivery.signature = true;
+        renderScreen('delivery');
+      }
+      if (control.dataset.action === 'clear-signature' && state.delivery) {
+        state.delivery.signature = false;
+        renderScreen('delivery');
+      }
+      if (control.dataset.action === 'queue-print' && state.delivery) {
+        state.delivery.printer = 'En cola';
+        renderScreen('delivery');
+      }
+      if (control.dataset.action === 'print-delivery' && state.delivery) {
+        state.delivery.printer = 'Impresa';
+        renderScreen('delivery');
+      }
+      if (control.dataset.action === 'select-collection-note') {
+        const note = selectedCustomer().documents.find((document) => document.note === control.dataset.note);
+        if (note) {
+          state.collection.note = note.note;
+          state.collection.amount = note.amount;
+          state.collection.error = '';
+          renderScreen('collections');
+        }
+      }
+      if (control.dataset.action === 'select-payment-method') {
+        state.collection.method = control.dataset.paymentMethod;
+        state.collection.error = '';
+        renderScreen('collections');
+      }
+      if (control.dataset.action === 'new-collection') {
+        state.collection = { note: '', amount: 0, method: 'cash', transferReference: '', error: '', receipt: null };
+        renderScreen('collections');
+      }
+      if (control.dataset.action === 'confirm-collection') {
+        const customer = selectedCustomer();
+        const document = customer.documents.find((note) => note.note === state.collection.note);
+        const amount = Math.min(document ? document.amount : 0, Math.max(0, Number(state.collection.amount) || 0));
+        if (state.collection.method === 'transfer' && !state.collection.transferReference.trim()) {
+          state.collection.error = 'Referencia de transferencia es obligatoria.';
+          renderScreen('collections');
+          return;
+        }
+        if (!document || amount <= 0) {
+          state.collection.error = 'Selecciona una nota y un monto válido.';
+          renderScreen('collections');
+          return;
+        }
+        document.amount -= amount;
+        customer.balance -= amount;
+        state.metrics.collections += amount;
+        if (document.amount === 0) customer.documents = customer.documents.filter((note) => note !== document);
+        customer.overdueDocuments = customer.documents.length;
+        state.collection.receipt = { customerId: customer.id, folio: `COB-${18400 + state.metrics.collections}`, note: document.note, amount, method: state.collection.method, reference: state.collection.transferReference.trim() };
+        state.collection.error = '';
+        renderScreen('collections');
+      }
       if (control.dataset.productId) {
         const customer = selectedCustomer();
         const product = state.products.find((item) => item.id === control.dataset.productId);
@@ -490,6 +601,13 @@
         event.target.value = state.requestedDiscount;
         renderScreen('sale');
         app.querySelector('[data-discount]').focus();
+      }
+      if (event.target.matches('[data-collection-amount]')) {
+        const note = selectedCustomer().documents.find((document) => document.note === state.collection.note);
+        state.collection.amount = Math.min(note ? note.amount : 0, Math.max(0, Number(event.target.value) || 0));
+      }
+      if (event.target.matches('[data-transfer-reference]')) {
+        state.collection.transferReference = event.target.value;
       }
     });
 

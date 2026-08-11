@@ -149,3 +149,67 @@ test('quantity controls have descriptive accessible labels', async () => {
   assert.match(runtime.app.innerHTML, /aria-label="Reducir Aceite de motor 20W-50"/);
   assert.match(runtime.app.innerHTML, /aria-label="Agregar Aceite de motor 20W-50"/);
 });
+
+test('confirming a sale reserves delivery and decreases the vehicle inventory', async () => {
+  const runtime = await createAppRuntime();
+  runtime.state.selectedCustomerId = 1;
+  runtime.state.carts[1] = { 'aceite-20w50': 2, 'filtro-aceite': 1 };
+  const oil = runtime.state.products.find((product) => product.id === 'aceite-20w50');
+  const filter = runtime.state.products.find((product) => product.id === 'filtro-aceite');
+
+  runtime.listeners.click(eventFor({ action: 'confirm-sale' }));
+
+  assert.equal(runtime.state.screen, 'delivery');
+  assert.equal(oil.stock, 10);
+  assert.equal(filter.stock, 5);
+  assert.match(runtime.app.innerHTML, /Entrega de venta/);
+  assert.match(runtime.app.innerHTML, /Venta confirmada/);
+  runtime.renderScreen('inventory');
+  assert.match(runtime.app.innerHTML, /26 piezas disponibles/);
+});
+
+test('delivery receipt supports signature and portable printer states', async () => {
+  const runtime = await createAppRuntime();
+  runtime.state.selectedCustomerId = 1;
+  runtime.state.carts[1] = { 'aceite-20w50': 1 };
+  runtime.listeners.click(eventFor({ action: 'confirm-sale' }));
+
+  assert.match(runtime.app.innerHTML, /Firma de recepción/);
+  assert.match(runtime.app.innerHTML, /Impresora portátil: Lista/);
+  runtime.listeners.click(eventFor({ action: 'sign-delivery' }));
+  assert.match(runtime.app.innerHTML, /Firma capturada/);
+  runtime.listeners.click(eventFor({ action: 'clear-signature' }));
+  assert.match(runtime.app.innerHTML, /Sin firma/);
+  runtime.listeners.click(eventFor({ action: 'queue-print' }));
+  assert.match(runtime.app.innerHTML, /Impresora portátil: En cola/);
+  runtime.listeners.click(eventFor({ action: 'print-delivery' }));
+  assert.match(runtime.app.innerHTML, /Impresora portátil: Impresa/);
+});
+
+test('collections record cash and require a reference for transfers', async () => {
+  const runtime = await createAppRuntime();
+  runtime.state.selectedCustomerId = 2;
+  const customer = runtime.state.customers.find((item) => item.id === 2);
+  const balanceBefore = customer.balance;
+  const collectionsBefore = runtime.state.metrics.collections;
+  runtime.listeners.click(eventFor({ action: 'new-collection' }));
+
+  assert.match(runtime.app.innerHTML, /Efectivo/);
+  assert.match(runtime.app.innerHTML, /Transferencia/);
+  assert.doesNotMatch(runtime.app.innerHTML, /Referencia de transferencia/);
+  runtime.listeners.click(eventFor({ action: 'confirm-collection' }));
+  assert.equal(customer.balance, balanceBefore - 2380);
+  assert.equal(runtime.state.metrics.collections, collectionsBefore + 2380);
+  assert.match(runtime.app.innerHTML, /Comprobante/);
+  assert.match(runtime.app.innerHTML, /Método: Efectivo/);
+
+  runtime.listeners.click(eventFor({ action: 'new-collection' }));
+  runtime.listeners.click(eventFor({ action: 'select-payment-method', paymentMethod: 'transfer' }));
+  assert.match(runtime.app.innerHTML, /Referencia de transferencia/);
+  runtime.listeners.click(eventFor({ action: 'confirm-collection' }));
+  assert.match(runtime.app.innerHTML, /Referencia de transferencia es obligatoria/);
+  runtime.listeners.input({ target: { matches: (selector) => selector === '[data-transfer-reference]', value: 'SPEI-88421' } });
+  runtime.listeners.click(eventFor({ action: 'confirm-collection' }));
+  assert.match(runtime.app.innerHTML, /Método: Transferencia/);
+  assert.match(runtime.app.innerHTML, /SPEI-88421/);
+});
