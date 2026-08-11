@@ -292,7 +292,7 @@
 
   <script>
     const app = document.querySelector('#app');
-    const embeddedLogo = document.querySelector('template[data-screen="login"] img').getAttribute('src');
+    const embeddedLogo = document.querySelector('template[data-screen="login"]').content.querySelector('img').getAttribute('src');
     const state = {
       screen: 'login',
       selectedCustomerId: 1,

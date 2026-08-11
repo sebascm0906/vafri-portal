@@ -22,7 +22,7 @@ async function createAppRuntime() {
     document: {
       querySelector(selector) {
         if (selector === '#app') return app;
-        if (selector === 'template[data-screen="login"] img') return { getAttribute: () => embeddedLogo };
+        if (selector === 'template[data-screen="login"]') return { content: { querySelector: () => ({ getAttribute: () => embeddedLogo }) } };
         return null;
       },
     },
