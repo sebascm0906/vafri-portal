@@ -164,6 +164,7 @@ test('confirming a sale reserves delivery and decreases the vehicle inventory', 
   assert.equal(filter.stock, 5);
   assert.match(runtime.app.innerHTML, /Entrega de venta/);
   assert.match(runtime.app.innerHTML, /Venta confirmada/);
+  assert.match(runtime.app.innerHTML, /class="sale-success"[\s\S]*?✓[\s\S]*?Venta confirmada/);
   runtime.renderScreen('inventory');
   assert.match(runtime.app.innerHTML, /26 piezas disponibles/);
 });

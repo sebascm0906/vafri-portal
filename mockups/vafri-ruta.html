@@ -189,6 +189,8 @@
     .method-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
     .method-toggle button[aria-pressed="true"] { color: #fff; background: var(--vafri-blue); }
     .receipt { border-color: #b8dec8; background: #f5fcf7; }
+    .sale-success { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; padding: 12px; border-radius: 10px; color: var(--status-green); background: #e9f7ef; }
+    .sale-success span:last-child { margin-left: auto; font-size: .85rem; font-weight: 700; }
   </style>
 </head>
 <body>
@@ -432,7 +434,7 @@
       const lines = delivery.lines.map((line) => `<div><span>${line.name} × ${line.quantity}</span><strong>${money(line.total)}</strong></div>`).join('');
       const signed = delivery.signature ? 'Firma capturada' : 'Sin firma';
       return layout('customers', `<button class="back-link" type="button" data-nav="client">← ${customer.name}</button>${header('Entrega', 'Entrega de venta')}
-        <div class="card"><strong>Venta confirmada · ${delivery.folio}</strong><p>${customer.name}</p><div class="sale-summary">${lines}<div><span>Total</span><strong>${money(delivery.total)}</strong></div></div></div>
+        <div class="card"><div class="sale-success" role="status"><span aria-hidden="true">✓</span><strong>Venta confirmada</strong><span>${delivery.folio}</span></div><p>${customer.name}</p><div class="sale-summary">${lines}<div><span>Total</span><strong>${money(delivery.total)}</strong></div></div></div>
         <div class="card"><strong>Firma de recepción</strong><div class="signature-pad ${delivery.signature ? 'signature-pad--signed' : ''}" aria-label="Firma de recepción">${delivery.signature ? 'María · recibido' : 'Firma pendiente'}</div><p>${signed}</p><div class="form-actions"><button class="secondary-button" type="button" data-action="sign-delivery">Firmar recepción</button><button class="secondary-button" type="button" data-action="clear-signature">Borrar firma</button></div></div>
         <div class="card"><strong>Impresora portátil: ${delivery.printer}</strong><p>${delivery.printer === 'Lista' ? 'Conectada y lista para imprimir.' : delivery.printer === 'En cola' ? 'Comprobante esperando impresión.' : 'Comprobante entregado al cliente.'}</p><div class="form-actions"><button class="secondary-button" type="button" data-action="queue-print">Enviar a cola</button><button type="button" data-action="print-delivery">Imprimir comprobante</button></div></div>`);
     }
