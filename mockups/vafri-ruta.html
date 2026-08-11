@@ -191,6 +191,7 @@
     .receipt { border-color: #b8dec8; background: #f5fcf7; }
     .sale-success { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; padding: 12px; border-radius: 10px; color: var(--status-green); background: #e9f7ef; }
     .sale-success span:last-child { margin-left: auto; font-size: .85rem; font-weight: 700; }
+    .low-stock { color: var(--status-red); font-size: .82rem; font-weight: 800; }
   </style>
 </head>
 <body>
@@ -297,6 +298,9 @@
       carts: {},
       delivery: null,
       collection: { note: '', amount: 0, method: 'cash', transferReference: '', error: '', receipt: null },
+      loadReceipt: { quantities: {}, discrepancy: '', reportingDiscrepancy: false, confirmed: false, error: '' },
+      clientRequests: [],
+      clientRequest: { businessName: '', contact: '', rfc: '', address: '', location: '', priceList: '', evidence: '', error: '', status: 'Borrador' },
       customers: [
         { id: 1, name: 'Abarrotes La Esperanza', address: 'Av. Juárez 108, Centro', eta: '09:00', contact: 'Laura Martínez · 55 0182 4401', balance: 0, overdueDocuments: 0, creditStatus: 'current', visited: true, documents: [] },
         { id: 2, name: 'Mini Súper San José', address: 'Calle Hidalgo 42, Centro', eta: '09:35', contact: 'José Ramírez · 55 2380 9714', balance: 4280, overdueDocuments: 2, creditStatus: 'attention', visited: false, documents: [{ note: 'NV-18342', due: '12 jun 2026', days: 60, amount: 2380 }, { note: 'NV-18506', due: '30 jun 2026', days: 42, amount: 1900 }] },
@@ -328,6 +332,7 @@
     const refreshInventory = () => {
       state.inventory.loaded = inventoryTotal();
       state.inventory.label = `${state.inventory.loaded} piezas disponibles`;
+      state.inventory.lowStock = state.products.filter((product) => product.stock <= 3).length;
     };
     const escapeHtmlText = (value) => String(value).replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
     const escapeHtmlAttribute = escapeHtmlText;
@@ -349,6 +354,8 @@
     const layout = (current, content) => `<section class="screen screen--app">${content}</section>${navigation(current)}`;
     const header = (eyebrow, title) => `<div class="brand"><span>Vafri Ruta</span></div><p class="eyebrow">${eyebrow}</p><h1>${title}</h1>`;
     const connectionLabel = () => state.connection.online ? 'En línea' : 'Sin conexión';
+    const emptyLoadReceipt = () => ({ quantities: {}, discrepancy: '', reportingDiscrepancy: false, confirmed: false, error: '' });
+    const emptyClientRequest = () => ({ businessName: '', contact: '', rfc: '', address: '', location: '', priceList: '', evidence: '', error: '', status: 'Borrador' });
 
     function loginScreen() {
       return `
@@ -392,6 +399,7 @@
       const customers = state.customers.filter((customer) => `${customer.name} ${customer.address}`.toLocaleLowerCase('es-MX').includes(search));
       return layout('customers', `${header('Clientes', 'Directorio de clientes')}
         <label class="form-field">Buscar cliente<input data-customer-search value="${escapeHtmlAttribute(state.customerSearch)}" placeholder="Nombre o dirección"></label>
+        <button class="secondary-button primary-action" type="button" data-nav="new-client">Solicitud de alta</button>
         <div class="customer-list">${customers.map((customer) => `<button class="customer-row" type="button" data-customer-id="${customer.id}"><strong>${customer.name}</strong><small>${customer.address}</small></button>`).join('') || '<div class="placeholder">No encontramos clientes con esa búsqueda.</div>'}</div>`);
     }
 
@@ -432,7 +440,21 @@
     }
 
     function inventoryScreen() {
-      return layout('inventory', `${header('Inventario', 'Carga de la unidad')}<div class="card"><strong>${state.inventory.label}</strong><p>${state.inventory.lowStock} productos requieren reposición.</p></div><div class="product-list">${state.products.map((product) => `<div class="product-row"><span><strong>${product.name}</strong><p>${product.presentation}</p></span><strong>${product.stock} piezas</strong></div>`).join('')}</div>`);
+      const receipt = state.loadReceipt;
+      const lowStock = (product) => product.stock <= 3;
+      const products = state.products.map((product) => `<div class="product-row"><span><strong>${product.name}</strong><p>${product.presentation}</p>${lowStock(product) ? '<small class="low-stock">Existencia baja</small>' : ''}</span><strong>${product.stock} piezas</strong></div>`).join('');
+      const loadForm = receipt.confirmed
+        ? `<div class="card receipt"><strong>Carga recibida</strong><p>Las existencias de la unidad se actualizaron.</p>${receipt.discrepancy ? `<p>Diferencia reportada: ${escapeHtmlText(receipt.discrepancy)}</p>` : ''}<button class="secondary-button" type="button" data-action="receive-load">Recibir otra carga</button></div>`
+        : `<div class="card"><strong>Recibir carga</strong><p>Captura las piezas recibidas por producto.</p><div class="product-list">${state.products.map((product) => `<label class="form-field">${product.name}<input data-load-quantity="${product.id}" type="number" min="0" value="${receipt.quantities[product.id] || ''}" inputmode="numeric"></label>`).join('')}</div><button class="secondary-button primary-action" type="button" data-action="report-discrepancy">Reportar diferencia</button>${receipt.reportingDiscrepancy ? `<label class="form-field">Diferencia reportada<input data-load-discrepancy value="${escapeHtmlAttribute(receipt.discrepancy)}" placeholder="Describe faltantes, sobrantes o daños"></label>` : ''}${receipt.error ? `<p class="sale-error">${receipt.error}</p>` : ''}<button class="primary-action" type="button" data-action="confirm-load">Confirmar recepción</button></div>`;
+      return layout('inventory', `${header('Inventario', 'Carga de la unidad')}<div class="card"><strong>${state.inventory.label}</strong><p>${state.products.filter(lowStock).length} productos requieren reposición.</p></div><div class="product-list">${products}</div>${loadForm}`);
+    }
+
+    function newClientScreen() {
+      const request = state.clientRequest;
+      if (request.status === 'En revisión') {
+        return layout('customers', `<button class="back-link" type="button" data-nav="customers">← Clientes</button>${header('Clientes', 'Solicitud de alta')}<div class="card receipt"><strong>Solicitud enviada</strong><p class="status status--attention">En revisión</p><p>El alta se enviará a validación comercial; todavía no aparece en la ruta.</p></div><button class="secondary-button primary-action" type="button" data-action="new-client-request">Crear otra solicitud</button>`);
+      }
+      return layout('customers', `<button class="back-link" type="button" data-nav="customers">← Clientes</button>${header('Clientes', 'Solicitud de alta')}<div class="card"><p>Registra los datos para validación. La solicitud no incorpora al cliente a la ruta.</p><label class="form-field">Razón social<input data-client-business-name required value="${escapeHtmlAttribute(request.businessName)}"></label><label class="form-field">Contacto<input data-client-contact required value="${escapeHtmlAttribute(request.contact)}"></label><label class="form-field">RFC<input data-client-rfc required value="${escapeHtmlAttribute(request.rfc)}"></label><label class="form-field">Dirección<input data-client-address required value="${escapeHtmlAttribute(request.address)}"></label><label class="form-field">Ubicación<input data-client-location required value="${escapeHtmlAttribute(request.location)}" placeholder="Coordenadas o referencia de mapa"></label><label class="form-field">Lista de precios propuesta<input data-client-price-list required value="${escapeHtmlAttribute(request.priceList)}"></label><label class="form-field">Evidencia<input data-client-evidence required value="${escapeHtmlAttribute(request.evidence)}" placeholder="Foto o documento por adjuntar"></label>${request.error ? `<p class="sale-error">${request.error}</p>` : ''}<button class="primary-action" type="button" data-action="submit-client-request">Enviar solicitud</button></div>`);
     }
 
     function deliveryScreen() {
@@ -475,7 +497,7 @@
     function renderScreen(screenName) {
       if (screenName === 'sale' && !creditPolicy(selectedCustomer()).allowSale) screenName = 'client';
       state.screen = screenName;
-      const screens = { login: loginScreen, home: homeScreen, route: routeScreen, customers: customersScreen, client: clientScreen, sale: saleScreen, delivery: deliveryScreen, collections: collectionsScreen, inventory: inventoryScreen, more: moreScreen, sync: syncScreen };
+      const screens = { login: loginScreen, home: homeScreen, route: routeScreen, customers: customersScreen, client: clientScreen, sale: saleScreen, delivery: deliveryScreen, collections: collectionsScreen, inventory: inventoryScreen, 'new-client': newClientScreen, more: moreScreen, sync: syncScreen };
       const render = screens[screenName];
       if (!render) throw new Error(`Pantalla no disponible: ${screenName}`);
       app.innerHTML = render();
@@ -507,6 +529,45 @@
       if (control.dataset.action === 'register-visit') {
         selectedCustomer().visited = true;
         renderScreen('client');
+      }
+      if (control.dataset.action === 'receive-load') {
+        state.loadReceipt = emptyLoadReceipt();
+        renderScreen('inventory');
+      }
+      if (control.dataset.action === 'report-discrepancy') {
+        state.loadReceipt.reportingDiscrepancy = true;
+        renderScreen('inventory');
+      }
+      if (control.dataset.action === 'confirm-load') {
+        const quantities = state.loadReceipt.quantities;
+        const lines = state.products.map((product) => ({ product, quantity: Number(quantities[product.id]) || 0 }));
+        if (!lines.some((line) => Number.isInteger(line.quantity) && line.quantity > 0) || lines.some((line) => line.quantity < 0)) {
+          state.loadReceipt.error = 'Captura al menos una cantidad válida para recibir la carga.';
+          renderScreen('inventory');
+          return;
+        }
+        lines.forEach((line) => { line.product.stock += line.quantity; });
+        refreshInventory();
+        state.loadReceipt.confirmed = true;
+        state.loadReceipt.error = '';
+        renderScreen('inventory');
+      }
+      if (control.dataset.action === 'new-client-request') {
+        state.clientRequest = emptyClientRequest();
+        renderScreen('new-client');
+      }
+      if (control.dataset.action === 'submit-client-request') {
+        const request = state.clientRequest;
+        const fields = ['businessName', 'contact', 'rfc', 'address', 'location', 'priceList', 'evidence'];
+        if (fields.some((field) => !request[field].trim())) {
+          request.error = 'Completa los campos obligatorios para enviar la solicitud.';
+          renderScreen('new-client');
+          return;
+        }
+        request.status = 'En revisión';
+        request.error = '';
+        state.clientRequests.push({ ...request });
+        renderScreen('new-client');
       }
       if (control.dataset.action === 'confirm-sale') {
         const customer = selectedCustomer();
@@ -638,6 +699,25 @@
       }
       if (event.target.matches('[data-transfer-reference]')) {
         state.collection.transferReference = event.target.value;
+      }
+      if (event.target.matches('[data-load-discrepancy]')) {
+        state.loadReceipt.discrepancy = event.target.value;
+      }
+      const clientRequestFields = {
+        '[data-client-business-name]': 'businessName',
+        '[data-client-contact]': 'contact',
+        '[data-client-rfc]': 'rfc',
+        '[data-client-address]': 'address',
+        '[data-client-location]': 'location',
+        '[data-client-price-list]': 'priceList',
+        '[data-client-evidence]': 'evidence',
+      };
+      for (const [selector, field] of Object.entries(clientRequestFields)) {
+        if (event.target.matches(selector)) state.clientRequest[field] = event.target.value;
+      }
+      const loadProduct = state.products.find((product) => event.target.matches(`[data-load-quantity="${product.id}"]`));
+      if (loadProduct) {
+        state.loadReceipt.quantities[loadProduct.id] = Math.max(0, Number(event.target.value) || 0);
       }
     });
 

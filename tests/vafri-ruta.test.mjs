@@ -283,3 +283,59 @@ test('switching a transfer back to cash clears its reference and receipt', async
   assert.match(runtime.app.innerHTML, /Método: Efectivo/);
   assert.doesNotMatch(runtime.app.innerHTML, /SPEI-SECRET|Referencia:/);
 });
+
+test('inventory lists stock, flags low stock, and receives a load with a discrepancy', async () => {
+  const runtime = await createAppRuntime();
+  const oil = runtime.state.products.find((product) => product.id === 'aceite-20w50');
+  const stockBefore = oil.stock;
+
+  runtime.renderScreen('inventory');
+  assert.match(runtime.app.innerHTML, new RegExp(`Aceite de motor 20W-50[\\s\\S]*?${stockBefore} piezas`));
+  assert.match(runtime.app.innerHTML, /Existencia baja/);
+  assert.match(runtime.app.innerHTML, /Recibir carga/);
+
+  runtime.listeners.click(eventFor({ action: 'receive-load' }));
+  runtime.listeners.input({ target: { matches: (selector) => selector === '[data-load-quantity="aceite-20w50"]', value: '5' } });
+  runtime.listeners.input({ target: { matches: (selector) => selector === '[data-load-quantity="anticongelante"]', value: '1' } });
+  runtime.listeners.click(eventFor({ action: 'report-discrepancy' }));
+  assert.match(runtime.app.innerHTML, /Reportar diferencia/);
+  runtime.listeners.input({ target: { matches: (selector) => selector === '[data-load-discrepancy]', value: 'Faltó una botella en el manifiesto.' } });
+  runtime.listeners.click(eventFor({ action: 'confirm-load' }));
+
+  assert.equal(oil.stock, stockBefore + 5);
+  assert.equal(runtime.state.inventory.lowStock, 0);
+  assert.equal(runtime.state.loadReceipt.discrepancy, 'Faltó una botella en el manifiesto.');
+  assert.match(runtime.app.innerHTML, /Carga recibida/);
+});
+
+test('client application enforces required fields and submits only an En revisión request', async () => {
+  const runtime = await createAppRuntime();
+  const customersBefore = runtime.state.customers.length;
+
+  runtime.renderScreen('new-client');
+  assert.match(runtime.app.innerHTML, /Solicitud de alta/);
+  assert.match(runtime.app.innerHTML, /RFC/);
+  assert.match(runtime.app.innerHTML, /Ubicación/);
+  assert.match(runtime.app.innerHTML, /Evidencia/);
+  runtime.listeners.click(eventFor({ action: 'submit-client-request' }));
+  assert.match(runtime.app.innerHTML, /Completa los campos obligatorios/);
+
+  for (const [selector, value] of [
+    ['[data-client-business-name]', 'Refacciones El Faro'],
+    ['[data-client-contact]', 'Ana Torres · 55 1111 2222'],
+    ['[data-client-rfc]', 'FAR010203AB1'],
+    ['[data-client-address]', 'Av. Marina 77, Centro'],
+    ['[data-client-location]', '19.4326, -99.1332'],
+    ['[data-client-price-list]', 'Mayoreo Centro'],
+    ['[data-client-evidence]', 'Foto de fachada pendiente de adjuntar'],
+  ]) {
+    runtime.listeners.input({ target: { matches: (candidate) => candidate === selector, value } });
+  }
+  runtime.listeners.click(eventFor({ action: 'submit-client-request' }));
+
+  assert.equal(runtime.state.customers.length, customersBefore);
+  assert.equal(runtime.state.clientRequests.length, 1);
+  assert.equal(runtime.state.clientRequests[0].status, 'En revisión');
+  assert.match(runtime.app.innerHTML, /En revisión/);
+  assert.doesNotMatch(runtime.app.innerHTML, /Refacciones El Faro/);
+});
