@@ -126,16 +126,41 @@
     .status--attention { color: var(--status-yellow); }
     .status--blocked { color: var(--status-red); }
 
-    .primary-nav {
-      display: flex;
-      gap: 8px;
-      margin-top: 24px;
-    }
+    .screen--app { padding-bottom: 104px; }
 
-    .primary-nav button {
-      flex: 1;
-      background: var(--vafri-blue);
-    }
+    .form-field { display: grid; gap: 6px; margin-top: 14px; font-weight: 700; }
+    input { width: 100%; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; color: var(--ink); background: #fff; }
+    .form-actions { display: grid; gap: 12px; margin-top: 20px; }
+    .secondary-button { color: var(--vafri-blue); background: #e8f1fa; }
+    .metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 16px; }
+    .metric { padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+    .metric b, .metric span { display: block; }
+    .metric b { font-size: 1.25rem; }
+    .metric span { margin-top: 4px; color: var(--muted); font-size: .82rem; }
+    .section-title { margin: 28px 0 10px; font-size: 1.05rem; }
+    .map { position: relative; min-height: 150px; overflow: hidden; border-radius: 16px; background: linear-gradient(145deg, #dcefe6, #ecf5f1); }
+    .map::before { content: ""; position: absolute; width: 260px; height: 260px; border: 3px dashed var(--vafri-blue); border-radius: 50%; top: -70px; left: 42px; transform: rotate(-25deg); opacity: .5; }
+    .map-label { position: relative; z-index: 1; margin: 16px; font-weight: 800; color: var(--vafri-blue); }
+    .map-stop { position: absolute; z-index: 1; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: #fff; background: var(--vafri-red); font-size: .8rem; font-weight: 800; }
+    .map-stop:nth-of-type(2) { top: 58px; left: 63px; }
+    .map-stop:nth-of-type(3) { top: 102px; left: 145px; }
+    .map-stop:nth-of-type(4) { top: 48px; right: 62px; }
+    .map-stop:nth-of-type(5) { bottom: 13px; right: 122px; }
+    .map-stop:nth-of-type(6) { bottom: 27px; left: 30px; }
+    .stop-list, .customer-list { display: grid; gap: 10px; margin-top: 14px; }
+    .stop, .customer-row { width: 100%; min-height: 0; padding: 14px; border: 1px solid var(--border); border-radius: 12px; color: var(--ink); background: #fff; text-align: left; }
+    .stop { display: grid; grid-template-columns: 36px 1fr; gap: 10px; }
+    .stop-number { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: #fff; background: var(--vafri-blue); }
+    .stop strong, .customer-row strong { display: block; }
+    .stop small, .customer-row small { color: var(--muted); font-weight: 500; line-height: 1.45; }
+    .credit-ok { color: var(--status-green); }
+    .credit-attention { color: var(--status-yellow); }
+    .bottom-nav { position: fixed; right: 0; bottom: 0; left: 0; z-index: 5; display: flex; gap: 2px; width: min(100%, 480px); margin: auto; padding: 8px 6px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: #fff; }
+    .bottom-nav button { flex: 1; min-height: 48px; padding: 4px; border-radius: 8px; color: var(--muted); background: transparent; font-size: .72rem; }
+    .bottom-nav button[aria-current="page"] { color: var(--vafri-blue); background: #e8f1fa; }
+    .profile { display: grid; gap: 5px; }
+    .queue-link { width: 100%; margin-top: 14px; color: var(--vafri-blue); background: #e8f1fa; text-align: left; }
+    .back-link { margin-bottom: 18px; color: var(--vafri-blue); background: #e8f1fa; }
   </style>
 </head>
 <body>
@@ -228,17 +253,134 @@
 
   <script>
     const app = document.querySelector('#app');
+    const state = {
+      screen: 'login',
+      selectedCustomerId: 1,
+      customerSearch: '',
+      seller: { number: '2048', name: 'María González', territory: 'Ruta Centro 14' },
+      metrics: { completedStops: 1, sales: '$12,480', collections: '$4,260' },
+      inventory: { loaded: 84, lowStock: 3, label: '84 cajas disponibles' },
+      connection: { online: true, pending: 3 },
+      customers: [
+        { id: 1, name: 'Abarrotes La Esperanza', address: 'Av. Juárez 108, Centro', eta: '09:00', credit: 'Al corriente' },
+        { id: 2, name: 'Mini Súper San José', address: 'Calle Hidalgo 42, Centro', eta: '09:35', credit: 'Saldo vencido' },
+        { id: 3, name: 'Tienda La Esquina', address: 'Morelos 215, Norte', eta: '10:15', credit: 'Al corriente' },
+        { id: 4, name: 'Abarrotes Lupita', address: 'Reforma 71, Norte', eta: '11:00', credit: 'Revisión requerida' },
+        { id: 5, name: 'Miscelánea El Sol', address: 'Insurgentes 560, Poniente', eta: '11:40', credit: 'Al corriente' },
+      ],
+    };
+
+    const navigation = (current) => `
+      <nav class="bottom-nav" aria-label="Navegación principal">
+        ${[['home', 'Inicio'], ['route', 'Ruta'], ['inventory', 'Inventario'], ['customers', 'Clientes'], ['more', 'Más']]
+          .map(([screen, label]) => `<button type="button" data-nav="${screen}" ${current === screen ? 'aria-current="page"' : ''}>${label}</button>`)
+          .join('')}
+      </nav>`;
+
+    const layout = (current, content) => `<section class="screen screen--app">${content}</section>${navigation(current)}`;
+    const header = (eyebrow, title) => `<div class="brand"><span>Vafri Ruta</span></div><p class="eyebrow">${eyebrow}</p><h1>${title}</h1>`;
+    const connectionLabel = () => state.connection.online ? 'En línea' : 'Sin conexión';
+
+    function loginScreen() {
+      return `
+        <section class="screen" aria-labelledby="login-title">
+          <div class="brand"><span>Vafri Ruta</span></div>
+          <p class="eyebrow">Acceso de vendedor</p>
+          <h1 id="login-title">Inicia tu ruta</h1>
+          <form class="card" data-form="login">
+            <p>Introduce tu número de vendedor y PIN para comenzar el demo.</p>
+            <label class="form-field">Número de vendedor<input name="sellerNumber" inputmode="numeric" value="${state.seller.number}" required></label>
+            <label class="form-field">PIN<input name="pin" type="password" value="1234" required></label>
+            <div class="form-actions"><button type="submit">Iniciar ruta</button><button class="secondary-button" type="button" data-action="support">¿Necesitas ayuda?</button></div>
+          </form>
+          <p class="status status--online">${connectionLabel()}</p>
+        </section>`;
+    }
+
+    function homeScreen() {
+      return layout('home', `${header('Inicio del día', `Hola, ${state.seller.name.split(' ')[0]}`)}
+        <div class="card"><strong>Ruta de hoy</strong><p>${state.metrics.completedStops} de ${state.customers.length} paradas completadas</p><div class="metric-grid"><div class="metric"><b>${state.metrics.sales}</b><span>Ventas del día</span></div><div class="metric"><b>${state.metrics.collections}</b><span>Cobros del día</span></div></div></div>
+        <h2 class="section-title">Carga de la unidad</h2><div class="card"><strong>${state.inventory.label}</strong><p>${state.inventory.lowStock} productos requieren reposición.</p></div>
+        <button class="queue-link" type="button" data-nav="sync">Pendientes por sincronizar: ${state.connection.pending}</button>`);
+    }
+
+    function routeScreen() {
+      const stops = state.customers.map((customer, index) => {
+        const attention = customer.credit !== 'Al corriente';
+        return `<button class="stop" type="button" data-customer-id="${customer.id}"><span class="stop-number">${index + 1}</span><span><strong>${customer.name}</strong><small>${customer.address} · ETA ${customer.eta}</small><small class="${attention ? 'credit-attention' : 'credit-ok'}">Crédito: ${customer.credit}</small></span></button>`;
+      }).join('');
+      const next = state.customers[Math.min(state.metrics.completedStops, state.customers.length - 1)];
+      return layout('route', `${header('Ruta de hoy', 'Visitas programadas')}
+        <div class="map" role="img" aria-label="Mapa ilustrativo de cinco paradas de la ruta"><span class="map-label">Ruta Centro 14</span>${state.customers.map((_, index) => `<span class="map-stop">${index + 1}</span>`).join('')}</div>
+        <p class="status status--online">${connectionLabel()} · ${state.metrics.completedStops}/${state.customers.length} visitas</p>
+        <div class="stop-list">${stops}</div>
+        <button type="button" data-customer-id="${next.id}">Siguiente parada: ${next.name}</button>`);
+    }
+
+    function customersScreen() {
+      const search = state.customerSearch.trim().toLocaleLowerCase('es-MX');
+      const customers = state.customers.filter((customer) => `${customer.name} ${customer.address}`.toLocaleLowerCase('es-MX').includes(search));
+      return layout('customers', `${header('Clientes', 'Directorio de clientes')}
+        <label class="form-field">Buscar cliente<input data-customer-search value="${state.customerSearch}" placeholder="Nombre o dirección"></label>
+        <div class="customer-list">${customers.map((customer) => `<button class="customer-row" type="button" data-customer-id="${customer.id}"><strong>${customer.name}</strong><small>${customer.address}</small></button>`).join('') || '<div class="placeholder">No encontramos clientes con esa búsqueda.</div>'}</div>`);
+    }
+
+    function clientScreen() {
+      const customer = state.customers.find((item) => item.id === state.selectedCustomerId);
+      return layout('customers', `<button class="back-link" type="button" data-nav="customers">← Clientes</button>${header('Cliente', customer.name)}
+        <div class="card"><strong>${customer.address}</strong><p>Visita programada para las ${customer.eta}.</p><p class="${customer.credit === 'Al corriente' ? 'credit-ok' : 'credit-attention'}">Crédito: ${customer.credit}</p></div>
+        <div class="placeholder">Las ventas, entregas y cobros se incorporarán en una siguiente etapa.</div>`);
+    }
+
+    function inventoryScreen() {
+      return layout('inventory', `${header('Inventario', 'Carga de la unidad')}<div class="card"><strong>${state.inventory.label}</strong><p>${state.inventory.lowStock} productos requieren reposición.</p></div><div class="placeholder">El detalle de carga estará disponible próximamente.</div>`);
+    }
+
+    function moreScreen() {
+      return layout('more', `${header('Más', 'Tu perfil')}<div class="card profile"><strong>${state.seller.name}</strong><span>Vendedor ${state.seller.number}</span><span>${state.seller.territory}</span><p class="status status--online">${connectionLabel()}</p></div>
+        <button class="queue-link" type="button" data-nav="sync">Pendientes por sincronizar: ${state.connection.pending}</button>
+        <button class="secondary-button" type="button" data-action="support">¿Necesitas ayuda?</button>`);
+    }
+
+    function syncScreen() {
+      return layout('more', `<button class="back-link" type="button" data-nav="more">← Más</button>${header('Conexión', 'Pendientes por sincronizar')}<div class="card"><p class="status status--online">${connectionLabel()}</p><strong>${state.connection.pending} movimientos pendientes</strong><p>Esta vista solo informa el estado de la cola; la sincronización se integrará después.</p></div>`);
+    }
 
     function renderScreen(screenName) {
-      const view = document.querySelector(`template[data-screen="${screenName}"]`);
-
-      if (!view) {
-        throw new Error(`Pantalla no disponible: ${screenName}`);
-      }
-
-      app.replaceChildren(view.content.cloneNode(true));
+      state.screen = screenName;
+      const screens = { login: loginScreen, home: homeScreen, route: routeScreen, customers: customersScreen, client: clientScreen, inventory: inventoryScreen, more: moreScreen, sync: syncScreen };
+      const render = screens[screenName];
+      if (!render) throw new Error(`Pantalla no disponible: ${screenName}`);
+      app.innerHTML = render();
       app.dataset.currentScreen = screenName;
     }
+
+    app.addEventListener('submit', (event) => {
+      if (event.target.matches('[data-form="login"]')) {
+        event.preventDefault();
+        state.seller.number = new FormData(event.target).get('sellerNumber');
+        renderScreen('home');
+      }
+    });
+
+    app.addEventListener('click', (event) => {
+      const control = event.target.closest('[data-nav], [data-customer-id], [data-action]');
+      if (!control) return;
+      if (control.dataset.nav) renderScreen(control.dataset.nav);
+      if (control.dataset.customerId) {
+        state.selectedCustomerId = Number(control.dataset.customerId);
+        renderScreen('client');
+      }
+      if (control.dataset.action === 'support') window.alert('Soporte Vafri estará disponible próximamente.');
+    });
+
+    app.addEventListener('input', (event) => {
+      if (event.target.matches('[data-customer-search]')) {
+        state.customerSearch = event.target.value;
+        renderScreen('customers');
+        app.querySelector('[data-customer-search]').focus();
+      }
+    });
 
     renderScreen('login');
   </script>

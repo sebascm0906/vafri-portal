@@ -22,3 +22,22 @@ test('Vafri Ruta mockup provides the application shell screens', async () => {
     assert.ok(html.includes(expectedMarkup), `expected ${expectedMarkup}`);
   }
 });
+
+test('Vafri Ruta exposes the route workflow labels', async () => {
+  const html = await readFile(mockupPath, 'utf8');
+
+  for (const label of [
+    'Número de vendedor',
+    'PIN',
+    'Iniciar ruta',
+    'Siguiente parada',
+    'Inicio',
+    'Ruta',
+    'Inventario',
+    'Clientes',
+    'Más',
+    'Pendientes por sincronizar',
+  ]) {
+    assert.ok(html.includes(label), `expected workflow label: ${label}`);
+  }
+});
