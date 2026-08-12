@@ -120,9 +120,13 @@
 
     .status-text { display: inline-flex; align-items: center; min-height: 27px; padding: 0 9px; border-radius: 999px; color: var(--status-red); background: #fff0f1; font-size: .72rem; font-weight: 900; white-space: nowrap; }
 
+    .status-text--alert { color: var(--status-red); background: #fff0f1; }
+
     .status-text--warning { color: var(--status-yellow); background: #fff7df; }
 
     .status-text--neutral { color: var(--vafri-blue); background: #eaf0fb; }
+
+    .status-text--success { color: var(--status-green); background: #e9f8ef; }
 
     .inventory-card { display: grid; gap: 12px; }
 
@@ -252,11 +256,11 @@
       },
     ];
     const dashboard = {
-      'cedis-morelia': { fifo: '2 lotes vencidos para surtir', receipts: '3 recepciones abiertas', differences: '1 diferencia por resolver', transfers: '2 traspasos en tránsito' },
-      'cedis-uruapan': { fifo: '1 lote vence hoy', receipts: '2 recepciones abiertas', differences: 'Sin diferencias pendientes', transfers: '1 traspaso en tránsito' },
-      'movil-01': { fifo: 'Sin lotes vencidos', receipts: 'Sin recepciones abiertas', differences: 'Sin diferencias pendientes', transfers: '1 reposición en tránsito' },
-      'movil-02': { fifo: '1 lote vence hoy', receipts: '1 recepción abierta', differences: '1 diferencia por resolver', transfers: '2 reposiciones en tránsito' },
-      'movil-03': { fifo: 'Sin lotes vencidos', receipts: 'Sin recepciones abiertas', differences: 'Sin diferencias pendientes', transfers: '2 reposiciones en tránsito' },
+      'cedis-morelia': { fifo: 2, receipts: 3, differences: 1, transfers: 2 },
+      'cedis-uruapan': { fifo: 1, receipts: 2, differences: 0, transfers: 1 },
+      'movil-01': { fifo: 0, receipts: 0, differences: 0, transfers: 1 },
+      'movil-02': { fifo: 1, receipts: 1, differences: 1, transfers: 2 },
+      'movil-03': { fifo: 0, receipts: 0, differences: 0, transfers: 2 },
     };
     let loginError = '';
 
@@ -283,6 +287,16 @@
     function availableFor(productId, warehouseId) {
       const stock = stockFor(productId, warehouseId);
       return Math.max(0, stock.available - stock.reserved);
+    }
+
+    function pluralize(count, singular, plural) {
+      return `${count} ${count === 1 ? singular : plural}`;
+    }
+
+    function priorityState(count, zeroText, activeText, activeClass) {
+      return count === 0
+        ? { className: 'status-text--success', text: zeroText }
+        : { className: activeClass, text: activeText };
     }
 
     function header() {
@@ -355,6 +369,11 @@
       home() {
         const summary = dashboard[state.activeWarehouse];
         const lowStock = products.filter((product) => availableFor(product.id, state.activeWarehouse) <= 4).length;
+        const fifoState = priorityState(summary.fifo, 'Sin lotes vencidos', 'Revisar hoy', 'status-text--warning');
+        const receiptState = priorityState(summary.receipts, 'Sin recepciones abiertas', 'Consulta', 'status-text--neutral');
+        const differenceState = priorityState(summary.differences, 'Sin diferencias pendientes', 'Atención', 'status-text--alert');
+        const transferState = priorityState(summary.transfers, 'Sin traspasos en tránsito', 'Seguimiento', 'status-text--neutral');
+        const lowStockState = priorityState(lowStock, 'Sin existencias críticas', 'Reabastecer', 'status-text--alert');
         return shell(`
           <p class="eyebrow">${state.employee.role} · ${warehouseLabel(state.activeWarehouse)}</p>
           <h1>Buen día, Carlos</h1>
@@ -367,19 +386,19 @@
           <h2 class="section-title">Prioridades del turno</h2>
           <section class="priority-list" aria-label="Prioridades operativas">
             <article class="priority-card">
-              <div><h3>Prioridad FIFO</h3><p>${summary.fifo}</p></div><span class="status-text status-text--warning">Revisar hoy</span>
+              <div><h3>Prioridad FIFO</h3><p>${summary.fifo ? `${pluralize(summary.fifo, 'lote vencido', 'lotes vencidos')} para surtir` : 'Sin lotes vencidos'}</p></div><span class="status-text ${fifoState.className}">${fifoState.text}</span>
             </article>
             <article class="priority-card">
-              <div><h3>Recepciones abiertas</h3><p>${summary.receipts}</p></div><span class="status-text status-text--neutral">Consulta</span>
+              <div><h3>Recepciones abiertas</h3><p>${summary.receipts ? pluralize(summary.receipts, 'recepción abierta', 'recepciones abiertas') : 'Sin recepciones abiertas'}</p></div><span class="status-text ${receiptState.className}">${receiptState.text}</span>
             </article>
             <article class="priority-card">
-              <div><h3>diferencias por resolver</h3><p>${summary.differences}</p></div><span class="status-text">Atención</span>
+              <div><h3>diferencias por resolver</h3><p>${summary.differences ? pluralize(summary.differences, 'diferencia por resolver', 'diferencias por resolver') : 'Sin diferencias pendientes'}</p></div><span class="status-text ${differenceState.className}">${differenceState.text}</span>
             </article>
             <article class="priority-card">
-              <div><h3>Transferencias en tránsito</h3><p>${summary.transfers}</p></div><span class="status-text status-text--neutral">Seguimiento</span>
+              <div><h3>Transferencias en tránsito</h3><p>${summary.transfers ? pluralize(summary.transfers, 'traspaso en tránsito', 'traspasos en tránsito') : 'Sin traspasos en tránsito'}</p></div><span class="status-text ${transferState.className}">${transferState.text}</span>
             </article>
             <article class="priority-card">
-              <div><h3>Stock crítico</h3><p>${lowStock} SKU con disponibilidad crítica</p></div><span class="status-text">Reabastecer</span>
+              <div><h3>Stock crítico</h3><p>${lowStock} SKU con disponibilidad crítica</p></div><span class="status-text ${lowStockState.className}">${lowStockState.text}</span>
             </article>
           </section>`, 'home');
       },

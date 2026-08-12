@@ -160,3 +160,21 @@ test('warehouse stock helpers return safe available balances', async () => {
   assert.equal(missingStock.inTransit, 0);
   assert.equal(runtime.warehouseLabel('movil-03'), 'Móvil 03');
 });
+
+test('CEDIS Uruapan uses non-alert zero states and its own inventory details', async () => {
+  const runtime = await createAppRuntime();
+
+  runtime.renderScreen('home');
+  runtime.dispatch('click', eventFor({ action: 'warehouse', warehouse: 'cedis-uruapan' }));
+
+  assert.match(runtime.app.innerHTML, /diferencias por resolver<\/h3><p>Sin diferencias pendientes<\/p><\/div><span class="status-text status-text--success">Sin diferencias pendientes<\/span>/);
+  assert.match(runtime.app.innerHTML, /Stock crítico<\/h3><p>0 SKU con disponibilidad crítica<\/p><\/div><span class="status-text status-text--success">Sin existencias críticas<\/span>/);
+  assert.doesNotMatch(runtime.app.innerHTML, /diferencias por resolver[\s\S]*Atención/);
+  assert.doesNotMatch(runtime.app.innerHTML, /Stock crítico[\s\S]*Reabastecer/);
+
+  runtime.renderScreen('inventory');
+
+  assert.match(runtime.app.innerHTML, /Rack B-01 · Nivel 1/);
+  assert.match(runtime.app.innerHTML, /Conteo cíclico · hoy 07:45/);
+  assert.match(runtime.app.innerHTML, /<span>Disponible<\/span><strong>15<\/strong>/);
+});
