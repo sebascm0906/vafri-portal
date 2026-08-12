@@ -414,6 +414,51 @@ test('preparing a ready distributor request reserves stock once and hands it to 
   assert.doesNotMatch(runtime.app.innerHTML, /Asignación fiscal|Razón social|UUID|XML/);
 });
 
+test('distributor preparation enforces FIFO even when a newer request action is forged', async () => {
+  const runtime = await createAppRuntime();
+  const oldest = runtime.state.distributorRequests.find((item) => item.id === 'SOL-014');
+  const newer = runtime.state.distributorRequests.find((item) => item.id === 'SOL-021');
+  newer.status = 'ready';
+  const newerReserved = runtime.stockFor(newer.lines[0].productId, newer.source.warehouseId).reserved;
+  const traceBefore = runtime.state.traceMovements.length;
+
+  runtime.renderScreen('transfers');
+  assert.match(runtime.app.innerHTML, /SOL-021[\s\S]*En espera de solicitudes anteriores/);
+  assert.doesNotMatch(runtime.app.innerHTML, /SOL-021[\s\S]*Preparar para lista de asignación/);
+  runtime.dispatch('click', eventFor({ action: 'prepare-distributor', request: 'SOL-021' }));
+
+  assert.equal(newer.status, 'ready');
+  assert.equal(runtime.stockFor(newer.lines[0].productId, newer.source.warehouseId).reserved, newerReserved);
+  assert.equal(runtime.state.traceMovements.length, traceBefore);
+  assert.match(runtime.app.innerHTML, /solicitud anterior/i);
+
+  runtime.dispatch('click', eventFor({ action: 'prepare-distributor', request: 'SOL-014' }));
+  assert.equal(oldest.status, 'assignment-pending');
+  runtime.dispatch('click', eventFor({ action: 'prepare-distributor', request: 'SOL-021' }));
+  assert.equal(newer.status, 'assignment-pending');
+  assert.equal(runtime.stockFor(newer.lines[0].productId, newer.source.warehouseId).reserved, newerReserved + newer.lines[0].quantity);
+});
+
+test('distributor request with missing date is marked invalid and cannot be prepared', async () => {
+  const runtime = await createAppRuntime();
+  const invalid = runtime.state.distributorRequests.find((item) => item.id === 'SOL-014');
+  const valid = runtime.state.distributorRequests.find((item) => item.id === 'SOL-021');
+  invalid.createdAt = '';
+  valid.status = 'ready';
+  const invalidReserved = runtime.stockFor(invalid.lines[0].productId, invalid.source.warehouseId).reserved;
+
+  runtime.renderScreen('transfers');
+  assert.match(runtime.app.innerHTML, /SOL-014[\s\S]*Fecha de solicitud inválida/);
+  assert.doesNotMatch(runtime.app.innerHTML, /SOL-014[\s\S]*Preparar para lista de asignación/);
+  runtime.dispatch('click', eventFor({ action: 'prepare-distributor', request: 'SOL-014' }));
+
+  assert.equal(invalid.status, 'ready');
+  assert.equal(runtime.stockFor(invalid.lines[0].productId, invalid.source.warehouseId).reserved, invalidReserved);
+  assert.match(runtime.app.innerHTML, /Fecha de solicitud inválida/);
+  runtime.dispatch('click', eventFor({ action: 'prepare-distributor', request: 'SOL-021' }));
+  assert.equal(valid.status, 'assignment-pending');
+});
+
 test('transfer review submission with insufficient available stock stays preparing', async () => {
   const runtime = await createAppRuntime();
   const transfer = runtime.state.mobileTransfers.find((item) => item.id === 'TFM-0248');

@@ -437,9 +437,24 @@
       return true;
     }
 
-    function distributorStatusLabel(status) {
-      if (status === 'assignment-pending') return 'Enviada a lista de asignación';
-      if (status === 'assignment-confirmed') return 'Asignación confirmada';
+    function distributorRequestTimestamp(request) {
+      const createdAt = request && request.createdAt;
+      if (typeof createdAt !== 'string' || !createdAt.trim()) return null;
+      const timestamp = Date.parse(createdAt);
+      return Number.isFinite(timestamp) ? timestamp : null;
+    }
+
+    function oldestReadyDistributorRequest() {
+      return state.distributorRequests
+        .filter((request) => request && request.status === 'ready' && distributorRequestTimestamp(request) !== null)
+        .sort((left, right) => distributorRequestTimestamp(left) - distributorRequestTimestamp(right))[0] || null;
+    }
+
+    function distributorStatusLabel(request, oldestReady) {
+      if (distributorRequestTimestamp(request) === null) return 'Fecha de solicitud inválida';
+      if (request.status === 'assignment-pending') return 'Enviada a lista de asignación';
+      if (request.status === 'assignment-confirmed') return 'Asignación confirmada';
+      if (request.status === 'ready' && oldestReady && oldestReady.id !== request.id) return 'En espera de solicitudes anteriores';
       return 'Lista para preparar';
     }
 
@@ -472,8 +487,21 @@
     }
 
     function prepareDistributorRequest(request) {
-      if (!request || request.status !== 'ready') {
+      if (!request) {
+        state.transferNotice = 'No se encontró la solicitud de distribuidor.';
+        return false;
+      }
+      if (distributorRequestTimestamp(request) === null) {
+        state.transferNotice = 'Fecha de solicitud inválida; no se puede preparar esta solicitud.';
+        return false;
+      }
+      if (request.status !== 'ready') {
         state.transferNotice = 'La solicitud ya fue enviada a la lista de asignación.';
+        return false;
+      }
+      const oldestReady = oldestReadyDistributorRequest();
+      if (!oldestReady || oldestReady.id !== request.id) {
+        state.transferNotice = 'Debes preparar primero una solicitud anterior en el orden FIFO.';
         return false;
       }
       const quantities = requestedQuantities(request.lines);
@@ -826,9 +854,13 @@
             ${state.transferNotice ? `<p class="receipt-notice" role="status">${escapeHtml(state.transferNotice)}</p>` : ''}
             <button class="secondary-action" type="button" data-action="transfer-list">Volver a transferencias</button>`, 'transfers');
         }
+        const oldestReady = oldestReadyDistributorRequest();
         const fifoRequests = state.distributorRequests.slice().sort((left, right) => {
-          const leftTime = Date.parse(left && left.createdAt) || 0;
-          const rightTime = Date.parse(right && right.createdAt) || 0;
+          const leftTime = distributorRequestTimestamp(left);
+          const rightTime = distributorRequestTimestamp(right);
+          if (leftTime === null && rightTime === null) return 0;
+          if (leftTime === null) return 1;
+          if (rightTime === null) return -1;
           return leftTime - rightTime;
         });
         return shell(`
@@ -837,12 +869,16 @@
           <p>Solicitudes de distribuidores y movimientos entre almacenes.</p>
           <section class="receipt-list" aria-label="Solicitudes de distribuidores en orden FIFO">
             <h2>Solicitudes de distribuidores · FIFO</h2>
-            ${fifoRequests.map((request) => `<article class="receipt-card">
-              <div class="receipt-card__top"><div><span class="product-code">${escapeHtml(request.id)}</span><h2>${escapeHtml(request.source && request.source.name)}</h2></div><span class="status-text ${request.status === 'ready' ? 'status-text--warning' : 'status-text--success'}">${escapeHtml(distributorStatusLabel(request.status))}</span></div>
+            ${fifoRequests.map((request) => {
+              const requestIsValid = distributorRequestTimestamp(request) !== null;
+              const isReadyToPrepare = request.status === 'ready' && requestIsValid && oldestReady && oldestReady.id === request.id;
+              return `<article class="receipt-card">
+              <div class="receipt-card__top"><div><span class="product-code">${escapeHtml(request.id)}</span><h2>${escapeHtml(request.source && request.source.name)}</h2></div><span class="status-text ${request.status === 'ready' ? 'status-text--warning' : 'status-text--success'}">${escapeHtml(distributorStatusLabel(request, oldestReady))}</span></div>
               <p>Origen operativo: ${escapeHtml(request.source && request.source.name)} · Destino: ${escapeHtml(request.destination)}</p>
               <p>${request.lines.map((line) => { const product = productFor(line.productId); return `${escapeHtml(product ? product.code : line.productId)} · ${nonnegativeInteger(line.quantity)}`; }).join(', ')}</p>
-              ${request.status === 'ready' ? `<button type="button" data-action="prepare-distributor" data-request="${escapeHtml(request.id)}">Preparar para lista de asignación</button>` : ''}
-            </article>`).join('')}
+              ${isReadyToPrepare ? `<button type="button" data-action="prepare-distributor" data-request="${escapeHtml(request.id)}">Preparar para lista de asignación</button>` : ''}
+            </article>`;
+            }).join('')}
           </section>
           <section class="receipt-list" aria-label="Transferencias móviles">
             <h2>Transferencias móviles</h2>
