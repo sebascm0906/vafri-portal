@@ -196,6 +196,12 @@
     .nav-button svg { width: 21px; height: 21px; stroke: currentColor; stroke-width: 2; fill: none; }
 
     .nav-button[aria-current="page"] { color: var(--vafri-blue); background: #eaf0fb; }
+
+    @media (max-width: 420px) {
+      .receipt-tools { grid-template-columns: 1fr; }
+      .receipt-card__top, .receipt-line__top { flex-wrap: wrap; }
+      .receipt-numbers, .stock-grid { grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); }
+    }
   </style>
 </head>
 <body>
@@ -216,6 +222,7 @@
       receiptDetailId:null,
       receiptSearch:'',
       receiptNotice:'',
+      operationNotice:'',
       transferDetailId:null,
       transferNotice:'',
       traceMovements:[],
@@ -333,6 +340,16 @@
       'movil-03': { fifo: 0, receipts: 0, differences: 0, transfers: 2 },
     };
     let loginError = '';
+
+    function requireConnection() {
+      if (state.connected) {
+        state.operationNotice = '';
+        return true;
+      }
+      state.operationNotice = 'Se requiere conexión para registrar movimientos. Revisa tu red e inténtalo de nuevo.';
+      renderScreen(state.screen);
+      return false;
+    }
 
     function warehouseLabel(id) {
       const warehouse = warehouses.find((item) => item.id === id);
@@ -487,6 +504,7 @@
     }
 
     function prepareDistributorRequest(request) {
+      if (!requireConnection()) return false;
       if (!request) {
         state.transferNotice = 'No se encontró la solicitud de distribuidor.';
         return false;
@@ -519,6 +537,7 @@
     }
 
     function performMobileTransferAction(transfer, action) {
+      if (!requireConnection()) return false;
       const transition = mobileTransferActionFor(action);
       if (!transfer || !transition) {
         state.transferNotice = 'No se encontró el traspaso solicitado.';
@@ -599,6 +618,7 @@
     }
 
     function releaseReceipt(receipt) {
+      if (!requireConnection()) return false;
       if (!receipt || receipt.status !== 'counting') {
         state.receiptNotice = 'Esta recepción ya fue liberada.';
         return false;
@@ -691,7 +711,7 @@
     }
 
     function shell(content, active) {
-      return `<main class="screen">${header()}${content}</main>${bottomNavigation(active)}`;
+      return `<main class="screen">${header()}${content}${state.operationNotice ? `<p class="receipt-notice" role="status">${escapeHtml(state.operationNotice)}</p>` : ''}</main>${bottomNavigation(active)}`;
     }
 
     function warehousePicker() {
@@ -804,7 +824,7 @@
               }).join('') || '<p class="note">Sin productos que coincidan con la búsqueda.</p>'}
             </section>
             <p class="note">${unresolvedDifferenceCount ? `${unresolvedDifferenceCount} diferencia${unresolvedDifferenceCount === 1 ? '' : 's'} requiere${unresolvedDifferenceCount === 1 ? '' : 'n'} motivo antes de liberar.` : 'Todas las diferencias están documentadas.'}</p>
-            ${detail.status === 'counting' ? `<button class="primary-action" type="button" data-action="release-receipt" data-receipt="${detail.id}">Liberar recepción</button>` : '<p class="receipt-notice" role="status">Esta recepción ya fue liberada.</p>'}
+            ${detail.status === 'counting' ? `<button class="primary-action" type="button" data-action="release-receipt" data-receipt="${detail.id}" aria-label="Liberar recepción ${detail.id}">Liberar recepción</button>` : '<p class="receipt-notice" role="status">Esta recepción ya fue liberada.</p>'}
             ${state.receiptNotice ? `<p class="receipt-notice" role="status">${state.receiptNotice}</p>` : ''}
             ${movements.length ? `<section class="receipt-lines" aria-label="Registro de movimientos"><h2>Registro de movimientos</h2>${movements.map((movement) => `<article class="receipt-line"><span class="product-code">${escapeHtml(movement.type)} · ${escapeHtml(movement.reference)}</span><p>${escapeHtml(movement.productCode)} · Recibido: ${escapeHtml(movement.received)}</p><p>Origen: ${escapeHtml(movement.origin)} · Destino: ${escapeHtml(movement.destination)}</p><p>${escapeHtml(movement.employee)} · ${escapeHtml(movement.timestamp)}${movement.differenceReason ? ` · Motivo: ${escapeHtml(movement.differenceReason)}` : ''}</p></article>`).join('')}</section>` : ''}
             <button class="secondary-action" type="button" data-action="receipt-list">Volver a recepciones</button>`, 'receipts');
@@ -844,13 +864,13 @@
               <h2>Respuesta simulada del chofer</h2>
               <p>Esta es una simulación operativa para Almacén; no es un portal ni inicio de sesión del chofer.</p>
               <p class="note">${escapeHtml(transferStatusLabel(detail.status))}</p>
-              ${detail.status === 'driver-review' ? `<div class="receipt-tools"><button type="button" class="primary-action" data-action="driver-accept" data-transfer="${escapeHtml(detail.id)}">Aceptar respuesta simulada</button><button type="button" class="secondary-action" data-action="driver-reject" data-transfer="${escapeHtml(detail.id)}">Rechazar respuesta simulada</button></div>` : ''}
+              ${detail.status === 'driver-review' ? `<div class="receipt-tools"><button type="button" class="primary-action" data-action="driver-accept" data-transfer="${escapeHtml(detail.id)}" aria-label="Aceptar respuesta simulada del chofer para ${escapeHtml(detail.id)}">Aceptar respuesta simulada</button><button type="button" class="secondary-action" data-action="driver-reject" data-transfer="${escapeHtml(detail.id)}" aria-label="Rechazar respuesta simulada del chofer para ${escapeHtml(detail.id)}">Rechazar respuesta simulada</button></div>` : ''}
             </section>
-            ${detail.status === 'recount-required' ? `<button type="button" class="primary-action" data-action="complete-recount" data-transfer="${escapeHtml(detail.id)}">Completar reconteo</button>` : ''}
-            ${detail.status === 'preparing' ? `<button type="button" class="primary-action" data-action="submit-driver-review" data-transfer="${escapeHtml(detail.id)}">Enviar a respuesta simulada del chofer</button>` : ''}
-            ${detail.status === 'documentation-pending' ? `<section class="receipt-line"><p>Documentación de traslado: pendiente</p><button type="button" class="primary-action" data-action="mark-document-valid" data-transfer="${escapeHtml(detail.id)}">Marcar documentación válida</button></section>` : ''}
+            ${detail.status === 'recount-required' ? `<button type="button" class="primary-action" data-action="complete-recount" data-transfer="${escapeHtml(detail.id)}" aria-label="Completar reconteo de ${escapeHtml(detail.id)}">Completar reconteo</button>` : ''}
+            ${detail.status === 'preparing' ? `<button type="button" class="primary-action" data-action="submit-driver-review" data-transfer="${escapeHtml(detail.id)}" aria-label="Enviar ${escapeHtml(detail.id)} a respuesta simulada del chofer">Enviar a respuesta simulada del chofer</button>` : ''}
+            ${detail.status === 'documentation-pending' ? `<section class="receipt-line"><p>Documentación de traslado: pendiente</p><button type="button" class="primary-action" data-action="mark-document-valid" data-transfer="${escapeHtml(detail.id)}" aria-label="Marcar documentación válida para ${escapeHtml(detail.id)}">Marcar documentación válida</button></section>` : ''}
             ${detail.status === 'departure-authorized' || detail.status === 'departed' ? '<p class="receipt-notice" role="status">Documentación de traslado: válida</p>' : ''}
-            ${detail.status === 'departure-authorized' ? `<button type="button" class="primary-action" data-action="authorize-departure" data-transfer="${escapeHtml(detail.id)}">Autorizar salida</button>` : ''}
+            ${detail.status === 'departure-authorized' ? `<button type="button" class="primary-action" data-action="authorize-departure" data-transfer="${escapeHtml(detail.id)}" aria-label="Autorizar salida de ${escapeHtml(detail.id)}">Autorizar salida</button>` : ''}
             ${state.transferNotice ? `<p class="receipt-notice" role="status">${escapeHtml(state.transferNotice)}</p>` : ''}
             <button class="secondary-action" type="button" data-action="transfer-list">Volver a transferencias</button>`, 'transfers');
         }
@@ -876,7 +896,7 @@
               <div class="receipt-card__top"><div><span class="product-code">${escapeHtml(request.id)}</span><h2>${escapeHtml(request.source && request.source.name)}</h2></div><span class="status-text ${request.status === 'ready' ? 'status-text--warning' : 'status-text--success'}">${escapeHtml(distributorStatusLabel(request, oldestReady))}</span></div>
               <p>Origen operativo: ${escapeHtml(request.source && request.source.name)} · Destino: ${escapeHtml(request.destination)}</p>
               <p>${request.lines.map((line) => { const product = productFor(line.productId); return `${escapeHtml(product ? product.code : line.productId)} · ${nonnegativeInteger(line.quantity)}`; }).join(', ')}</p>
-              ${isReadyToPrepare ? `<button type="button" data-action="prepare-distributor" data-request="${escapeHtml(request.id)}">Preparar para lista de asignación</button>` : ''}
+              ${isReadyToPrepare ? `<button type="button" data-action="prepare-distributor" data-request="${escapeHtml(request.id)}" aria-label="Preparar solicitud ${escapeHtml(request.id)} para lista de asignación">Preparar para lista de asignación</button>` : ''}
             </article>`;
             }).join('')}
           </section>
@@ -913,7 +933,16 @@
             }).join('')}
           </section>`, 'inventory');
       },
-      more() { return placeholder('Más opciones', 'Las preferencias y ayuda estarán disponibles en este espacio.', 'more'); },
+      more() {
+        return shell(`
+          <p class="eyebrow">Almacén</p>
+          <h1>Más opciones</h1>
+          <section class="placeholder">
+            <h2>Conexión de demostración</h2>
+            <p>PWA operativa con conexión obligatoria</p>
+            <button type="button" class="secondary-action" data-action="toggle-connection" aria-label="${state.connected ? 'Simular falta de conexión' : 'Restablecer conexión'}">${state.connected ? 'Simular sin conexión' : 'Restablecer conexión'}</button>
+          </section>`, 'more');
+      },
     };
 
     function renderScreen(screenName) {
@@ -926,6 +955,12 @@
     app.addEventListener('click', (event) => {
       const button = event.target.closest('button');
       if (!button) return;
+      if (button.dataset.action === 'toggle-connection') {
+        state.connected = !state.connected;
+        state.operationNotice = '';
+        renderScreen('more');
+        return;
+      }
       if (button.dataset.action === 'warehouse') {
         state.activeWarehouse = button.dataset.warehouse || warehouseIdForLabel(button.dataset.warehouseLabel);
         renderScreen(state.screen === 'login' ? 'home' : state.screen);
@@ -990,6 +1025,9 @@
       if (input.dataset.action === 'receipt-search') {
         state.receiptSearch = String(input.value || '');
         return;
+      }
+      if (input.dataset.action === 'receipt-received' || input.dataset.action === 'receipt-difference-reason') {
+        if (!requireConnection()) return;
       }
       const receipt = receiptFor(input.dataset.receipt);
       if (!receipt || receipt.status !== 'counting') return;

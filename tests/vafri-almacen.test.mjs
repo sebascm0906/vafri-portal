@@ -545,3 +545,122 @@ test('accepted driver response requires valid document before an atomic departur
   assert.equal(runtime.stockFor('10026-11016', 'cedis-morelia').reserved, sourceBefore.reserved);
   assert.equal(runtime.stockFor('10026-11016', 'movil-02').available, mobileBefore.available + 12);
 });
+
+function offlineTransferSnapshot(runtime, transfer) {
+  return JSON.stringify({
+    transfer,
+    stock: {
+      source: runtime.stockFor('10026-11016', 'cedis-morelia'),
+      mobile: runtime.stockFor('10026-11016', 'movil-02'),
+    },
+    movements: runtime.state.traceMovements,
+  });
+}
+
+test('offline receipt release is blocked without a queue or audit movement', async () => {
+  const runtime = await createAppRuntime();
+  const receipt = runtime.state.receipts.find((item) => item.id === 'REC-1029');
+  const before = JSON.stringify({ receipt, stock: runtime.stockFor('1005B', 'cedis-uruapan'), movements: runtime.state.traceMovements });
+  runtime.state.connected = false;
+
+  runtime.renderScreen('receipts');
+  runtime.dispatch('click', eventFor({ action: 'release-receipt', receipt: 'REC-1029' }));
+
+  assert.equal(JSON.stringify({ receipt, stock: runtime.stockFor('1005B', 'cedis-uruapan'), movements: runtime.state.traceMovements }), before);
+  assert.equal(runtime.state.operationsQueue, undefined);
+  assert.match(runtime.app.innerHTML, /Se requiere conexión para registrar movimientos\. Revisa tu red e inténtalo de nuevo\./);
+});
+
+test('offline receipt quantity and difference inputs leave their line untouched', async () => {
+  const runtime = await createAppRuntime();
+  const line = runtime.state.receipts.find((item) => item.id === 'REC-1028').lines[0];
+  const before = JSON.stringify(line);
+  runtime.state.connected = false;
+
+  runtime.renderScreen('receipts');
+  runtime.dispatch('input', inputFor({ action: 'receipt-received', receipt: 'REC-1028', product: '1005A' }, '24'));
+  runtime.dispatch('input', inputFor({ action: 'receipt-difference-reason', receipt: 'REC-1028', product: '1005A' }, 'Daño en empaque'));
+
+  assert.equal(JSON.stringify(line), before);
+  assert.match(runtime.app.innerHTML, /Se requiere conexión para registrar movimientos\. Revisa tu red e inténtalo de nuevo\./);
+});
+
+test('offline distributor preparation and recount do not reserve stock or create movements', async () => {
+  const runtime = await createAppRuntime();
+  const request = runtime.state.distributorRequests.find((item) => item.id === 'SOL-014');
+  const transfer = runtime.state.mobileTransfers.find((item) => item.id === 'TFM-0248');
+  transfer.status = 'recount-required';
+  const before = JSON.stringify({
+    request,
+    transfer,
+    requestStock: runtime.stockFor('1005A', 'cedis-morelia'),
+    transferStock: runtime.stockFor('10026-11016', 'cedis-morelia'),
+    movements: runtime.state.traceMovements,
+  });
+  runtime.state.connected = false;
+
+  runtime.renderScreen('transfers');
+  runtime.dispatch('click', eventFor({ action: 'prepare-distributor', request: 'SOL-014' }));
+  runtime.dispatch('click', eventFor({ action: 'complete-recount', transfer: 'TFM-0248' }));
+
+  assert.equal(JSON.stringify({
+    request,
+    transfer,
+    requestStock: runtime.stockFor('1005A', 'cedis-morelia'),
+    transferStock: runtime.stockFor('10026-11016', 'cedis-morelia'),
+    movements: runtime.state.traceMovements,
+  }), before);
+  assert.match(runtime.app.innerHTML, /Se requiere conexión para registrar movimientos\. Revisa tu red e inténtalo de nuevo\./);
+});
+
+test('each remaining transfer mutation is blocked offline before transfer, stock, or audit state changes', async () => {
+  for (const [action, status] of [
+    ['submit-driver-review', 'preparing'],
+    ['driver-accept', 'driver-review'],
+    ['driver-reject', 'driver-review'],
+    ['mark-document-valid', 'documentation-pending'],
+    ['authorize-departure', 'departure-authorized'],
+  ]) {
+    const runtime = await createAppRuntime();
+    const transfer = runtime.state.mobileTransfers.find((item) => item.id === 'TFM-0248');
+    transfer.status = status;
+    const before = offlineTransferSnapshot(runtime, transfer);
+    runtime.state.connected = false;
+
+    runtime.renderScreen('transfers');
+    runtime.dispatch('click', eventFor({ action, transfer: 'TFM-0248' }));
+
+    assert.equal(offlineTransferSnapshot(runtime, transfer), before, `${action} must not mutate while offline`);
+    assert.match(runtime.app.innerHTML, /Se requiere conexión para registrar movimientos\. Revisa tu red e inténtalo de nuevo\./);
+  }
+});
+
+test('bottom navigation keeps five labelled controls with decorative inline SVGs and 44px targets', async () => {
+  const html = await readFile(mockupPath, 'utf8');
+  const runtime = await createAppRuntime();
+
+  runtime.renderScreen('home');
+  const navButtons = runtime.app.innerHTML.match(/<button class="nav-button"[\s\S]*?<\/button>/g) || [];
+  assert.equal(navButtons.length, 5);
+  for (const label of ['Inicio', 'Recepciones', 'Transferencias', 'Inventario', 'Más']) {
+    const button = navButtons.find((markup) => markup.includes(`>${label}<`));
+    assert.ok(button, `expected ${label} navigation label`);
+    assert.match(button, /<svg[^>]*aria-hidden="true"/);
+  }
+  assert.match(html, /\.nav-button[^}]*min-height:\s*(?:44|[5-9]\d)px/);
+});
+
+test('Más toggles the demo connection state and renders the persistent online or offline chip', async () => {
+  const runtime = await createAppRuntime();
+
+  runtime.renderScreen('more');
+  assert.match(runtime.app.innerHTML, /PWA operativa con conexión obligatoria/);
+  runtime.dispatch('click', eventFor({ action: 'toggle-connection' }));
+  assert.equal(runtime.state.connected, false);
+  assert.match(runtime.app.innerHTML, /connection-chip connection-chip--offline/);
+  assert.match(runtime.app.innerHTML, /Sin conexión/);
+
+  runtime.dispatch('click', eventFor({ action: 'toggle-connection' }));
+  assert.equal(runtime.state.connected, true);
+  assert.match(runtime.app.innerHTML, /class="connection-chip" role="status">Conectado/);
+});
