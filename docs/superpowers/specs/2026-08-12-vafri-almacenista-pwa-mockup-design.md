@@ -69,7 +69,7 @@ El almacenista prepara salidas desde un CEDIS hacia un almacén móvil o hacia u
 - Las solicitudes de distribuidor se ordenan FIFO: primero acumuladas de semanas previas y luego nuevas.
 - La preparación reserva cantidades disponibles; no selecciona razón social ni fecha y no descuenta definitivamente el inventario para la cola fiscal.
 - La transferencia se envía a lista de asignación para que Atención a Clientes resuelva razón social y fecha.
-- En cualquier vista de Almacén, el detalle fiscal se expresa sólo como estado: **pendiente de asignación**, sin revelar ni editar la información fiscal.
+- En cualquier vista de Almacén, el detalle fiscal se expresa sólo como estado: **pendiente de asignación** o **asignación confirmada**, sin revelar ni editar razón social ni fecha. Una asignación confirmada habilita su procesamiento operativo posterior, que queda fuera del detalle fiscal del portal.
 
 ### 6. Carga a almacén móvil y aceptación del chofer
 
@@ -81,7 +81,7 @@ Para una transferencia de CEDIS a móvil se usa doble confirmación:
 4. Cuando la documentación de traslado aplica y está vigente, queda **salida autorizada**; el almacenista puede liberar la unidad.
 5. Si el chofer rechaza por diferencia, pasa a **reconteo requerido**. No se emite documentación, no se autoriza salida y no se confirma el traslado.
 
-El inventario de la unidad se actualiza solamente cuando se confirma la transferencia de salida; el inventario de la unidad disminuye posteriormente conforme el chofer vende o entrega desde su app.
+El mockup autocontenido incluirá una respuesta recibida del chofer —aceptar o rechazar— identificada como simulación de su aplicación móvil. No será una pantalla ni autenticación real de chofer dentro del Portal Almacenista. El inventario de la unidad se actualiza solamente cuando se confirma la transferencia de salida; el inventario de la unidad disminuye posteriormente conforme el chofer vende o entrega desde su app.
 
 ## Estados y reglas inviolables
 
@@ -90,10 +90,10 @@ El inventario de la unidad se actualiza solamente cuando se confirma la transfer
 | Sin conexión | Bloquear captura y mostrar que se requiere internet; no crear cola local. |
 | Diferencia de recepción | Exigir motivo antes de permitir liberar existencias. |
 | Transferencia FIFO | Mostrar solicitudes previas antes de solicitudes nuevas. |
-| Reserva a distribuidor | Mantenerla pendiente de asignación; Almacén no elige razón social ni fecha. |
+| Reserva a distribuidor | Mantenerla pendiente o confirmada para asignación; Almacén no elige razón social ni fecha. |
 | Rechazo del chofer | Regresar a reconteo sin documento ni salida autorizada. |
 | Aceptación del chofer | No permite salida hasta que la documentación requerida sea válida. |
-| Salida autorizada | Confirmar transferencia al almacén móvil y registrar movimiento trazable. |
+| Salida autorizada | Confirmar transferencia al almacén móvil y registrar movimiento trazable. Puede mostrar sólo documentación pendiente/válida, nunca datos fiscales. |
 | Existencias | No permitir preparar una cantidad superior a lo disponible. |
 
 ## Datos de demostración
