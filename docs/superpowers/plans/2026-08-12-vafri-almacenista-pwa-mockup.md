@@ -357,7 +357,7 @@ const allowed = {
   'driver-review': ['documentation-pending', 'recount-required'],
   'documentation-pending': ['departure-authorized'],
   'departure-authorized': ['departed'],
-  'recount-required': ['driver-review'],
+  'recount-required': ['preparing'],
 };
 ```
 
@@ -408,6 +408,18 @@ test('offline state also blocks receipt counts and difference-reason capture', a
   assert.match(runtime.app.innerHTML, /Se requiere conexión para registrar movimientos/);
 });
 
+test('offline state blocks distributor reservations and recount completion', async () => {
+  const runtime = await createAppRuntime();
+  runtime.state.connected = false;
+  runtime.state.transfers[0].status = 'recount-required';
+  const reservedBefore = runtime.state.stock['cedis-morelia']['1005B'].reserved;
+  runtime.listeners.click(eventFor({ action: 'prepare-distributor', request: 'SOL-014' }));
+  runtime.listeners.click(eventFor({ action: 'complete-recount', transfer: 'TFM-0248' }));
+  assert.equal(runtime.state.distributorRequests[0].status, 'ready');
+  assert.equal(runtime.state.stock['cedis-morelia']['1005B'].reserved, reservedBefore);
+  assert.equal(runtime.state.transfers[0].status, 'recount-required');
+});
+
 test('navigation exposes text labels with inline accessible icons', async () => {
   const runtime = await createAppRuntime();
   runtime.renderScreen('home');
@@ -436,7 +448,7 @@ function requireConnection() {
 }
 ```
 
-Apply it to every state mutation: receipt quantity input, difference-reason input, receipt release, transfer submission, driver simulation response, document simulation, and departure authorization. Add a connection toggle in Más for the demo only, explain “PWA operativa con conexión obligatoria”, and confirm that no `operationsQueue`, `localStorage`, service-worker queue, or sync action is introduced.
+Apply it to every state mutation: receipt quantity input, difference-reason input, receipt release, distributor preparation/reservation, transfer submission, driver simulation response, recount completion, document simulation, and departure authorization. Add a connection toggle in Más for the demo only, explain “PWA operativa con conexión obligatoria”, and confirm that no `operationsQueue`, `localStorage`, service-worker queue, or sync action is introduced.
 
 Finish responsive CSS for narrow phone width and desktop preview, preserve 44px minimum control touch targets, use meaningful `aria-label`s for action buttons, and show notices via `role="status"`.
 
