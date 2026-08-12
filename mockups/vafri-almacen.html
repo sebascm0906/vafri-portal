@@ -70,6 +70,8 @@
 
     .connection-chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 
+    .connection-chip--offline { border-color: #f0c3c5; color: var(--status-red); background: #fff0f1; }
+
     .eyebrow { margin: 34px 0 6px; color: var(--vafri-red); font-size: .78rem; font-weight: 900; letter-spacing: .09em; text-transform: uppercase; }
 
     h1 { margin: 0; color: var(--vafri-blue); font-size: clamp(1.75rem, 7vw, 2.2rem); line-height: 1.1; }
@@ -87,6 +89,8 @@
     .primary-action { width: 100%; margin-top: 22px; background: var(--vafri-red); }
 
     .note { margin: 18px 0 0; font-size: .83rem; }
+
+    .form-error { margin: 16px 0 0; color: var(--status-red); font-size: .88rem; font-weight: 700; }
 
     .warehouse { margin: 24px 0 0; color: var(--vafri-blue); font-weight: 800; }
 
@@ -137,12 +141,15 @@
 
     const app = document.querySelector('#app');
     const logo = document.querySelector('template[data-screen="login"]').content.querySelector('img').getAttribute('src');
+    const demoPin = '2048';
+    const warehouseLabel = 'CEDIS Morelia';
+    let loginError = '';
 
     function header() {
       return `
         <header class="top-bar">
           <img class="brand-logo" src="${logo}" alt="Vafri">
-          <span class="connection-chip">${state.connected ? 'Conectado' : 'Sin conexión'}</span>
+          <span class="${state.connected ? 'connection-chip' : 'connection-chip connection-chip--offline'}" role="status">${state.connected ? 'Conectado' : 'Sin conexión'}</span>
         </header>
       `;
     }
@@ -185,22 +192,23 @@
           <p class="eyebrow">Acceso de personal</p>
           <h1>Almacén Vafri</h1>
           <p>Ingresa con tus credenciales para operar el CEDIS.</p>
-          <form class="card">
+          <form class="card" data-login-form>
             <label class="field">Número de empleado
-              <input name="employee-number" inputmode="numeric" autocomplete="username" value="${state.employee.number}" autofocus>
+              <input name="employee-number" inputmode="numeric" autocomplete="username" autofocus>
             </label>
             <label class="field">PIN
               <input name="pin" type="password" inputmode="numeric" autocomplete="current-password">
             </label>
-            <button class="primary-action" type="button" data-action="login">Ingresar al almacén</button>
+            <button class="primary-action" type="submit">Ingresar al almacén</button>
+            ${loginError ? `<p class="form-error" role="alert">${loginError}</p>` : ''}
             <p class="note">En producción, Odoo proporcionará el empleado y sus permisos.</p>
           </form>`, 'login');
       },
       home() {
         return shell(`
-          <p class="eyebrow">${state.employee.role} · CEDIS Morelia</p>
+          <p class="eyebrow">${state.employee.role} · ${warehouseLabel}</p>
           <h1>Buen día, Carlos</h1>
-          <p class="warehouse">Almacén activo: ${state.activeWarehouse}</p>
+          <p class="warehouse">Almacén activo: ${warehouseLabel}</p>
           <section class="status-card">
             <strong>Listo para operar</strong>
             <span>Consulta las recepciones, transferencias e inventario desde la navegación inferior.</span>
@@ -222,8 +230,24 @@
     app.addEventListener('click', (event) => {
       const button = event.target.closest('button');
       if (!button) return;
-      if (button.dataset.action === 'login') renderScreen('home');
       if (button.dataset.nav) renderScreen(button.dataset.nav);
+    });
+
+    app.addEventListener('submit', (event) => {
+      const form = event.target;
+      if (!form.matches('form[data-login-form]')) return;
+      event.preventDefault();
+      const employeeNumber = form.elements['employee-number'].value.trim();
+      const pin = form.elements.pin.value.trim();
+
+      if (employeeNumber === state.employee.number && pin === demoPin) {
+        loginError = '';
+        renderScreen('home');
+        return;
+      }
+
+      loginError = 'Verifica tu número de empleado y PIN.';
+      renderScreen('login');
     });
 
     renderScreen(state.screen);

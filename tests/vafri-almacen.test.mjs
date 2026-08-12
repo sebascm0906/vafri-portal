@@ -14,6 +14,7 @@ async function createAppRuntime() {
     dataset: {},
     innerHTML: '',
     addEventListener(type, listener) { listeners[type] = listener; },
+    dispatch(type, event) { listeners[type](event); },
     querySelector() { return { focus() {} }; },
   };
   const context = {
@@ -29,11 +30,24 @@ async function createAppRuntime() {
     },
   };
   vm.runInNewContext(`${script}\nglobalThis.__test = { state, renderScreen };`, context);
-  return { app, listeners, ...context.__test };
+  return { app, listeners, dispatch: app.dispatch.bind(app), ...context.__test };
 }
 
 function eventFor(dataset) {
   return { target: { closest: () => ({ dataset }) } };
+}
+
+function submitFor(employeeNumber, pin) {
+  return {
+    preventDefault() {},
+    target: {
+      matches: (selector) => selector === 'form[data-login-form]',
+      elements: {
+        'employee-number': { value: employeeNumber },
+        pin: { value: pin },
+      },
+    },
+  };
 }
 
 test('Vafri Almacén mockup provides employee entry and application shell screens', async () => {
@@ -43,6 +57,8 @@ test('Vafri Almacén mockup provides employee entry and application shell screen
     'Número de empleado',
     'PIN',
     'Ingresar al almacén',
+    'data-login-form',
+    'type="submit"',
     'data-screen="login"',
     'data-screen="home"',
     'data-screen="receipts"',
@@ -54,11 +70,35 @@ test('Vafri Almacén mockup provides employee entry and application shell screen
   }
 });
 
-test('employee login opens Carlos warehouse home', async () => {
+test('blank or incorrect employee credentials keep the user on accessible login error', async () => {
+  for (const [employeeNumber, pin] of [['', ''], ['3107', '0000']]) {
+    const runtime = await createAppRuntime();
+
+    runtime.dispatch('submit', submitFor(employeeNumber, pin));
+
+    assert.equal(runtime.state.screen, 'login');
+    assert.match(runtime.app.innerHTML, /role="alert"/);
+    assert.match(runtime.app.innerHTML, /Verifica tu número de empleado y PIN/);
+  }
+});
+
+test('valid employee form submit opens Carlos warehouse home', async () => {
   const runtime = await createAppRuntime();
 
-  runtime.listeners.click(eventFor({ action: 'login' }));
+  runtime.dispatch('submit', submitFor('3107', '2048'));
 
   assert.equal(runtime.state.screen, 'home');
   assert.match(runtime.app.innerHTML, /Buen día, Carlos/);
+  assert.match(runtime.app.innerHTML, /Almacén activo: CEDIS Morelia/);
+  assert.doesNotMatch(runtime.app.innerHTML, /cedis-morelia/);
+});
+
+test('offline state uses a distinct connection chip', async () => {
+  const runtime = await createAppRuntime();
+  runtime.state.connected = false;
+
+  runtime.renderScreen('home');
+
+  assert.match(runtime.app.innerHTML, /class="connection-chip connection-chip--offline"/);
+  assert.match(runtime.app.innerHTML, /Sin conexión/);
 });
