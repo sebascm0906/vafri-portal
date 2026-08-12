@@ -29,7 +29,13 @@ async function createAppRuntime() {
       },
     },
   };
-  vm.runInNewContext(`${script}\nglobalThis.__test = { state, renderScreen };`, context);
+  vm.runInNewContext(`${script}\nglobalThis.__test = {
+    state,
+    renderScreen,
+    stockFor: typeof stockFor === 'function' ? stockFor : undefined,
+    availableFor: typeof availableFor === 'function' ? availableFor : undefined,
+    warehouseLabel,
+  };`, context);
   return { app, listeners, dispatch: app.dispatch.bind(app), ...context.__test };
 }
 
@@ -102,4 +108,55 @@ test('offline state uses a distinct connection chip', async () => {
 
   assert.match(runtime.app.innerHTML, /class="connection-chip connection-chip--offline"/);
   assert.match(runtime.app.innerHTML, /Sin conexión/);
+});
+
+test('warehouse home displays the operational priorities with text statuses', async () => {
+  const runtime = await createAppRuntime();
+
+  runtime.renderScreen('home');
+
+  for (const priority of [
+    'Prioridad FIFO',
+    'Recepciones abiertas',
+    'diferencias por resolver',
+    'Stock crítico',
+  ]) {
+    assert.match(runtime.app.innerHTML, new RegExp(priority));
+  }
+});
+
+test('inventory consults operational stock without fiscal data', async () => {
+  const runtime = await createAppRuntime();
+
+  runtime.renderScreen('inventory');
+
+  for (const expected of ['Disponible', 'Reservado', 'En tránsito', '10026 / 11016', '1005A', '1005B', '1005P']) {
+    assert.match(runtime.app.innerHTML, new RegExp(expected));
+  }
+  assert.doesNotMatch(runtime.app.innerHTML, /Razón social|Fecha fiscal|XML|UUID/);
+});
+
+test('warehouse action selects CEDIS Uruapan and refreshes inventory with its label', async () => {
+  const runtime = await createAppRuntime();
+
+  runtime.dispatch('click', eventFor({ action: 'warehouse', warehouse: 'cedis-uruapan' }));
+
+  assert.equal(runtime.state.activeWarehouse, 'cedis-uruapan');
+  assert.match(runtime.app.innerHTML, /CEDIS Uruapan/);
+  assert.doesNotMatch(runtime.app.innerHTML, /cedis-uruapan/);
+});
+
+test('warehouse stock helpers return safe available balances', async () => {
+  const runtime = await createAppRuntime();
+
+  const stock = runtime.stockFor('1005A', 'cedis-morelia');
+  assert.equal(stock.available, 42);
+  assert.equal(stock.reserved, 8);
+  assert.equal(stock.inTransit, 12);
+  assert.equal(runtime.availableFor('1005A', 'cedis-morelia'), 34);
+  const missingStock = runtime.stockFor('missing', 'cedis-morelia');
+  assert.equal(missingStock.available, 0);
+  assert.equal(missingStock.reserved, 0);
+  assert.equal(missingStock.inTransit, 0);
+  assert.equal(runtime.warehouseLabel('movil-03'), 'Móvil 03');
 });

@@ -100,6 +100,46 @@
 
     .placeholder { margin-top: 22px; padding: 20px; border: 1px dashed #b8c8da; border-radius: 14px; background: var(--card); }
 
+    .warehouse-switcher { display: flex; gap: 8px; overflow-x: auto; margin-top: 18px; padding-bottom: 4px; }
+
+    .warehouse-option { min-height: 36px; padding: 0 12px; border: 1px solid var(--border); color: var(--vafri-blue); background: var(--card); font-size: .78rem; white-space: nowrap; }
+
+    .warehouse-option[aria-pressed="true"] { border-color: #b7cbed; background: #eaf0fb; }
+
+    .section-title { margin: 26px 0 10px; color: var(--vafri-blue); font-size: 1rem; }
+
+    .priority-list, .inventory-list { display: grid; gap: 10px; }
+
+    .priority-card, .inventory-card { padding: 15px; border: 1px solid var(--border); border-radius: 14px; background: var(--card); }
+
+    .priority-card { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: center; }
+
+    .priority-card h3, .inventory-card h3 { margin: 0; color: var(--vafri-blue); font-size: .94rem; }
+
+    .priority-card p, .inventory-card p { margin: 0; font-size: .82rem; }
+
+    .status-text { display: inline-flex; align-items: center; min-height: 27px; padding: 0 9px; border-radius: 999px; color: var(--status-red); background: #fff0f1; font-size: .72rem; font-weight: 900; white-space: nowrap; }
+
+    .status-text--warning { color: var(--status-yellow); background: #fff7df; }
+
+    .status-text--neutral { color: var(--vafri-blue); background: #eaf0fb; }
+
+    .inventory-card { display: grid; gap: 12px; }
+
+    .product-code { color: var(--vafri-red); font-size: .78rem; font-weight: 900; letter-spacing: .04em; }
+
+    .stock-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+
+    .stock-grid div { padding: 9px; border-radius: 10px; background: #f3f6fa; }
+
+    .stock-grid span, .detail-label { display: block; color: var(--muted); font-size: .7rem; font-weight: 800; }
+
+    .stock-grid strong { display: block; margin-top: 2px; color: var(--vafri-blue); font-size: 1rem; }
+
+    .inventory-detail { display: grid; gap: 4px; padding-top: 10px; border-top: 1px solid var(--border); }
+
+    .inventory-detail p { color: var(--ink); }
+
     .bottom-nav {
       position: fixed;
       z-index: 2;
@@ -142,8 +182,108 @@
     const app = document.querySelector('#app');
     const logo = document.querySelector('template[data-screen="login"]').content.querySelector('img').getAttribute('src');
     const demoPin = '2048';
-    const warehouseLabel = 'CEDIS Morelia';
+    const warehouses = [
+      { id: 'cedis-morelia', label: 'CEDIS Morelia' },
+      { id: 'cedis-uruapan', label: 'CEDIS Uruapan' },
+      { id: 'movil-01', label: 'Móvil 01' },
+      { id: 'movil-02', label: 'Móvil 02' },
+      { id: 'movil-03', label: 'Móvil 03' },
+    ];
+    const products = [
+      {
+        id: '10026-11016', code: '10026 / 11016', name: 'Aceite lubricante ISO 68',
+        storage: {
+          'cedis-morelia': 'Rack A-03 · Nivel 2', 'cedis-uruapan': 'Rack B-01 · Nivel 1',
+          'movil-01': 'Gabinete lateral', 'movil-02': 'Caja de servicio', 'movil-03': 'Compartimento trasero',
+        },
+        movement: {
+          'cedis-morelia': 'Salida a ruta M-14 · hoy 08:20', 'cedis-uruapan': 'Conteo cíclico · hoy 07:45',
+          'movil-01': 'Entrega a cliente · hoy 09:10', 'movil-02': 'Reposición desde CEDIS · ayer 17:30', 'movil-03': 'Ajuste de ubicación · ayer 16:15',
+        },
+        stock: {
+          'cedis-morelia': { available: 28, reserved: 6, inTransit: 8 }, 'cedis-uruapan': { available: 18, reserved: 3, inTransit: 4 },
+          'movil-01': { available: 6, reserved: 1, inTransit: 0 }, 'movil-02': { available: 9, reserved: 2, inTransit: 0 }, 'movil-03': { available: 4, reserved: 0, inTransit: 3 },
+        },
+      },
+      {
+        id: '1005A', code: '1005A', name: 'Filtro deshidratador 3/8',
+        storage: {
+          'cedis-morelia': 'Rack C-07 · Nivel 1', 'cedis-uruapan': 'Rack C-02 · Nivel 2',
+          'movil-01': 'Gaveta 04', 'movil-02': 'Gaveta 02', 'movil-03': 'Gaveta 06',
+        },
+        movement: {
+          'cedis-morelia': 'Reserva para orden 4821 · hoy 08:05', 'cedis-uruapan': 'Recepción verificada · hoy 07:20',
+          'movil-01': 'Consumo en servicio · hoy 10:00', 'movil-02': 'Conteo de unidad · hoy 08:40', 'movil-03': 'Solicitud de reposición · hoy 09:25',
+        },
+        stock: {
+          'cedis-morelia': { available: 42, reserved: 8, inTransit: 12 }, 'cedis-uruapan': { available: 24, reserved: 5, inTransit: 6 },
+          'movil-01': { available: 7, reserved: 2, inTransit: 4 }, 'movil-02': { available: 5, reserved: 1, inTransit: 6 }, 'movil-03': { available: 3, reserved: 1, inTransit: 5 },
+        },
+      },
+      {
+        id: '1005B', code: '1005B', name: 'Filtro deshidratador 1/2',
+        storage: {
+          'cedis-morelia': 'Rack C-07 · Nivel 2', 'cedis-uruapan': 'Rack C-03 · Nivel 1',
+          'movil-01': 'Gaveta 05', 'movil-02': 'Gaveta 03', 'movil-03': 'Gaveta 07',
+        },
+        movement: {
+          'cedis-morelia': 'Transferencia preparada · hoy 08:35', 'cedis-uruapan': 'Salida a unidad U-06 · ayer 18:00',
+          'movil-01': 'Entrega a cliente · ayer 15:50', 'movil-02': 'Transferencia en tránsito · hoy 07:55', 'movil-03': 'Conteo de unidad · hoy 08:50',
+        },
+        stock: {
+          'cedis-morelia': { available: 16, reserved: 2, inTransit: 5 }, 'cedis-uruapan': { available: 11, reserved: 2, inTransit: 3 },
+          'movil-01': { available: 2, reserved: 0, inTransit: 3 }, 'movil-02': { available: 4, reserved: 1, inTransit: 5 }, 'movil-03': { available: 1, reserved: 0, inTransit: 4 },
+        },
+      },
+      {
+        id: '1005P', code: '1005P', name: 'Filtro deshidratador 5/8',
+        storage: {
+          'cedis-morelia': 'Rack C-08 · Nivel 1', 'cedis-uruapan': 'Rack C-04 · Nivel 1',
+          'movil-01': 'Gaveta 08', 'movil-02': 'Gaveta 09', 'movil-03': 'Gaveta 10',
+        },
+        movement: {
+          'cedis-morelia': 'Conteo cíclico · hoy 07:50', 'cedis-uruapan': 'Reserva para mantenimiento · hoy 08:15',
+          'movil-01': 'Reposición desde CEDIS · ayer 17:10', 'movil-02': 'Entrega a cliente · hoy 09:05', 'movil-03': 'Transferencia recibida · ayer 16:40',
+        },
+        stock: {
+          'cedis-morelia': { available: 9, reserved: 3, inTransit: 2 }, 'cedis-uruapan': { available: 7, reserved: 1, inTransit: 2 },
+          'movil-01': { available: 1, reserved: 0, inTransit: 2 }, 'movil-02': { available: 3, reserved: 1, inTransit: 1 }, 'movil-03': { available: 2, reserved: 0, inTransit: 2 },
+        },
+      },
+    ];
+    const dashboard = {
+      'cedis-morelia': { fifo: '2 lotes vencidos para surtir', receipts: '3 recepciones abiertas', differences: '1 diferencia por resolver', transfers: '2 traspasos en tránsito' },
+      'cedis-uruapan': { fifo: '1 lote vence hoy', receipts: '2 recepciones abiertas', differences: 'Sin diferencias pendientes', transfers: '1 traspaso en tránsito' },
+      'movil-01': { fifo: 'Sin lotes vencidos', receipts: 'Sin recepciones abiertas', differences: 'Sin diferencias pendientes', transfers: '1 reposición en tránsito' },
+      'movil-02': { fifo: '1 lote vence hoy', receipts: '1 recepción abierta', differences: '1 diferencia por resolver', transfers: '2 reposiciones en tránsito' },
+      'movil-03': { fifo: 'Sin lotes vencidos', receipts: 'Sin recepciones abiertas', differences: 'Sin diferencias pendientes', transfers: '2 reposiciones en tránsito' },
+    };
     let loginError = '';
+
+    function warehouseLabel(id) {
+      const warehouse = warehouses.find((item) => item.id === id);
+      return warehouse ? warehouse.label : 'Almacén no disponible';
+    }
+
+    function warehouseIdForLabel(label) {
+      const warehouse = warehouses.find((item) => item.label === label);
+      return warehouse ? warehouse.id : state.activeWarehouse;
+    }
+
+    function stockFor(productId, warehouseId) {
+      const product = products.find((item) => item.id === productId);
+      const stock = product && product.stock[warehouseId] ? product.stock[warehouseId] : {};
+      return {
+        available: Math.max(0, Number(stock.available) || 0),
+        reserved: Math.max(0, Number(stock.reserved) || 0),
+        inTransit: Math.max(0, Number(stock.inTransit) || 0),
+      };
+    }
+
+    function availableFor(productId, warehouseId) {
+      const stock = stockFor(productId, warehouseId);
+      return Math.max(0, stock.available - stock.reserved);
+    }
 
     function header() {
       return `
@@ -176,6 +316,13 @@
       return `<main class="screen">${header()}${content}</main>${bottomNavigation(active)}`;
     }
 
+    function warehousePicker() {
+      return `<section class="warehouse-switcher" aria-label="Almacén activo">${warehouses.map((warehouse) => `
+        <button class="warehouse-option" type="button" data-action="warehouse" data-warehouse-label="${warehouse.label}" aria-pressed="${warehouse.id === state.activeWarehouse}">
+          ${warehouse.label}
+        </button>`).join('')}</section>`;
+    }
+
     function placeholder(title, body, active) {
       return shell(`
         <p class="eyebrow">Almacén</p>
@@ -206,18 +353,61 @@
           </form>`, 'login');
       },
       home() {
+        const summary = dashboard[state.activeWarehouse];
+        const lowStock = products.filter((product) => availableFor(product.id, state.activeWarehouse) <= 4).length;
         return shell(`
-          <p class="eyebrow">${state.employee.role} · ${warehouseLabel}</p>
+          <p class="eyebrow">${state.employee.role} · ${warehouseLabel(state.activeWarehouse)}</p>
           <h1>Buen día, Carlos</h1>
-          <p class="warehouse">Almacén activo: ${warehouseLabel}</p>
+          <p class="warehouse">Almacén activo: ${warehouseLabel(state.activeWarehouse)}</p>
+          ${warehousePicker()}
           <section class="status-card">
             <strong>Listo para operar</strong>
-            <span>Consulta las recepciones, transferencias e inventario desde la navegación inferior.</span>
+            <span>Revisa las prioridades con texto de estado antes de iniciar tu turno.</span>
+          </section>
+          <h2 class="section-title">Prioridades del turno</h2>
+          <section class="priority-list" aria-label="Prioridades operativas">
+            <article class="priority-card">
+              <div><h3>Prioridad FIFO</h3><p>${summary.fifo}</p></div><span class="status-text status-text--warning">Revisar hoy</span>
+            </article>
+            <article class="priority-card">
+              <div><h3>Recepciones abiertas</h3><p>${summary.receipts}</p></div><span class="status-text status-text--neutral">Consulta</span>
+            </article>
+            <article class="priority-card">
+              <div><h3>diferencias por resolver</h3><p>${summary.differences}</p></div><span class="status-text">Atención</span>
+            </article>
+            <article class="priority-card">
+              <div><h3>Transferencias en tránsito</h3><p>${summary.transfers}</p></div><span class="status-text status-text--neutral">Seguimiento</span>
+            </article>
+            <article class="priority-card">
+              <div><h3>Stock crítico</h3><p>${lowStock} SKU con disponibilidad crítica</p></div><span class="status-text">Reabastecer</span>
+            </article>
           </section>`, 'home');
       },
       receipts() { return placeholder('Recepciones', 'Aquí se mostrarán las entradas pendientes de revisar.', 'receipts'); },
       transfers() { return placeholder('Transferencias', 'Aquí se mostrarán los movimientos entre almacenes.', 'transfers'); },
-      inventory() { return placeholder('Inventario', 'Aquí se mostrará la consulta de existencias por ubicación.', 'inventory'); },
+      inventory() {
+        return shell(`
+          <p class="eyebrow">Consulta operativa</p>
+          <h1>Inventario</h1>
+          <p class="warehouse">Almacén activo: ${warehouseLabel(state.activeWarehouse)}</p>
+          ${warehousePicker()}
+          <p>Disponibilidad actual por producto, ubicación física y último movimiento.</p>
+          <section class="inventory-list" aria-label="Existencias de ${warehouseLabel(state.activeWarehouse)}">
+            ${products.map((product) => {
+              const stock = stockFor(product.id, state.activeWarehouse);
+              return `<article class="inventory-card">
+                <div><span class="product-code">${product.code}</span><h3>${product.name}</h3></div>
+                <div class="stock-grid">
+                  <div><span>Disponible</span><strong>${availableFor(product.id, state.activeWarehouse)}</strong></div>
+                  <div><span>Reservado</span><strong>${stock.reserved}</strong></div>
+                  <div><span>En tránsito</span><strong>${stock.inTransit}</strong></div>
+                </div>
+                <div class="inventory-detail"><span class="detail-label">Ubicación física</span><p>${product.storage[state.activeWarehouse]}</p></div>
+                <div class="inventory-detail"><span class="detail-label">Último movimiento</span><p>${product.movement[state.activeWarehouse]}</p></div>
+              </article>`;
+            }).join('')}
+          </section>`, 'inventory');
+      },
       more() { return placeholder('Más opciones', 'Las preferencias y ayuda estarán disponibles en este espacio.', 'more'); },
     };
 
@@ -231,6 +421,11 @@
     app.addEventListener('click', (event) => {
       const button = event.target.closest('button');
       if (!button) return;
+      if (button.dataset.action === 'warehouse') {
+        state.activeWarehouse = button.dataset.warehouse || warehouseIdForLabel(button.dataset.warehouseLabel);
+        renderScreen(state.screen === 'login' ? 'home' : state.screen);
+        return;
+      }
       if (button.dataset.nav) renderScreen(button.dataset.nav);
     });
 
