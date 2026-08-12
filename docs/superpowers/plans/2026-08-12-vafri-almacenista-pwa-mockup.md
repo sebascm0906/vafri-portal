@@ -187,10 +187,20 @@ test('receipt with a difference cannot release stock without a reason', async ()
 test('reasoned receipt release adds received quantities to available stock', async () => {
   const runtime = await createAppRuntime();
   const before = runtime.state.stock['cedis-morelia']['1005A'].available;
-  runtime.state.receipts[0].lines[1].differenceReason = 'Faltante confirmado por proveedor';
+  runtime.listeners.input(inputFor({ field: 'difference-reason', receipt: 'REC-1028', product: '1005A' }, 'Faltante confirmado por proveedor'));
   runtime.listeners.click(eventFor({ action: 'release-receipt', receipt: 'REC-1028' }));
   assert.equal(runtime.state.receipts[0].status, 'released');
   assert.equal(runtime.state.stock['cedis-morelia']['1005A'].available, before + 20);
+});
+
+test('a released receipt cannot add inventory a second time', async () => {
+  const runtime = await createAppRuntime();
+  const before = runtime.state.stock['cedis-morelia']['1005A'].available;
+  runtime.listeners.input(inputFor({ field: 'difference-reason', receipt: 'REC-1028', product: '1005A' }, 'Faltante confirmado por proveedor'));
+  runtime.listeners.click(eventFor({ action: 'release-receipt', receipt: 'REC-1028' }));
+  runtime.listeners.click(eventFor({ action: 'release-receipt', receipt: 'REC-1028' }));
+  assert.equal(runtime.state.stock['cedis-morelia']['1005A'].available, before + 20);
+  assert.match(runtime.app.innerHTML, /ya fue liberada/);
 });
 
 test('receipt supports search and marks barcode scan as optional', async () => {
@@ -211,10 +221,13 @@ Expected: FAIL because receipt state and release guard are not implemented.
 
 Render a receipt list with supplier/CEDIS source, destination, status, and outstanding differences. The receipt detail must provide expected-vs-received line items and a reason field for any mismatch. Keep counts integer and non-negative.
 
+Extend the VM test harness to store both `click` and `input` listeners, and add `inputFor(dataset, value)` so these assertions exercise the rendered field events rather than direct test-state mutation.
+
 Implement only one transition helper:
 
 ```js
 function releaseReceipt(receipt) {
+  if (receipt.status !== 'counting') return { ok: false, message: 'Esta recepción ya fue liberada.' };
   const unresolved = receipt.lines.some((line) => line.expected !== line.received && !line.differenceReason?.trim());
   if (unresolved) return { ok: false, message: 'Registra un motivo para cada diferencia antes de liberar.' };
   receipt.lines.forEach((line) => { state.stock[receipt.destination][line.productId].available += line.received; });
@@ -267,6 +280,16 @@ test('transfer cannot reserve more than operational stock', async () => {
   assert.match(runtime.app.innerHTML, /existencia disponible/);
 });
 
+test('preparing a mobile load reserves stock and a rejection releases exactly that reservation', async () => {
+  const runtime = await createAppRuntime();
+  const before = runtime.state.stock['cedis-morelia']['10026 / 11016'].reserved;
+  runtime.listeners.click(eventFor({ action: 'submit-driver-review', transfer: 'TFM-0248' }));
+  assert.equal(runtime.state.stock['cedis-morelia']['10026 / 11016'].reserved, before + 12);
+  runtime.listeners.click(eventFor({ action: 'driver-reject', transfer: 'TFM-0248' }));
+  assert.equal(runtime.state.transfers[0].status, 'recount-required');
+  assert.equal(runtime.state.stock['cedis-morelia']['10026 / 11016'].reserved, before);
+});
+
 test('driver rejection requires recount and neither documents nor transfers stock', async () => {
   const runtime = await createAppRuntime();
   runtime.listeners.click(eventFor({ action: 'submit-driver-review', transfer: 'TFM-0248' }));
@@ -287,13 +310,14 @@ test('accepted transfer is blocked until documentation is valid, then moves stoc
   runtime.listeners.click(eventFor({ action: 'authorize-departure', transfer: 'TFM-0248' }));
   assert.equal(runtime.state.transfers[0].status, 'departed');
   assert.equal(runtime.state.stock['cedis-morelia']['10026 / 11016'].available, sourceBefore - 12);
+  assert.equal(runtime.state.stock['cedis-morelia']['10026 / 11016'].reserved, 0);
   assert.equal(runtime.state.stock['mobile-02']['10026 / 11016'].available, mobileBefore + 12);
 });
 ```
 
 - [ ] **Step 2: Run transfer tests to verify they fail**
 
-Run: `node --test tests/vafri-almacen.test.mjs --test-name-pattern "distributor|transfer|driver"`
+Run: `node --test tests/vafri-almacen.test.mjs --test-name-pattern "distributor|transfer|driver|preparing"`
 
 Expected: FAIL because FIFO requests and transfer transitions are absent.
 
@@ -313,13 +337,13 @@ const allowed = {
 };
 ```
 
-Use these UI states in order: **Preparando** → **Pendiente de aceptación del chofer** → **Validada, pendiente de documentación** → **Documentación válida · salida autorizada** → **En tránsito**. In the demo, `mark-document-valid` simulates fiscal/system confirmation, changes the state to `departure-authorized`, and displays only “Documentación de traslado: válida”; never render a company, reason social, date, UUID, XML, or Carta Porte fields.
+On `submit-driver-review`, first check every requested quantity against `availableFor()` and then add each quantity exactly once to the source's `reserved` balance; persist `transfer.reserved = true` to prevent a second review action from reserving again. Use these UI states in order: **Preparando** → **Pendiente de aceptación del chofer** → **Validada, pendiente de documentación** → **Documentación válida · salida autorizada** → **En tránsito**. In the demo, `mark-document-valid` simulates fiscal/system confirmation, changes the state to `departure-authorized`, and displays only “Documentación de traslado: válida”; never render a company, reason social, date, UUID, XML, or Carta Porte fields.
 
-On rejection, release any reservation held by the transfer, set `recount-required`, and do not mutate mobile stock. On departure, atomically subtract source available and add destination available exactly once; a repeated event must not repeat inventory movement.
+On rejection, subtract each line's quantity from source `reserved`, clear `transfer.reserved`, set `recount-required`, and do not mutate mobile stock. On departure, atomically subtract source `available`, subtract source `reserved`, and add destination `available` exactly once; set `transfer.moved = true` and reject repeated departure events.
 
 - [ ] **Step 4: Run transfer tests to verify they pass**
 
-Run: `node --test tests/vafri-almacen.test.mjs --test-name-pattern "distributor|transfer|driver"`
+Run: `node --test tests/vafri-almacen.test.mjs --test-name-pattern "distributor|transfer|driver|preparing"`
 
 Expected: PASS.
 
@@ -346,6 +370,18 @@ test('offline state blocks mutations without recording a local queue', async () 
   assert.equal(runtime.state.receipts[0].status, 'counting');
   assert.match(runtime.app.innerHTML, /Se requiere conexión para registrar movimientos/);
   assert.equal(runtime.state.operationsQueue, undefined);
+});
+
+test('offline state also blocks receipt counts and difference-reason capture', async () => {
+  const runtime = await createAppRuntime();
+  runtime.state.connected = false;
+  const line = runtime.state.receipts[0].lines[1];
+  const receivedBefore = line.received;
+  runtime.listeners.input(inputFor({ field: 'received', receipt: 'REC-1028', product: '1005A' }, '21'));
+  runtime.listeners.input(inputFor({ field: 'difference-reason', receipt: 'REC-1028', product: '1005A' }, 'Conteo manual'));
+  assert.equal(line.received, receivedBefore);
+  assert.equal(line.differenceReason, '');
+  assert.match(runtime.app.innerHTML, /Se requiere conexión para registrar movimientos/);
 });
 
 test('navigation exposes text labels with inline accessible icons', async () => {
@@ -376,7 +412,7 @@ function requireConnection() {
 }
 ```
 
-Apply it to receipt release, transfer submission, driver simulation response, document simulation, and departure authorization. Add a connection toggle in Más for the demo only, explain “PWA operativa con conexión obligatoria”, and confirm that no `operationsQueue`, `localStorage`, service-worker queue, or sync action is introduced.
+Apply it to every state mutation: receipt quantity input, difference-reason input, receipt release, transfer submission, driver simulation response, document simulation, and departure authorization. Add a connection toggle in Más for the demo only, explain “PWA operativa con conexión obligatoria”, and confirm that no `operationsQueue`, `localStorage`, service-worker queue, or sync action is introduced.
 
 Finish responsive CSS for narrow phone width and desktop preview, preserve 44px minimum control touch targets, use meaningful `aria-label`s for action buttons, and show notices via `role="status"`.
 
