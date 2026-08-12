@@ -57,6 +57,7 @@ test('Vafri Almacén mockup provides employee entry and application shell screen
     'Número de empleado',
     'PIN',
     'Ingresar al almacén',
+    'Demo: empleado 3107 · PIN 2048',
     'data-login-form',
     'type="submit"',
     'data-screen="login"',
