@@ -278,3 +278,111 @@ test('receipt input events preserve multi-character typing without redrawing the
   assert.equal(receipt.lines[0].received, 20);
   assert.equal(runtime.app.renderCount, rendersBeforeTyping);
 });
+
+test('CEDIS receipt atomically moves only in-transit stock and cannot release twice', async () => {
+  const runtime = await createAppRuntime();
+  const sourceBefore = runtime.stockFor('1005B', 'cedis-uruapan');
+  const destinationBefore = runtime.stockFor('1005B', 'cedis-morelia');
+
+  runtime.renderScreen('receipts');
+  runtime.dispatch('click', eventFor({ action: 'release-receipt', receipt: 'REC-1029' }));
+
+  assert.equal(runtime.stockFor('1005B', 'cedis-uruapan').inTransit, sourceBefore.inTransit - 10);
+  assert.equal(runtime.stockFor('1005B', 'cedis-uruapan').available, sourceBefore.available);
+  assert.equal(runtime.stockFor('1005B', 'cedis-morelia').available, destinationBefore.available + 10);
+  assert.equal(
+    runtime.stockFor('1005B', 'cedis-uruapan').inTransit + runtime.stockFor('1005B', 'cedis-morelia').available,
+    sourceBefore.inTransit + destinationBefore.available,
+  );
+  runtime.dispatch('click', eventFor({ action: 'release-receipt', receipt: 'REC-1029' }));
+  assert.equal(runtime.stockFor('1005B', 'cedis-uruapan').inTransit, sourceBefore.inTransit - 10);
+  assert.match(runtime.app.innerHTML, /Esta recepción ya fue liberada/);
+});
+
+test('CEDIS receipt with insufficient in-transit stock is blocked without inventory changes', async () => {
+  const runtime = await createAppRuntime();
+  const receipt = runtime.state.receipts.find((item) => item.id === 'REC-1029');
+  receipt.lines[0].received = 11;
+  receipt.lines[0].differenceReason = 'Sobrante por validar';
+  const sourceBefore = runtime.stockFor('1005B', 'cedis-uruapan');
+  const destinationBefore = runtime.stockFor('1005B', 'cedis-morelia');
+
+  runtime.renderScreen('receipts');
+  runtime.dispatch('click', eventFor({ action: 'release-receipt', receipt: 'REC-1029' }));
+
+  assert.equal(receipt.status, 'counting');
+  assert.equal(runtime.stockFor('1005B', 'cedis-uruapan').inTransit, sourceBefore.inTransit);
+  assert.equal(runtime.stockFor('1005B', 'cedis-morelia').available, destinationBefore.available);
+  assert.match(runtime.app.innerHTML, /en tránsito suficiente/);
+});
+
+test('released receipt retains and renders one rich audit record per line', async () => {
+  const runtime = await createAppRuntime();
+
+  runtime.renderScreen('receipts');
+  runtime.dispatch('click', eventFor({ action: 'receipt-detail', receipt: 'REC-1028' }));
+  runtime.dispatch('input', inputFor({ action: 'receipt-difference-reason', receipt: 'REC-1028', product: '1005A' }, 'Caja dañada'));
+  runtime.dispatch('click', eventFor({ action: 'release-receipt', receipt: 'REC-1028' }));
+
+  const movements = runtime.state.traceMovements.filter((movement) => movement.reference === 'REC-1028');
+  assert.equal(movements.length, 2);
+  assert.deepEqual({
+    type: movements[0].type,
+    productCode: movements[0].productCode,
+    received: movements[0].received,
+    origin: movements[0].origin,
+    destination: movements[0].destination,
+    employee: movements[0].employee,
+    differenceReason: movements[0].differenceReason,
+  }, {
+    type: 'Recepción proveedor', productCode: '1005A', received: 20,
+    origin: 'Autopartes del Bajío', destination: 'CEDIS Morelia', employee: 'Carlos Ramírez', differenceReason: 'Caja dañada',
+  });
+  assert.ok(movements[0].timestamp);
+  assert.match(runtime.app.innerHTML, /Registro de movimientos[\s\S]*Recepción proveedor[\s\S]*Caja dañada[\s\S]*Carlos Ramírez/);
+});
+
+test('receipt search finds lines by product code and product name after an explicit search', async () => {
+  const runtime = await createAppRuntime();
+
+  runtime.renderScreen('receipts');
+  runtime.dispatch('click', eventFor({ action: 'receipt-detail', receipt: 'REC-1028' }));
+  const rendersBeforeSearchTyping = runtime.app.renderCount;
+  runtime.dispatch('input', inputFor({ action: 'receipt-search', receipt: 'REC-1028' }, '1005A'));
+  assert.equal(runtime.app.renderCount, rendersBeforeSearchTyping);
+  runtime.dispatch('click', eventFor({ action: 'receipt-search' }));
+  assert.match(runtime.app.innerHTML, /Filtro: 1 resultado/);
+  assert.match(runtime.app.innerHTML, /Filtro deshidratador 3\/8/);
+  assert.doesNotMatch(runtime.app.innerHTML, /Aceite lubricante ISO 68/);
+
+  runtime.dispatch('input', inputFor({ action: 'receipt-search', receipt: 'REC-1028' }, 'aceite lubricante'));
+  runtime.dispatch('click', eventFor({ action: 'receipt-search' }));
+  assert.match(runtime.app.innerHTML, /Aceite lubricante ISO 68/);
+  assert.doesNotMatch(runtime.app.innerHTML, /Filtro deshidratador 3\/8/);
+});
+
+test('audit markup escapes a user-entered difference reason', async () => {
+  const runtime = await createAppRuntime();
+  const unsafeReason = '<img src=x onerror=alert(1)>';
+
+  runtime.renderScreen('receipts');
+  runtime.dispatch('click', eventFor({ action: 'receipt-detail', receipt: 'REC-1028' }));
+  runtime.dispatch('input', inputFor({ action: 'receipt-difference-reason', receipt: 'REC-1028', product: '1005A' }, unsafeReason));
+  runtime.dispatch('click', eventFor({ action: 'release-receipt', receipt: 'REC-1028' }));
+
+  assert.match(runtime.app.innerHTML, /&lt;img src=x onerror=alert\(1\)&gt;/);
+  assert.doesNotMatch(runtime.app.innerHTML, /<img src=x onerror=alert\(1\)>/);
+});
+
+test('releasing a reasoned difference clears unresolved difference counts in list and dashboard', async () => {
+  const runtime = await createAppRuntime();
+
+  runtime.renderScreen('receipts');
+  runtime.dispatch('input', inputFor({ action: 'receipt-difference-reason', receipt: 'REC-1028', product: '1005A' }, 'Faltante confirmado'));
+  runtime.dispatch('click', eventFor({ action: 'release-receipt', receipt: 'REC-1028' }));
+  assert.doesNotMatch(runtime.app.innerHTML, /REC-1028[\s\S]*diferencia por resolver/);
+  assert.match(runtime.app.innerHTML, /REC-1028[\s\S]*Diferencia documentada/);
+
+  runtime.renderScreen('home');
+  assert.match(runtime.app.innerHTML, /diferencias por resolver<\/h3><p>Sin diferencias pendientes<\/p>/);
+});

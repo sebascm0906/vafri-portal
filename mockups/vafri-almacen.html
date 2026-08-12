@@ -168,7 +168,7 @@
 
     .receipt-numbers input { width: 100%; min-height: 30px; margin-top: 2px; border: 1px solid var(--border); border-radius: 6px; padding: 0 7px; color: var(--ink); }
 
-    .receipt-tools { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 18px; }
+    .receipt-tools { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; margin-top: 18px; }
 
     .receipt-tools input { min-width: 0; border: 1px solid var(--border); border-radius: 10px; padding: 0 12px; color: var(--ink); }
 
@@ -214,6 +214,7 @@
       connected:true,
       activeWarehouse:'cedis-morelia',
       receiptDetailId:null,
+      receiptSearch:'',
       receiptNotice:'',
       traceMovements:[],
       receipts:[
@@ -285,7 +286,7 @@
           'movil-01': 'Entrega a cliente · ayer 15:50', 'movil-02': 'Transferencia en tránsito · hoy 07:55', 'movil-03': 'Conteo de unidad · hoy 08:50',
         },
         stock: {
-          'cedis-morelia': { available: 16, reserved: 2, inTransit: 5 }, 'cedis-uruapan': { available: 11, reserved: 2, inTransit: 3 },
+          'cedis-morelia': { available: 16, reserved: 2, inTransit: 5 }, 'cedis-uruapan': { available: 11, reserved: 2, inTransit: 10 },
           'movil-01': { available: 2, reserved: 0, inTransit: 3 }, 'movil-02': { available: 4, reserved: 1, inTransit: 5 }, 'movil-03': { available: 1, reserved: 0, inTransit: 4 },
         },
       },
@@ -356,6 +357,26 @@
       return state.receipts.find((receipt) => receipt.id === id);
     }
 
+    function productFor(id) {
+      return products.find((product) => product.id === id);
+    }
+
+    function unresolvedDifferencesFor(receipt) {
+      return receipt.status === 'counting'
+        ? receipt.lines.filter((line) => receiptDifference(line) !== 0 && !String(line.differenceReason || '').trim()).length
+        : 0;
+    }
+
+    function openReceiptCount(warehouseId) {
+      return state.receipts.filter((receipt) => receipt.destination === warehouseId && receipt.status === 'counting').length;
+    }
+
+    function openDifferenceCount(warehouseId) {
+      return state.receipts
+        .filter((receipt) => receipt.destination === warehouseId)
+        .reduce((count, receipt) => count + unresolvedDifferencesFor(receipt), 0);
+    }
+
     function escapeHtml(value) {
       return String(value).replace(/[&<>"']/g, (character) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[character]);
     }
@@ -370,8 +391,24 @@
         return false;
       }
 
+      const sourceWarehouseId = receipt.source.warehouseId;
+      const transitNeeded = new Map();
+      if (sourceWarehouseId) {
+        receipt.lines.forEach((line) => {
+          transitNeeded.set(line.productId, (transitNeeded.get(line.productId) || 0) + nonnegativeInteger(line.received));
+        });
+        for (const [productId, quantity] of transitNeeded) {
+          if (stockFor(productId, sourceWarehouseId).inTransit < quantity) {
+            state.receiptNotice = 'No hay stock en tránsito suficiente para liberar esta recepción.';
+            return false;
+          }
+        }
+      }
+
+      const timestamp = new Date().toLocaleString('es-MX', { dateStyle:'short', timeStyle:'short' });
+      const movements = [];
       receipt.lines.forEach((line) => {
-        const product = products.find((item) => item.id === line.productId);
+        const product = productFor(line.productId);
         if (!product) return;
         product.stock = product.stock || {};
         const destinationStock = product.stock[receipt.destination] || { available:0, reserved:0, inTransit:0 };
@@ -379,9 +416,22 @@
         destinationStock.reserved = nonnegativeInteger(destinationStock.reserved);
         destinationStock.inTransit = nonnegativeInteger(destinationStock.inTransit);
         product.stock[receipt.destination] = destinationStock;
+        if (sourceWarehouseId) {
+          const sourceStock = product.stock[sourceWarehouseId] || { available:0, reserved:0, inTransit:0 };
+          sourceStock.available = nonnegativeInteger(sourceStock.available);
+          sourceStock.reserved = nonnegativeInteger(sourceStock.reserved);
+          sourceStock.inTransit = nonnegativeInteger(sourceStock.inTransit) - nonnegativeInteger(line.received);
+          product.stock[sourceWarehouseId] = sourceStock;
+        }
+        movements.push({
+          type: sourceWarehouseId ? 'Recepción inter-CEDIS' : 'Recepción proveedor', reference:receipt.id,
+          productCode:product.code, received:nonnegativeInteger(line.received), origin:receipt.source.name,
+          destination:warehouseLabel(receipt.destination), employee:state.employee.name, timestamp, time:timestamp,
+          differenceReason:String(line.differenceReason || '').trim(),
+        });
       });
       receipt.status = 'released';
-      state.traceMovements.unshift({ reference:receipt.id, time:new Date().toLocaleTimeString('es-MX', { hour:'2-digit', minute:'2-digit' }) });
+      state.traceMovements.unshift(...movements);
       state.receiptNotice = `Recepción ${receipt.id} liberada para ${warehouseLabel(receipt.destination)}.`;
       return true;
     }
@@ -465,10 +515,12 @@
       },
       home() {
         const summary = dashboard[state.activeWarehouse];
+        const receiptCount = openReceiptCount(state.activeWarehouse);
+        const differenceCount = openDifferenceCount(state.activeWarehouse);
         const lowStock = products.filter((product) => availableFor(product.id, state.activeWarehouse) <= 4).length;
         const fifoState = priorityState(summary.fifo, 'Sin lotes vencidos', 'Revisar hoy', 'status-text--warning');
-        const receiptState = priorityState(summary.receipts, 'Sin recepciones abiertas', 'Consulta', 'status-text--neutral');
-        const differenceState = priorityState(summary.differences, 'Sin diferencias pendientes', 'Atención', 'status-text--alert');
+        const receiptState = priorityState(receiptCount, 'Sin recepciones abiertas', 'Consulta', 'status-text--neutral');
+        const differenceState = priorityState(differenceCount, 'Sin diferencias pendientes', 'Atención', 'status-text--alert');
         const transferState = priorityState(summary.transfers, 'Sin traspasos en tránsito', 'Seguimiento', 'status-text--neutral');
         const lowStockState = priorityState(lowStock, 'Sin existencias críticas', 'Reabastecer', 'status-text--alert');
         return shell(`
@@ -486,10 +538,10 @@
               <div><h3>Prioridad FIFO</h3><p>${summary.fifo ? `${pluralize(summary.fifo, 'lote vencido', 'lotes vencidos')} para surtir` : 'Sin lotes vencidos'}</p></div><span class="status-text ${fifoState.className}">${fifoState.text}</span>
             </article>
             <article class="priority-card">
-              <div><h3>Recepciones abiertas</h3><p>${summary.receipts ? pluralize(summary.receipts, 'recepción abierta', 'recepciones abiertas') : 'Sin recepciones abiertas'}</p></div><span class="status-text ${receiptState.className}">${receiptState.text}</span>
+              <div><h3>Recepciones abiertas</h3><p>${receiptCount ? pluralize(receiptCount, 'recepción abierta', 'recepciones abiertas') : 'Sin recepciones abiertas'}</p></div><span class="status-text ${receiptState.className}">${receiptState.text}</span>
             </article>
             <article class="priority-card">
-              <div><h3>diferencias por resolver</h3><p>${summary.differences ? pluralize(summary.differences, 'diferencia por resolver', 'diferencias por resolver') : 'Sin diferencias pendientes'}</p></div><span class="status-text ${differenceState.className}">${differenceState.text}</span>
+              <div><h3>diferencias por resolver</h3><p>${differenceCount ? pluralize(differenceCount, 'diferencia por resolver', 'diferencias por resolver') : 'Sin diferencias pendientes'}</p></div><span class="status-text ${differenceState.className}">${differenceState.text}</span>
             </article>
             <article class="priority-card">
               <div><h3>Transferencias en tránsito</h3><p>${summary.transfers ? pluralize(summary.transfers, 'traspaso en tránsito', 'traspasos en tránsito') : 'Sin traspasos en tránsito'}</p></div><span class="status-text ${transferState.className}">${transferState.text}</span>
@@ -502,21 +554,29 @@
       receipts() {
         const detail = receiptFor(state.receiptDetailId);
         if (detail) {
-          const differenceCount = detail.lines.filter((line) => receiptDifference(line) !== 0).length;
+          const query = state.receiptSearch.trim().toLowerCase();
+          const visibleLines = detail.lines.filter((line) => {
+            const product = productFor(line.productId);
+            return !query || `${product ? product.code : line.productId} ${product ? product.name : ''}`.toLowerCase().includes(query);
+          });
+          const unresolvedDifferenceCount = unresolvedDifferencesFor(detail);
+          const movements = state.traceMovements.filter((movement) => movement.reference === detail.id);
           return shell(`
             <p class="eyebrow">Recepción · ${receiptStatusLabel(detail.status)}</p>
             <h1>${detail.id}</h1>
             <p class="receipt-detail__intro">${detail.source.type}: ${detail.source.name} · Destino: ${warehouseLabel(detail.destination)}</p>
             <section class="receipt-tools" aria-label="Herramientas de recepción">
-              <input type="search" placeholder="Buscar por nombre o código" aria-label="Buscar por nombre o código">
+              <input type="search" value="${escapeHtml(state.receiptSearch)}" placeholder="Buscar por nombre o código" aria-label="Buscar por nombre o código" data-action="receipt-search" data-receipt="${detail.id}">
+              <button type="button" class="secondary-action" data-action="receipt-search">Buscar</button>
               <button type="button" class="secondary-action" data-action="barcode-demo">Escanear código (opcional)</button>
             </section>
+            ${query ? `<p class="note">Filtro: ${visibleLines.length} resultado${visibleLines.length === 1 ? '' : 's'}</p>` : ''}
             <section class="receipt-lines" aria-label="Detalle de ${detail.id}">
-              ${detail.lines.map((line) => {
-                const product = products.find((item) => item.id === line.productId);
+              ${visibleLines.map((line) => {
+                const product = productFor(line.productId);
                 const difference = receiptDifference(line);
                 return `<article class="receipt-line">
-                  <div class="receipt-line__top"><div><span class="product-code">${product ? product.code : line.productId}</span><h2>${product ? product.name : 'Producto no disponible'}</h2></div><span class="status-text ${difference ? 'status-text--warning' : 'status-text--success'}">${difference ? `${Math.abs(difference)} de diferencia` : 'Sin diferencia'}</span></div>
+                  <div class="receipt-line__top"><div><span class="product-code">${product ? product.code : line.productId}</span><h2>${product ? product.name : 'Producto no disponible'}</h2></div><span class="status-text ${difference ? 'status-text--warning' : 'status-text--success'}">${difference ? `${difference > 0 ? 'Faltante' : 'Sobrante'}: ${Math.abs(difference)}` : 'Sin diferencia'}</span></div>
                   <div class="receipt-numbers">
                     <div><span class="detail-label">Esperado</span><strong>${nonnegativeInteger(line.expected)}</strong></div>
                     <div><span class="detail-label">Recibido</span><input type="number" min="0" step="1" inputmode="numeric" value="${nonnegativeInteger(line.received)}" ${detail.status === 'released' ? 'readonly' : ''} data-action="receipt-received" data-receipt="${detail.id}" data-product="${line.productId}" aria-label="Recibido ${line.productId}"></div>
@@ -524,11 +584,12 @@
                   </div>
                   ${difference ? `<label class="field">Motivo de la diferencia<input value="${escapeHtml(line.differenceReason || '')}" ${detail.status === 'released' ? 'readonly' : ''} data-action="receipt-difference-reason" data-receipt="${detail.id}" data-product="${line.productId}" aria-label="Motivo de diferencia ${line.productId}"></label>` : ''}
                 </article>`;
-              }).join('')}
+              }).join('') || '<p class="note">Sin productos que coincidan con la búsqueda.</p>'}
             </section>
-            <p class="note">${differenceCount ? `${differenceCount} diferencia${differenceCount === 1 ? '' : 's'} requiere${differenceCount === 1 ? '' : 'n'} motivo antes de liberar.` : 'Todas las líneas coinciden con lo esperado.'}</p>
+            <p class="note">${unresolvedDifferenceCount ? `${unresolvedDifferenceCount} diferencia${unresolvedDifferenceCount === 1 ? '' : 's'} requiere${unresolvedDifferenceCount === 1 ? '' : 'n'} motivo antes de liberar.` : 'Todas las diferencias están documentadas.'}</p>
             ${detail.status === 'counting' ? `<button class="primary-action" type="button" data-action="release-receipt" data-receipt="${detail.id}">Liberar recepción</button>` : '<p class="receipt-notice" role="status">Esta recepción ya fue liberada.</p>'}
             ${state.receiptNotice ? `<p class="receipt-notice" role="status">${state.receiptNotice}</p>` : ''}
+            ${movements.length ? `<section class="receipt-lines" aria-label="Registro de movimientos"><h2>Registro de movimientos</h2>${movements.map((movement) => `<article class="receipt-line"><span class="product-code">${escapeHtml(movement.type)} · ${escapeHtml(movement.reference)}</span><p>${escapeHtml(movement.productCode)} · Recibido: ${escapeHtml(movement.received)}</p><p>Origen: ${escapeHtml(movement.origin)} · Destino: ${escapeHtml(movement.destination)}</p><p>${escapeHtml(movement.employee)} · ${escapeHtml(movement.timestamp)}${movement.differenceReason ? ` · Motivo: ${escapeHtml(movement.differenceReason)}` : ''}</p></article>`).join('')}</section>` : ''}
             <button class="secondary-action" type="button" data-action="receipt-list">Volver a recepciones</button>`, 'receipts');
         }
         return shell(`
@@ -537,11 +598,12 @@
           <p>Revisa cantidades antes de liberar existencias al almacén de destino.</p>
           <section class="receipt-list" aria-label="Recepciones pendientes">
             ${state.receipts.map((receipt) => {
-              const differences = receipt.lines.filter((line) => receiptDifference(line) !== 0).length;
+              const unresolvedDifferences = unresolvedDifferencesFor(receipt);
+              const hasDocumentedDifference = receipt.status === 'released' && receipt.lines.some((line) => receiptDifference(line) !== 0);
               return `<article class="receipt-card">
                 <div class="receipt-card__top"><div><span class="product-code">${receipt.id}</span><h2>${receipt.source.name}</h2></div><span class="status-text ${receipt.status === 'released' ? 'status-text--success' : 'status-text--warning'}">${receiptStatusLabel(receipt.status)}</span></div>
                 <p>${receipt.source.type} · Destino: ${warehouseLabel(receipt.destination)}</p>
-                <p>${differences ? `${differences} diferencia${differences === 1 ? '' : 's'} por resolver` : 'Sin diferencias registradas'}</p>
+                <p>${unresolvedDifferences ? `${unresolvedDifferences} diferencia${unresolvedDifferences === 1 ? '' : 's'} por resolver` : hasDocumentedDifference ? 'Diferencia documentada' : 'Sin diferencias registradas'}</p>
                 <button type="button" data-action="receipt-detail" data-receipt="${receipt.id}">Ver detalle</button>
               </article>`;
             }).join('')}
@@ -592,17 +654,23 @@
       }
       if (button.dataset.action === 'receipt-detail') {
         state.receiptDetailId = button.dataset.receipt;
+        state.receiptSearch = '';
         state.receiptNotice = '';
         renderScreen('receipts');
         return;
       }
       if (button.dataset.action === 'receipt-list') {
         state.receiptDetailId = null;
+        state.receiptSearch = '';
         renderScreen('receipts');
         return;
       }
       if (button.dataset.action === 'barcode-demo') {
         state.receiptNotice = 'Demo: usa la búsqueda manual para localizar el producto.';
+        renderScreen('receipts');
+        return;
+      }
+      if (button.dataset.action === 'receipt-search') {
         renderScreen('receipts');
         return;
       }
@@ -617,6 +685,10 @@
     app.addEventListener('input', (event) => {
       const input = event.target.closest('input');
       if (!input) return;
+      if (input.dataset.action === 'receipt-search') {
+        state.receiptSearch = String(input.value || '');
+        return;
+      }
       const receipt = receiptFor(input.dataset.receipt);
       if (!receipt || receipt.status !== 'counting') return;
       const line = receipt && receipt.lines.find((item) => item.productId === input.dataset.product);
