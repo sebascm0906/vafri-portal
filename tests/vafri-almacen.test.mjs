@@ -386,3 +386,117 @@ test('releasing a reasoned difference clears unresolved difference counts in lis
   runtime.renderScreen('home');
   assert.match(runtime.app.innerHTML, /diferencias por resolver<\/h3><p>Sin diferencias pendientes<\/p>/);
 });
+
+test('distributor requests render in FIFO order without fiscal identity detail', async () => {
+  const runtime = await createAppRuntime();
+
+  runtime.renderScreen('transfers');
+
+  assert.ok(runtime.app.innerHTML.indexOf('SOL-014') < runtime.app.innerHTML.indexOf('SOL-021'));
+  assert.match(runtime.app.innerHTML, /CEDIS Morelia/);
+  assert.doesNotMatch(runtime.app.innerHTML, /Razón social|Fecha fiscal|XML|UUID|Asignación fiscal/);
+});
+
+test('preparing a ready distributor request reserves stock once and hands it to assignment list', async () => {
+  const runtime = await createAppRuntime();
+  const request = runtime.state.distributorRequests.find((item) => item.id === 'SOL-014');
+  const baselineReserved = runtime.stockFor(request.lines[0].productId, request.source.warehouseId).reserved;
+
+  runtime.renderScreen('transfers');
+  runtime.dispatch('click', eventFor({ action: 'prepare-distributor', request: 'SOL-014' }));
+  runtime.dispatch('click', eventFor({ action: 'prepare-distributor', request: 'SOL-014' }));
+
+  assert.equal(request.status, 'assignment-pending');
+  assert.equal(runtime.stockFor(request.lines[0].productId, request.source.warehouseId).reserved, baselineReserved + request.lines[0].quantity);
+  assert.equal(runtime.state.traceMovements[0].type, 'Reserva para lista de asignación');
+  assert.equal(runtime.state.traceMovements[0].reference, 'SOL-014');
+  assert.match(runtime.app.innerHTML, /Enviada a lista de asignación/);
+  assert.doesNotMatch(runtime.app.innerHTML, /Asignación fiscal|Razón social|UUID|XML/);
+});
+
+test('transfer review submission with insufficient available stock stays preparing', async () => {
+  const runtime = await createAppRuntime();
+  const transfer = runtime.state.mobileTransfers.find((item) => item.id === 'TFM-0248');
+  transfer.lines[0].quantity = 999;
+
+  runtime.renderScreen('transfers');
+  runtime.dispatch('click', eventFor({ action: 'submit-driver-review', transfer: 'TFM-0248' }));
+
+  assert.equal(transfer.status, 'preparing');
+  assert.match(runtime.app.innerHTML, /existencia disponible/i);
+});
+
+test('forged inherited transfer actions are rejected without changing state', async () => {
+  const runtime = await createAppRuntime();
+  const transfer = runtime.state.mobileTransfers.find((item) => item.id === 'TFM-0248');
+  const sourceBefore = runtime.stockFor('10026-11016', 'cedis-morelia');
+
+  runtime.renderScreen('transfers');
+  assert.doesNotThrow(() => runtime.dispatch('click', eventFor({ action: 'toString', transfer: 'TFM-0248' })));
+
+  assert.equal(transfer.status, 'preparing');
+  assert.deepEqual(runtime.stockFor('10026-11016', 'cedis-morelia'), sourceBefore);
+  assert.match(runtime.app.innerHTML, /no está permitida|no se encontró/i);
+});
+
+test('driver rejection releases a review reservation and recount permits resubmission', async () => {
+  const runtime = await createAppRuntime();
+  const transfer = runtime.state.mobileTransfers.find((item) => item.id === 'TFM-0248');
+  const baselineReserved = runtime.stockFor('10026-11016', 'cedis-morelia').reserved;
+  const mobileBefore = runtime.stockFor('10026-11016', 'movil-02').available;
+
+  runtime.renderScreen('transfers');
+  runtime.dispatch('click', eventFor({ action: 'submit-driver-review', transfer: 'TFM-0248' }));
+  assert.equal(transfer.status, 'driver-review');
+  assert.equal(runtime.stockFor('10026-11016', 'cedis-morelia').reserved, baselineReserved + 12);
+  assert.match(runtime.app.innerHTML, /Pendiente de aceptación del chofer/);
+  assert.match(runtime.app.innerHTML, /Respuesta simulada del chofer/);
+  assert.match(runtime.app.innerHTML, /simulada/i);
+
+  runtime.dispatch('click', eventFor({ action: 'driver-reject', transfer: 'TFM-0248' }));
+  assert.equal(transfer.status, 'recount-required');
+  assert.equal(runtime.stockFor('10026-11016', 'cedis-morelia').reserved, baselineReserved);
+  assert.equal(transfer.documentStatus, 'not-requested');
+  assert.equal(runtime.stockFor('10026-11016', 'movil-02').available, mobileBefore);
+
+  runtime.dispatch('click', eventFor({ action: 'complete-recount', transfer: 'TFM-0248' }));
+  assert.equal(transfer.status, 'preparing');
+  assert.equal(runtime.state.traceMovements[0].type, 'Reconteo requerido');
+  assert.equal(runtime.state.traceMovements[0].reference, 'TFM-0248');
+  assert.ok(runtime.state.traceMovements[0].timestamp);
+
+  runtime.dispatch('click', eventFor({ action: 'submit-driver-review', transfer: 'TFM-0248' }));
+  assert.equal(transfer.status, 'driver-review');
+});
+
+test('accepted driver response requires valid document before an atomic departure', async () => {
+  const runtime = await createAppRuntime();
+  const transfer = runtime.state.mobileTransfers.find((item) => item.id === 'TFM-0248');
+  const sourceBefore = runtime.stockFor('10026-11016', 'cedis-morelia');
+  const mobileBefore = runtime.stockFor('10026-11016', 'movil-02');
+
+  runtime.renderScreen('transfers');
+  runtime.dispatch('click', eventFor({ action: 'submit-driver-review', transfer: 'TFM-0248' }));
+  runtime.dispatch('click', eventFor({ action: 'driver-accept', transfer: 'TFM-0248' }));
+  assert.equal(transfer.status, 'documentation-pending');
+  assert.match(runtime.app.innerHTML, /Validada, pendiente de documentación/);
+
+  runtime.dispatch('click', eventFor({ action: 'authorize-departure', transfer: 'TFM-0248' }));
+  assert.equal(transfer.status, 'documentation-pending');
+  assert.match(runtime.app.innerHTML, /documentación válida/i);
+
+  runtime.dispatch('click', eventFor({ action: 'mark-document-valid', transfer: 'TFM-0248' }));
+  assert.equal(transfer.status, 'departure-authorized');
+  assert.match(runtime.app.innerHTML, /Documentación de traslado: válida/);
+
+  runtime.dispatch('click', eventFor({ action: 'authorize-departure', transfer: 'TFM-0248' }));
+  assert.equal(transfer.status, 'departed');
+  assert.equal(runtime.stockFor('10026-11016', 'cedis-morelia').available, sourceBefore.available - 12);
+  assert.equal(runtime.stockFor('10026-11016', 'cedis-morelia').reserved, sourceBefore.reserved);
+  assert.equal(runtime.stockFor('10026-11016', 'movil-02').available, mobileBefore.available + 12);
+
+  runtime.dispatch('click', eventFor({ action: 'authorize-departure', transfer: 'TFM-0248' }));
+  assert.equal(runtime.stockFor('10026-11016', 'cedis-morelia').available, sourceBefore.available - 12);
+  assert.equal(runtime.stockFor('10026-11016', 'cedis-morelia').reserved, sourceBefore.reserved);
+  assert.equal(runtime.stockFor('10026-11016', 'movil-02').available, mobileBefore.available + 12);
+});

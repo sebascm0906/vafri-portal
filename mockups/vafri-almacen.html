@@ -216,7 +216,26 @@
       receiptDetailId:null,
       receiptSearch:'',
       receiptNotice:'',
+      transferDetailId:null,
+      transferNotice:'',
       traceMovements:[],
+      distributorRequests:[
+        {
+          id:'SOL-014', createdAt:'2026-08-03T08:30:00', source:{ warehouseId:'cedis-morelia', name:'CEDIS Morelia' },
+          destination:'Distribuidor Centro', status:'ready', lines:[{ productId:'1005A', quantity:4 }],
+        },
+        {
+          id:'SOL-021', createdAt:'2026-08-11T09:15:00', source:{ warehouseId:'cedis-morelia', name:'CEDIS Morelia' },
+          destination:'Distribuidor Norte', status:'assignment-confirmed', lines:[{ productId:'1005B', quantity:3 }],
+        },
+      ],
+      mobileTransfers:[
+        {
+          id:'TFM-0248', source:{ warehouseId:'cedis-morelia', name:'CEDIS Morelia' },
+          destination:{ warehouseId:'movil-02', name:'Móvil 02' }, status:'preparing', documentStatus:'not-requested',
+          lines:[{ productId:'10026-11016', quantity:12 }],
+        },
+      ],
       receipts:[
         {
           id:'REC-1028', source:{ type:'Proveedor', name:'Autopartes del Bajío' }, destination:'cedis-morelia', status:'counting',
@@ -359,6 +378,176 @@
 
     function productFor(id) {
       return products.find((product) => product.id === id);
+    }
+
+    function distributorRequestFor(id) {
+      const requestId = String(id || '');
+      return state.distributorRequests.find((request) => request && request.id === requestId);
+    }
+
+    function mobileTransferFor(id) {
+      const transferId = String(id || '');
+      return state.mobileTransfers.find((transfer) => transfer && transfer.id === transferId);
+    }
+
+    function mutableStockFor(productId, warehouseId) {
+      const product = productFor(productId);
+      if (!product || !warehouseId) return null;
+      product.stock = product.stock || {};
+      const stock = product.stock[warehouseId] || { available:0, reserved:0, inTransit:0 };
+      stock.available = nonnegativeInteger(stock.available);
+      stock.reserved = nonnegativeInteger(stock.reserved);
+      stock.inTransit = nonnegativeInteger(stock.inTransit);
+      product.stock[warehouseId] = stock;
+      return stock;
+    }
+
+    function requestedQuantities(lines) {
+      const quantities = new Map();
+      if (!Array.isArray(lines) || !lines.length) return null;
+      for (const line of lines) {
+        const quantity = nonnegativeInteger(line && line.quantity);
+        if (!line || !productFor(line.productId) || !quantity) return null;
+        quantities.set(line.productId, (quantities.get(line.productId) || 0) + quantity);
+      }
+      return quantities;
+    }
+
+    function canReserveQuantities(warehouseId, quantities) {
+      if (!warehouseId || !quantities) return false;
+      for (const [productId, quantity] of quantities) {
+        if (availableFor(productId, warehouseId) < quantity) return false;
+      }
+      return true;
+    }
+
+    function reserveQuantities(warehouseId, quantities) {
+      if (!canReserveQuantities(warehouseId, quantities)) return false;
+      for (const [productId, quantity] of quantities) mutableStockFor(productId, warehouseId).reserved += quantity;
+      return true;
+    }
+
+    function releaseQuantities(warehouseId, quantities) {
+      if (!warehouseId || !quantities) return false;
+      for (const [productId, quantity] of quantities) {
+        const stock = mutableStockFor(productId, warehouseId);
+        if (!stock || stock.reserved < quantity) return false;
+      }
+      for (const [productId, quantity] of quantities) mutableStockFor(productId, warehouseId).reserved -= quantity;
+      return true;
+    }
+
+    function distributorStatusLabel(status) {
+      if (status === 'assignment-pending') return 'Enviada a lista de asignación';
+      if (status === 'assignment-confirmed') return 'Asignación confirmada';
+      return 'Lista para preparar';
+    }
+
+    function transferStatusLabel(status) {
+      if (status === 'driver-review') return 'Pendiente de aceptación del chofer';
+      if (status === 'documentation-pending') return 'Validada, pendiente de documentación';
+      if (status === 'departure-authorized') return 'Salida autorizada';
+      if (status === 'departed') return 'En tránsito';
+      if (status === 'recount-required') return 'Reconteo requerido';
+      return 'Preparando';
+    }
+
+    const mobileTransferActions = {
+      'submit-driver-review': { from:['preparing'], to:'driver-review', effect:'reserve' },
+      'driver-accept': { from:['driver-review'], to:'documentation-pending' },
+      'driver-reject': { from:['driver-review'], to:'recount-required', effect:'release' },
+      'complete-recount': { from:['recount-required'], to:'preparing', effect:'recount' },
+      'mark-document-valid': { from:['documentation-pending'], to:'departure-authorized', effect:'document' },
+      'authorize-departure': { from:['departure-authorized'], to:'departed', effect:'depart' },
+    };
+
+    function mobileTransferActionFor(action) {
+      const actionName = String(action || '');
+      return Object.hasOwn(mobileTransferActions, actionName) ? mobileTransferActions[actionName] : null;
+    }
+
+    function allowedMobileTransferAction(transfer, action) {
+      const transition = mobileTransferActionFor(action);
+      return Boolean(transfer && transition && transition.from.includes(transfer.status));
+    }
+
+    function prepareDistributorRequest(request) {
+      if (!request || request.status !== 'ready') {
+        state.transferNotice = 'La solicitud ya fue enviada a la lista de asignación.';
+        return false;
+      }
+      const quantities = requestedQuantities(request.lines);
+      if (!reserveQuantities(request.source && request.source.warehouseId, quantities)) {
+        state.transferNotice = 'No hay existencia disponible suficiente para preparar esta solicitud.';
+        return false;
+      }
+      request.status = 'assignment-pending';
+      const timestamp = new Date().toLocaleString('es-MX', { dateStyle:'short', timeStyle:'short' });
+      state.traceMovements.unshift({
+        type:'Reserva para lista de asignación', reference:request.id, employee:state.employee.name, timestamp, time:timestamp,
+      });
+      state.transferNotice = 'Enviada a lista de asignación.';
+      return true;
+    }
+
+    function performMobileTransferAction(transfer, action) {
+      const transition = mobileTransferActionFor(action);
+      if (!transfer || !transition) {
+        state.transferNotice = 'No se encontró el traspaso solicitado.';
+        return false;
+      }
+      if (!allowedMobileTransferAction(transfer, action)) {
+        state.transferNotice = action === 'authorize-departure' && transfer.status === 'documentation-pending'
+          ? 'Se requiere documentación válida antes de autorizar la salida.'
+          : 'Esta acción no está permitida en el estado actual del traspaso.';
+        return false;
+      }
+
+      const quantities = requestedQuantities(transfer.lines);
+      const sourceWarehouseId = transfer.source && transfer.source.warehouseId;
+      if (transition.effect === 'reserve' && !reserveQuantities(sourceWarehouseId, quantities)) {
+        state.transferNotice = 'No hay existencia disponible suficiente para enviar a revisión del chofer.';
+        return false;
+      }
+      if (transition.effect === 'release' && !releaseQuantities(sourceWarehouseId, quantities)) {
+        state.transferNotice = 'No se pudo liberar la reserva para el reconteo.';
+        return false;
+      }
+      if (transition.effect === 'depart') {
+        const destinationWarehouseId = transfer.destination && transfer.destination.warehouseId;
+        if (!sourceWarehouseId || !destinationWarehouseId || !quantities) {
+          state.transferNotice = 'No se pudo autorizar la salida del traspaso.';
+          return false;
+        }
+        for (const [productId, quantity] of quantities) {
+          const sourceStock = mutableStockFor(productId, sourceWarehouseId);
+          if (!sourceStock || sourceStock.available < quantity || sourceStock.reserved < quantity || !mutableStockFor(productId, destinationWarehouseId)) {
+            state.transferNotice = 'No se pudo autorizar la salida del traspaso.';
+            return false;
+          }
+        }
+        for (const [productId, quantity] of quantities) {
+          const sourceStock = mutableStockFor(productId, sourceWarehouseId);
+          const destinationStock = mutableStockFor(productId, destinationWarehouseId);
+          sourceStock.available -= quantity;
+          sourceStock.reserved -= quantity;
+          destinationStock.available += quantity;
+        }
+      }
+      if (transition.effect === 'document') transfer.documentStatus = 'valid';
+      if (transition.effect === 'recount') {
+        const timestamp = new Date().toLocaleString('es-MX', { dateStyle:'short', timeStyle:'short' });
+        state.traceMovements.unshift({ type:'Reconteo requerido', reference:transfer.id, employee:state.employee.name, timestamp, time:timestamp });
+      }
+      transfer.status = transition.to;
+      state.transferNotice = transition.to === 'driver-review'
+        ? 'Pendiente de aceptación del chofer.'
+        : transition.to === 'documentation-pending'
+          ? 'Validada, pendiente de documentación.'
+          : transition.to === 'departed'
+            ? 'Salida autorizada; transferencia en tránsito.'
+            : transferStatusLabel(transition.to);
+      return true;
     }
 
     function unresolvedDifferencesFor(receipt) {
@@ -610,7 +799,61 @@
           </section>
           ${state.receiptNotice ? `<p class="receipt-notice" role="status">${state.receiptNotice}</p>` : ''}`, 'receipts');
       },
-      transfers() { return placeholder('Transferencias', 'Aquí se mostrarán los movimientos entre almacenes.', 'transfers'); },
+      transfers() {
+        const detail = mobileTransferFor(state.transferDetailId);
+        if (detail) {
+          return shell(`
+            <p class="eyebrow">Transferencia móvil · ${escapeHtml(transferStatusLabel(detail.status))}</p>
+            <h1>${escapeHtml(detail.id)}</h1>
+            <p class="receipt-detail__intro">Origen: ${escapeHtml(detail.source && detail.source.name)} · Destino: ${escapeHtml(detail.destination && detail.destination.name)}</p>
+            <section class="receipt-lines" aria-label="Detalle de ${escapeHtml(detail.id)}">
+              ${detail.lines.map((line) => {
+                const product = productFor(line.productId);
+                return `<article class="receipt-line"><span class="product-code">${escapeHtml(product ? product.code : line.productId)}</span><h2>${escapeHtml(product ? product.name : 'Producto no disponible')}</h2><p>Cantidad: ${nonnegativeInteger(line.quantity)}</p></article>`;
+              }).join('')}
+            </section>
+            <section class="receipt-line" aria-label="Respuesta simulada del chofer">
+              <h2>Respuesta simulada del chofer</h2>
+              <p>Esta es una simulación operativa para Almacén; no es un portal ni inicio de sesión del chofer.</p>
+              <p class="note">${escapeHtml(transferStatusLabel(detail.status))}</p>
+              ${detail.status === 'driver-review' ? `<div class="receipt-tools"><button type="button" class="primary-action" data-action="driver-accept" data-transfer="${escapeHtml(detail.id)}">Aceptar respuesta simulada</button><button type="button" class="secondary-action" data-action="driver-reject" data-transfer="${escapeHtml(detail.id)}">Rechazar respuesta simulada</button></div>` : ''}
+            </section>
+            ${detail.status === 'recount-required' ? `<button type="button" class="primary-action" data-action="complete-recount" data-transfer="${escapeHtml(detail.id)}">Completar reconteo</button>` : ''}
+            ${detail.status === 'preparing' ? `<button type="button" class="primary-action" data-action="submit-driver-review" data-transfer="${escapeHtml(detail.id)}">Enviar a respuesta simulada del chofer</button>` : ''}
+            ${detail.status === 'documentation-pending' ? `<section class="receipt-line"><p>Documentación de traslado: pendiente</p><button type="button" class="primary-action" data-action="mark-document-valid" data-transfer="${escapeHtml(detail.id)}">Marcar documentación válida</button></section>` : ''}
+            ${detail.status === 'departure-authorized' || detail.status === 'departed' ? '<p class="receipt-notice" role="status">Documentación de traslado: válida</p>' : ''}
+            ${detail.status === 'departure-authorized' ? `<button type="button" class="primary-action" data-action="authorize-departure" data-transfer="${escapeHtml(detail.id)}">Autorizar salida</button>` : ''}
+            ${state.transferNotice ? `<p class="receipt-notice" role="status">${escapeHtml(state.transferNotice)}</p>` : ''}
+            <button class="secondary-action" type="button" data-action="transfer-list">Volver a transferencias</button>`, 'transfers');
+        }
+        const fifoRequests = state.distributorRequests.slice().sort((left, right) => {
+          const leftTime = Date.parse(left && left.createdAt) || 0;
+          const rightTime = Date.parse(right && right.createdAt) || 0;
+          return leftTime - rightTime;
+        });
+        return shell(`
+          <p class="eyebrow">Operación de almacén</p>
+          <h1>Transferencias</h1>
+          <p>Solicitudes de distribuidores y movimientos entre almacenes.</p>
+          <section class="receipt-list" aria-label="Solicitudes de distribuidores en orden FIFO">
+            <h2>Solicitudes de distribuidores · FIFO</h2>
+            ${fifoRequests.map((request) => `<article class="receipt-card">
+              <div class="receipt-card__top"><div><span class="product-code">${escapeHtml(request.id)}</span><h2>${escapeHtml(request.source && request.source.name)}</h2></div><span class="status-text ${request.status === 'ready' ? 'status-text--warning' : 'status-text--success'}">${escapeHtml(distributorStatusLabel(request.status))}</span></div>
+              <p>Origen operativo: ${escapeHtml(request.source && request.source.name)} · Destino: ${escapeHtml(request.destination)}</p>
+              <p>${request.lines.map((line) => { const product = productFor(line.productId); return `${escapeHtml(product ? product.code : line.productId)} · ${nonnegativeInteger(line.quantity)}`; }).join(', ')}</p>
+              ${request.status === 'ready' ? `<button type="button" data-action="prepare-distributor" data-request="${escapeHtml(request.id)}">Preparar para lista de asignación</button>` : ''}
+            </article>`).join('')}
+          </section>
+          <section class="receipt-list" aria-label="Transferencias móviles">
+            <h2>Transferencias móviles</h2>
+            ${state.mobileTransfers.map((transfer) => `<article class="receipt-card">
+              <div class="receipt-card__top"><div><span class="product-code">${escapeHtml(transfer.id)}</span><h2>${escapeHtml(transfer.source && transfer.source.name)} → ${escapeHtml(transfer.destination && transfer.destination.name)}</h2></div><span class="status-text ${transfer.status === 'departed' ? 'status-text--success' : 'status-text--warning'}">${escapeHtml(transferStatusLabel(transfer.status))}</span></div>
+              <p>${transfer.lines.map((line) => { const product = productFor(line.productId); return `${escapeHtml(product ? product.code : line.productId)} · ${nonnegativeInteger(line.quantity)}`; }).join(', ')}</p>
+              <button type="button" data-action="transfer-detail" data-transfer="${escapeHtml(transfer.id)}">Ver detalle</button>
+            </article>`).join('')}
+          </section>
+          ${state.transferNotice ? `<p class="receipt-notice" role="status">${escapeHtml(state.transferNotice)}</p>` : ''}`, 'transfers');
+      },
       inventory() {
         return shell(`
           <p class="eyebrow">Consulta operativa</p>
@@ -650,6 +893,29 @@
       if (button.dataset.action === 'warehouse') {
         state.activeWarehouse = button.dataset.warehouse || warehouseIdForLabel(button.dataset.warehouseLabel);
         renderScreen(state.screen === 'login' ? 'home' : state.screen);
+        return;
+      }
+      if (button.dataset.action === 'transfer-detail') {
+        state.transferDetailId = mobileTransferFor(button.dataset.transfer) ? button.dataset.transfer : null;
+        state.transferNotice = '';
+        renderScreen('transfers');
+        return;
+      }
+      if (button.dataset.action === 'transfer-list') {
+        state.transferDetailId = null;
+        renderScreen('transfers');
+        return;
+      }
+      if (button.dataset.action === 'prepare-distributor') {
+        prepareDistributorRequest(distributorRequestFor(button.dataset.request));
+        renderScreen('transfers');
+        return;
+      }
+      if (button.dataset.transfer) {
+        const transfer = mobileTransferFor(button.dataset.transfer);
+        state.transferDetailId = transfer ? transfer.id : state.transferDetailId;
+        performMobileTransferAction(transfer, button.dataset.action);
+        renderScreen('transfers');
         return;
       }
       if (button.dataset.action === 'receipt-detail') {
