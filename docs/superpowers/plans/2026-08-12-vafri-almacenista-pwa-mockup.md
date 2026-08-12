@@ -272,6 +272,17 @@ test('distributor requests appear in FIFO order without fiscal identity details'
   assert.doesNotMatch(runtime.app.innerHTML, /Razón social|Fecha fiscal/);
 });
 
+test('FIFO distributor preparation reserves stock and hands off a fiscal-neutral assignment request', async () => {
+  const runtime = await createAppRuntime();
+  const before = runtime.state.stock['cedis-morelia']['1005B'].reserved;
+  runtime.listeners.click(eventFor({ action: 'prepare-distributor', request: 'SOL-014' }));
+  const request = runtime.state.distributorRequests[0];
+  assert.equal(request.status, 'assignment-pending');
+  assert.equal(runtime.state.stock['cedis-morelia']['1005B'].reserved, before + request.lines[0].quantity);
+  assert.match(runtime.app.innerHTML, /Enviada a lista de asignación/);
+  assert.doesNotMatch(runtime.app.innerHTML, /Razón social|Fecha fiscal/);
+});
+
 test('transfer cannot reserve more than operational stock', async () => {
   const runtime = await createAppRuntime();
   runtime.state.transfers[0].lines[0].quantity = 999;
@@ -296,6 +307,17 @@ test('driver rejection requires recount and neither documents nor transfers stoc
   runtime.listeners.click(eventFor({ action: 'driver-reject', transfer: 'TFM-0248' }));
   assert.equal(runtime.state.transfers[0].status, 'recount-required');
   assert.equal(runtime.state.transfers[0].documentStatus, 'not-requested');
+});
+
+test('driver rejection requires a traceable recount before the load can be submitted again', async () => {
+  const runtime = await createAppRuntime();
+  runtime.listeners.click(eventFor({ action: 'submit-driver-review', transfer: 'TFM-0248' }));
+  runtime.listeners.click(eventFor({ action: 'driver-reject', transfer: 'TFM-0248' }));
+  runtime.listeners.click(eventFor({ action: 'complete-recount', transfer: 'TFM-0248' }));
+  assert.equal(runtime.state.transfers[0].status, 'preparing');
+  assert.match(runtime.state.movements[0].type, /Reconteo/);
+  runtime.listeners.click(eventFor({ action: 'submit-driver-review', transfer: 'TFM-0248' }));
+  assert.equal(runtime.state.transfers[0].status, 'driver-review');
 });
 
 test('accepted transfer is blocked until documentation is valid, then moves stock to mobile', async () => {
@@ -323,7 +345,9 @@ Expected: FAIL because FIFO requests and transfer transitions are absent.
 
 - [ ] **Step 3: Implement explicit transfer transitions and screens**
 
-Add `transfersScreen()` and `transferDetailScreen()`. It must show distributor requests in FIFO order and only their operational state (pending/confirmed assignment); never fiscal name or date. The mobile load exposes a clearly labelled **“Respuesta simulada del chofer”** with Accept and Reject controls; it is not a driver login or a hidden second portal.
+Add `transfersScreen()` and `transferDetailScreen()`. It must show distributor requests in FIFO order and only their operational state (ready, assignment pending, assignment confirmed); never fiscal name or date. A ready request exposes **“Preparar y enviar a lista de asignación”**. Its `prepareDistributor(request)` helper validates every requested quantity with `availableFor()`, increments source `reserved` exactly once, changes status to `assignment-pending`, and appends a movement/audit item such as `Reserva para lista de asignación · SOL-014`. The handoff is visible as **“Enviada a lista de asignación”**; there is no screen, action, or data field to select fiscal company or date. Seed a separate pre-existing `assignment-confirmed` request only to demonstrate the later state without letting the warehouse user perform fiscal assignment.
+
+The mobile load exposes a clearly labelled **“Respuesta simulada del chofer”** with Accept and Reject controls; it is not a driver login or a hidden second portal. After a rejection, render the **“Registrar reconteo”** control. `completeRecount(transfer)` records a `Reconteo requerido` movement with transfer reference and timestamp, changes the transfer back to `preparing`, and requires it to be submitted again for driver review before it can be accepted.
 
 Implement a single validated action helper with these allowed transitions:
 
