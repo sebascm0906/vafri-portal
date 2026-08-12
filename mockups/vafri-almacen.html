@@ -621,10 +621,12 @@
       if (!receipt || receipt.status !== 'counting') return;
       const line = receipt && receipt.lines.find((item) => item.productId === input.dataset.product);
       if (!line) return;
-      if (input.dataset.action === 'receipt-received') line.received = nonnegativeInteger(input.value);
+      if (input.dataset.action === 'receipt-received') {
+        const received = nonnegativeInteger(input.value);
+        line.received = received;
+        if (String(received) !== String(input.value)) input.value = String(received);
+      }
       if (input.dataset.action === 'receipt-difference-reason') line.differenceReason = String(input.value || '');
-      state.receiptNotice = '';
-      renderScreen('receipts');
     });
 
     app.addEventListener('submit', (event) => {

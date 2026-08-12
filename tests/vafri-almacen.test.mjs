@@ -10,9 +10,12 @@ async function createAppRuntime() {
   const script = html.match(/<script>([\s\S]*)<\/script>/)[1];
   const embeddedLogo = html.match(/<template data-screen="login">[\s\S]*?<img src="([^"]+)"/)[1];
   const listeners = {};
+  let renderedHtml = '';
   const app = {
     dataset: {},
-    innerHTML: '',
+    renderCount: 0,
+    get innerHTML() { return renderedHtml; },
+    set innerHTML(value) { renderedHtml = value; this.renderCount += 1; },
     addEventListener(type, listener) { listeners[type] = listener; },
     dispatch(type, event) { listeners[type](event); },
     querySelector() { return { focus() {} }; },
@@ -256,4 +259,22 @@ test('receipt counts normalize to nonnegative integers and released receipts sta
   runtime.dispatch('input', inputFor({ action: 'receipt-received', receipt: 'REC-1028', product: '1005A' }, '0'));
 
   assert.equal(runtime.state.receipts.find((item) => item.id === 'REC-1028').lines[0].received, 20);
+});
+
+test('receipt input events preserve multi-character typing without redrawing the detail', async () => {
+  const runtime = await createAppRuntime();
+
+  runtime.renderScreen('receipts');
+  runtime.dispatch('click', eventFor({ action: 'receipt-detail', receipt: 'REC-1028' }));
+  const rendersBeforeTyping = runtime.app.renderCount;
+
+  runtime.dispatch('input', inputFor({ action: 'receipt-difference-reason', receipt: 'REC-1028', product: '1005A' }, 'Caja'));
+  runtime.dispatch('input', inputFor({ action: 'receipt-difference-reason', receipt: 'REC-1028', product: '1005A' }, 'Caja dañada'));
+  runtime.dispatch('input', inputFor({ action: 'receipt-received', receipt: 'REC-1028', product: '1005A' }, '2'));
+  runtime.dispatch('input', inputFor({ action: 'receipt-received', receipt: 'REC-1028', product: '1005A' }, '20'));
+
+  const receipt = runtime.state.receipts.find((item) => item.id === 'REC-1028');
+  assert.equal(receipt.lines[0].differenceReason, 'Caja dañada');
+  assert.equal(receipt.lines[0].received, 20);
+  assert.equal(runtime.app.renderCount, rendersBeforeTyping);
 });
