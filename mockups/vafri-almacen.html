@@ -792,7 +792,7 @@
               <div><h3>diferencias por resolver</h3><p>${differenceCount ? pluralize(differenceCount, 'diferencia por resolver', 'diferencias por resolver') : 'Sin diferencias pendientes'}</p></div><span class="status-text ${differenceState.className}">${differenceState.text}</span><button class="priority-action" type="button" data-action="dashboard-differences" aria-label="Ver diferencias de recepciones">Ver diferencias</button>
             </article>
             <article class="priority-card">
-              <div><h3>Transferencias en tránsito</h3><p>${summary.transfers ? pluralize(summary.transfers, 'traspaso en tránsito', 'traspasos en tránsito') : 'Sin traspasos en tránsito'}</p></div><span class="status-text ${transferState.className}">${transferState.text}</span>
+              <div><h3>Transferencias en tránsito</h3><p>${summary.transfers ? pluralize(summary.transfers, 'traspaso en tránsito', 'traspasos en tránsito') : 'Sin traspasos en tránsito'}</p></div><span class="status-text ${transferState.className}">${transferState.text}</span><button class="priority-action" type="button" data-action="dashboard-transit-transfers" aria-label="Ver transferencias en tránsito">Ver transferencias en tránsito</button>
             </article>
             <article class="priority-card">
               <div><h3>Stock crítico</h3><p>${lowStock} SKU con disponibilidad crítica</p></div><span class="status-text ${lowStockState.className}">${lowStockState.text}</span><button class="priority-action" type="button" data-action="dashboard-critical-stock" aria-label="Ver inventario con stock crítico">Ver inventario</button>
@@ -979,7 +979,7 @@
         renderScreen(state.screen === 'login' ? 'home' : state.screen);
         return;
       }
-      if (button.dataset.action === 'dashboard-fifo') {
+      if (button.dataset.action === 'dashboard-fifo' || button.dataset.action === 'dashboard-transit-transfers') {
         state.transferDetailId = null;
         renderScreen('transfers');
         return;

@@ -142,6 +142,7 @@ test('dashboard priority actions open their associated workflows without requiri
     ['dashboard-fifo', 'transfers'],
     ['dashboard-open-receipts', 'receipts'],
     ['dashboard-differences', 'receipts'],
+    ['dashboard-transit-transfers', 'transfers'],
     ['dashboard-critical-stock', 'inventory'],
   ]) {
     runtime.renderScreen('home');
