@@ -714,3 +714,12 @@ test('Almacén interactive control overrides preserve 44px minimum touch targets
     assert.ok(Number(target[1]) >= 44, `${selector} must retain a 44px touch target`);
   }
 });
+
+test('Almacén uses a desktop-first workspace while retaining responsive narrow layouts', async () => {
+  const html = await readFile(mockupPath, 'utf8');
+  const style = html.match(/<style>([\s\S]*?)<\/style>/)[1];
+
+  assert.match(style, /@media \(min-width: 900px\)[\s\S]*?#app\s*\{[\s\S]*?max-width:\s*1440px/);
+  assert.match(style, /@media \(min-width: 900px\)[\s\S]*?\.priority-list,\s*\.inventory-list\s*\{[\s\S]*?grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
+  assert.match(style, /@media \(max-width: 420px\)/);
+});
