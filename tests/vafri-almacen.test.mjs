@@ -134,6 +134,22 @@ test('warehouse home displays the operational priorities with text statuses', as
   }
 });
 
+test('dashboard priority actions open their associated workflows without requiring a connection', async () => {
+  const runtime = await createAppRuntime();
+  runtime.state.connected = false;
+
+  for (const [action, screen] of [
+    ['dashboard-fifo', 'transfers'],
+    ['dashboard-open-receipts', 'receipts'],
+    ['dashboard-differences', 'receipts'],
+    ['dashboard-critical-stock', 'inventory'],
+  ]) {
+    runtime.renderScreen('home');
+    runtime.dispatch('click', eventFor({ action }));
+    assert.equal(runtime.state.screen, screen, `${action} should open ${screen}`);
+  }
+});
+
 test('inventory consults operational stock without fiscal data', async () => {
   const runtime = await createAppRuntime();
 
@@ -539,11 +555,29 @@ test('accepted driver response requires valid document before an atomic departur
   assert.equal(runtime.stockFor('10026-11016', 'cedis-morelia').available, sourceBefore.available - 12);
   assert.equal(runtime.stockFor('10026-11016', 'cedis-morelia').reserved, sourceBefore.reserved);
   assert.equal(runtime.stockFor('10026-11016', 'movil-02').available, mobileBefore.available + 12);
+  const departureMovements = runtime.state.traceMovements.filter((movement) => movement.reference === 'TFM-0248' && movement.type === 'Salida autorizada');
+  assert.equal(departureMovements.length, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(departureMovements[0])), {
+    type: 'Salida autorizada',
+    reference: 'TFM-0248',
+    productCode: '10026 / 11016',
+    quantity: 12,
+    origin: 'CEDIS Morelia',
+    destination: 'Móvil 02',
+    employee: 'Carlos Ramírez',
+    documentStatus: 'valid',
+    timestamp: departureMovements[0].timestamp,
+    time: departureMovements[0].time,
+  });
+  assert.ok(departureMovements[0].timestamp);
+  assert.match(runtime.app.innerHTML, /Registro de salida autorizada/);
+  assert.match(runtime.app.innerHTML, /10026 \/ 11016 · Cantidad: 12/);
 
   runtime.dispatch('click', eventFor({ action: 'authorize-departure', transfer: 'TFM-0248' }));
   assert.equal(runtime.stockFor('10026-11016', 'cedis-morelia').available, sourceBefore.available - 12);
   assert.equal(runtime.stockFor('10026-11016', 'cedis-morelia').reserved, sourceBefore.reserved);
   assert.equal(runtime.stockFor('10026-11016', 'movil-02').available, mobileBefore.available + 12);
+  assert.equal(runtime.state.traceMovements.filter((movement) => movement.reference === 'TFM-0248' && movement.type === 'Salida autorizada').length, 1);
 });
 
 function offlineTransferSnapshot(runtime, transfer) {

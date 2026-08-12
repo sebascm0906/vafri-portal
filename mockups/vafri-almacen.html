@@ -114,6 +114,8 @@
 
     .priority-card { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: center; }
 
+    .priority-action { grid-column: 1 / -1; width: 100%; min-height: 44px; padding: 0 12px; color: var(--vafri-blue); background: #eaf0fb; font-size: .82rem; }
+
     .priority-card h3, .inventory-card h3 { margin: 0; color: var(--vafri-blue); font-size: .94rem; }
 
     .priority-card p, .inventory-card p { margin: 0; font-size: .82rem; }
@@ -580,6 +582,15 @@
           sourceStock.reserved -= quantity;
           destinationStock.available += quantity;
         }
+        const timestamp = new Date().toLocaleString('es-MX', { dateStyle:'short', timeStyle:'short' });
+        state.traceMovements.unshift(...Array.from(quantities, ([productId, quantity]) => {
+          const product = productFor(productId);
+          return {
+            type:'Salida autorizada', reference:transfer.id, productCode:product.code, quantity,
+            origin:transfer.source.name, destination:transfer.destination.name, employee:state.employee.name,
+            documentStatus:transfer.documentStatus, timestamp, time:timestamp,
+          };
+        }));
       }
       if (transition.effect === 'document') transfer.documentStatus = 'valid';
       if (transition.effect === 'recount') {
@@ -772,19 +783,19 @@
           <h2 class="section-title">Prioridades del turno</h2>
           <section class="priority-list" aria-label="Prioridades operativas">
             <article class="priority-card">
-              <div><h3>Prioridad FIFO</h3><p>${summary.fifo ? `${pluralize(summary.fifo, 'lote vencido', 'lotes vencidos')} para surtir` : 'Sin lotes vencidos'}</p></div><span class="status-text ${fifoState.className}">${fifoState.text}</span>
+              <div><h3>Prioridad FIFO</h3><p>${summary.fifo ? `${pluralize(summary.fifo, 'lote vencido', 'lotes vencidos')} para surtir` : 'Sin lotes vencidos'}</p></div><span class="status-text ${fifoState.className}">${fifoState.text}</span><button class="priority-action" type="button" data-action="dashboard-fifo" aria-label="Ver transferencias en orden FIFO">Ver transferencias FIFO</button>
             </article>
             <article class="priority-card">
-              <div><h3>Recepciones abiertas</h3><p>${receiptCount ? pluralize(receiptCount, 'recepción abierta', 'recepciones abiertas') : 'Sin recepciones abiertas'}</p></div><span class="status-text ${receiptState.className}">${receiptState.text}</span>
+              <div><h3>Recepciones abiertas</h3><p>${receiptCount ? pluralize(receiptCount, 'recepción abierta', 'recepciones abiertas') : 'Sin recepciones abiertas'}</p></div><span class="status-text ${receiptState.className}">${receiptState.text}</span><button class="priority-action" type="button" data-action="dashboard-open-receipts" aria-label="Ver recepciones abiertas">Ver recepciones</button>
             </article>
             <article class="priority-card">
-              <div><h3>diferencias por resolver</h3><p>${differenceCount ? pluralize(differenceCount, 'diferencia por resolver', 'diferencias por resolver') : 'Sin diferencias pendientes'}</p></div><span class="status-text ${differenceState.className}">${differenceState.text}</span>
+              <div><h3>diferencias por resolver</h3><p>${differenceCount ? pluralize(differenceCount, 'diferencia por resolver', 'diferencias por resolver') : 'Sin diferencias pendientes'}</p></div><span class="status-text ${differenceState.className}">${differenceState.text}</span><button class="priority-action" type="button" data-action="dashboard-differences" aria-label="Ver diferencias de recepciones">Ver diferencias</button>
             </article>
             <article class="priority-card">
               <div><h3>Transferencias en tránsito</h3><p>${summary.transfers ? pluralize(summary.transfers, 'traspaso en tránsito', 'traspasos en tránsito') : 'Sin traspasos en tránsito'}</p></div><span class="status-text ${transferState.className}">${transferState.text}</span>
             </article>
             <article class="priority-card">
-              <div><h3>Stock crítico</h3><p>${lowStock} SKU con disponibilidad crítica</p></div><span class="status-text ${lowStockState.className}">${lowStockState.text}</span>
+              <div><h3>Stock crítico</h3><p>${lowStock} SKU con disponibilidad crítica</p></div><span class="status-text ${lowStockState.className}">${lowStockState.text}</span><button class="priority-action" type="button" data-action="dashboard-critical-stock" aria-label="Ver inventario con stock crítico">Ver inventario</button>
             </article>
           </section>`, 'home');
       },
@@ -850,6 +861,7 @@
       transfers() {
         const detail = mobileTransferFor(state.transferDetailId);
         if (detail) {
+          const movements = state.traceMovements.filter((movement) => movement.reference === detail.id && movement.type === 'Salida autorizada');
           return shell(`
             <p class="eyebrow">Transferencia móvil · ${escapeHtml(transferStatusLabel(detail.status))}</p>
             <h1>${escapeHtml(detail.id)}</h1>
@@ -871,6 +883,7 @@
             ${detail.status === 'documentation-pending' ? `<section class="receipt-line"><p>Documentación de traslado: pendiente</p><button type="button" class="primary-action" data-action="mark-document-valid" data-transfer="${escapeHtml(detail.id)}" aria-label="Marcar documentación válida para ${escapeHtml(detail.id)}">Marcar documentación válida</button></section>` : ''}
             ${detail.status === 'departure-authorized' || detail.status === 'departed' ? '<p class="receipt-notice" role="status">Documentación de traslado: válida</p>' : ''}
             ${detail.status === 'departure-authorized' ? `<button type="button" class="primary-action" data-action="authorize-departure" data-transfer="${escapeHtml(detail.id)}" aria-label="Autorizar salida de ${escapeHtml(detail.id)}">Autorizar salida</button>` : ''}
+            ${movements.length ? `<section class="receipt-lines" aria-label="Registro de salida autorizada"><h2>Registro de salida autorizada</h2>${movements.map((movement) => `<article class="receipt-line"><span class="product-code">${escapeHtml(movement.type)} · ${escapeHtml(movement.reference)}</span><p>${escapeHtml(movement.productCode)} · Cantidad: ${nonnegativeInteger(movement.quantity)}</p><p>Origen: ${escapeHtml(movement.origin)} · Destino: ${escapeHtml(movement.destination)}</p><p>${escapeHtml(movement.employee)} · ${escapeHtml(movement.timestamp)} · Documento: ${escapeHtml(movement.documentStatus)}</p></article>`).join('')}</section>` : ''}
             ${state.transferNotice ? `<p class="receipt-notice" role="status">${escapeHtml(state.transferNotice)}</p>` : ''}
             <button class="secondary-action" type="button" data-action="transfer-list">Volver a transferencias</button>`, 'transfers');
         }
@@ -964,6 +977,21 @@
       if (button.dataset.action === 'warehouse') {
         state.activeWarehouse = button.dataset.warehouse || warehouseIdForLabel(button.dataset.warehouseLabel);
         renderScreen(state.screen === 'login' ? 'home' : state.screen);
+        return;
+      }
+      if (button.dataset.action === 'dashboard-fifo') {
+        state.transferDetailId = null;
+        renderScreen('transfers');
+        return;
+      }
+      if (button.dataset.action === 'dashboard-open-receipts' || button.dataset.action === 'dashboard-differences') {
+        state.receiptDetailId = null;
+        state.receiptSearch = '';
+        renderScreen('receipts');
+        return;
+      }
+      if (button.dataset.action === 'dashboard-critical-stock') {
+        renderScreen('inventory');
         return;
       }
       if (button.dataset.action === 'transfer-detail') {
