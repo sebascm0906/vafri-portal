@@ -144,6 +144,38 @@
 
     .inventory-detail p { color: var(--ink); }
 
+    .receipt-list { display: grid; gap: 10px; margin-top: 22px; }
+
+    .receipt-card { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--card); }
+
+    .receipt-card__top, .receipt-line__top { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
+
+    .receipt-card h2, .receipt-line h2 { color: var(--vafri-blue); }
+
+    .receipt-card p, .receipt-detail__intro { margin: 0; font-size: .84rem; }
+
+    .receipt-card button { width: fit-content; min-height: 38px; padding: 0 12px; font-size: .8rem; }
+
+    .receipt-lines { display: grid; gap: 12px; margin-top: 18px; }
+
+    .receipt-line { display: grid; gap: 11px; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+
+    .receipt-numbers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+
+    .receipt-numbers div { padding: 9px; border-radius: 10px; background: #f3f6fa; }
+
+    .receipt-numbers strong { display: block; margin-top: 2px; color: var(--vafri-blue); }
+
+    .receipt-numbers input { width: 100%; min-height: 30px; margin-top: 2px; border: 1px solid var(--border); border-radius: 6px; padding: 0 7px; color: var(--ink); }
+
+    .receipt-tools { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 18px; }
+
+    .receipt-tools input { min-width: 0; border: 1px solid var(--border); border-radius: 10px; padding: 0 12px; color: var(--ink); }
+
+    .receipt-tools button, .secondary-action { min-height: 44px; padding: 0 12px; color: var(--vafri-blue); background: #eaf0fb; font-size: .82rem; }
+
+    .receipt-notice { margin: 16px 0 0; padding: 12px; border-radius: 10px; color: var(--vafri-blue); background: #eaf0fb; font-size: .85rem; font-weight: 700; }
+
     .bottom-nav {
       position: fixed;
       z-index: 2;
@@ -181,6 +213,24 @@
       employee:{number:'3107',name:'Carlos Ramírez',role:'Almacenista'},
       connected:true,
       activeWarehouse:'cedis-morelia',
+      receiptDetailId:null,
+      receiptNotice:'',
+      traceMovements:[],
+      receipts:[
+        {
+          id:'REC-1028', source:{ type:'Proveedor', name:'Autopartes del Bajío' }, destination:'cedis-morelia', status:'counting',
+          lines:[
+            { productId:'1005A', expected:24, received:20, differenceReason:'' },
+            { productId:'10026-11016', expected:12, received:12, differenceReason:'' },
+          ],
+        },
+        {
+          id:'REC-1029', source:{ type:'CEDIS', name:'CEDIS Uruapan', warehouseId:'cedis-uruapan' }, destination:'cedis-morelia', status:'counting',
+          lines:[
+            { productId:'1005B', expected:10, received:10, differenceReason:'' },
+          ],
+        },
+      ],
     };
 
     const app = document.querySelector('#app');
@@ -256,7 +306,7 @@
       },
     ];
     const dashboard = {
-      'cedis-morelia': { fifo: 2, receipts: 3, differences: 1, transfers: 2 },
+      'cedis-morelia': { fifo: 2, receipts: 2, differences: 1, transfers: 2 },
       'cedis-uruapan': { fifo: 1, receipts: 2, differences: 0, transfers: 1 },
       'movil-01': { fifo: 0, receipts: 0, differences: 0, transfers: 1 },
       'movil-02': { fifo: 1, receipts: 1, differences: 1, transfers: 2 },
@@ -287,6 +337,53 @@
     function availableFor(productId, warehouseId) {
       const stock = stockFor(productId, warehouseId);
       return Math.max(0, stock.available - stock.reserved);
+    }
+
+    function nonnegativeInteger(value) {
+      const quantity = Number(value);
+      return Number.isInteger(quantity) && quantity >= 0 ? quantity : 0;
+    }
+
+    function receiptDifference(line) {
+      return nonnegativeInteger(line.expected) - nonnegativeInteger(line.received);
+    }
+
+    function receiptStatusLabel(status) {
+      return status === 'released' ? 'Liberada' : 'Conteo';
+    }
+
+    function receiptFor(id) {
+      return state.receipts.find((receipt) => receipt.id === id);
+    }
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, (character) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[character]);
+    }
+
+    function releaseReceipt(receipt) {
+      if (!receipt || receipt.status !== 'counting') {
+        state.receiptNotice = 'Esta recepción ya fue liberada.';
+        return false;
+      }
+      if (receipt.lines.some((line) => receiptDifference(line) !== 0 && !String(line.differenceReason || '').trim())) {
+        state.receiptNotice = 'Registra un motivo para cada diferencia antes de liberar.';
+        return false;
+      }
+
+      receipt.lines.forEach((line) => {
+        const product = products.find((item) => item.id === line.productId);
+        if (!product) return;
+        product.stock = product.stock || {};
+        const destinationStock = product.stock[receipt.destination] || { available:0, reserved:0, inTransit:0 };
+        destinationStock.available = nonnegativeInteger(destinationStock.available) + nonnegativeInteger(line.received);
+        destinationStock.reserved = nonnegativeInteger(destinationStock.reserved);
+        destinationStock.inTransit = nonnegativeInteger(destinationStock.inTransit);
+        product.stock[receipt.destination] = destinationStock;
+      });
+      receipt.status = 'released';
+      state.traceMovements.unshift({ reference:receipt.id, time:new Date().toLocaleTimeString('es-MX', { hour:'2-digit', minute:'2-digit' }) });
+      state.receiptNotice = `Recepción ${receipt.id} liberada para ${warehouseLabel(receipt.destination)}.`;
+      return true;
     }
 
     function pluralize(count, singular, plural) {
@@ -402,7 +499,55 @@
             </article>
           </section>`, 'home');
       },
-      receipts() { return placeholder('Recepciones', 'Aquí se mostrarán las entradas pendientes de revisar.', 'receipts'); },
+      receipts() {
+        const detail = receiptFor(state.receiptDetailId);
+        if (detail) {
+          const differenceCount = detail.lines.filter((line) => receiptDifference(line) !== 0).length;
+          return shell(`
+            <p class="eyebrow">Recepción · ${receiptStatusLabel(detail.status)}</p>
+            <h1>${detail.id}</h1>
+            <p class="receipt-detail__intro">${detail.source.type}: ${detail.source.name} · Destino: ${warehouseLabel(detail.destination)}</p>
+            <section class="receipt-tools" aria-label="Herramientas de recepción">
+              <input type="search" placeholder="Buscar por nombre o código" aria-label="Buscar por nombre o código">
+              <button type="button" class="secondary-action" data-action="barcode-demo">Escanear código (opcional)</button>
+            </section>
+            <section class="receipt-lines" aria-label="Detalle de ${detail.id}">
+              ${detail.lines.map((line) => {
+                const product = products.find((item) => item.id === line.productId);
+                const difference = receiptDifference(line);
+                return `<article class="receipt-line">
+                  <div class="receipt-line__top"><div><span class="product-code">${product ? product.code : line.productId}</span><h2>${product ? product.name : 'Producto no disponible'}</h2></div><span class="status-text ${difference ? 'status-text--warning' : 'status-text--success'}">${difference ? `${Math.abs(difference)} de diferencia` : 'Sin diferencia'}</span></div>
+                  <div class="receipt-numbers">
+                    <div><span class="detail-label">Esperado</span><strong>${nonnegativeInteger(line.expected)}</strong></div>
+                    <div><span class="detail-label">Recibido</span><input type="number" min="0" step="1" inputmode="numeric" value="${nonnegativeInteger(line.received)}" ${detail.status === 'released' ? 'readonly' : ''} data-action="receipt-received" data-receipt="${detail.id}" data-product="${line.productId}" aria-label="Recibido ${line.productId}"></div>
+                    <div><span class="detail-label">Diferencia</span><strong>${difference}</strong></div>
+                  </div>
+                  ${difference ? `<label class="field">Motivo de la diferencia<input value="${escapeHtml(line.differenceReason || '')}" ${detail.status === 'released' ? 'readonly' : ''} data-action="receipt-difference-reason" data-receipt="${detail.id}" data-product="${line.productId}" aria-label="Motivo de diferencia ${line.productId}"></label>` : ''}
+                </article>`;
+              }).join('')}
+            </section>
+            <p class="note">${differenceCount ? `${differenceCount} diferencia${differenceCount === 1 ? '' : 's'} requiere${differenceCount === 1 ? '' : 'n'} motivo antes de liberar.` : 'Todas las líneas coinciden con lo esperado.'}</p>
+            ${detail.status === 'counting' ? `<button class="primary-action" type="button" data-action="release-receipt" data-receipt="${detail.id}">Liberar recepción</button>` : '<p class="receipt-notice" role="status">Esta recepción ya fue liberada.</p>'}
+            ${state.receiptNotice ? `<p class="receipt-notice" role="status">${state.receiptNotice}</p>` : ''}
+            <button class="secondary-action" type="button" data-action="receipt-list">Volver a recepciones</button>`, 'receipts');
+        }
+        return shell(`
+          <p class="eyebrow">Almacén</p>
+          <h1>Recepciones</h1>
+          <p>Revisa cantidades antes de liberar existencias al almacén de destino.</p>
+          <section class="receipt-list" aria-label="Recepciones pendientes">
+            ${state.receipts.map((receipt) => {
+              const differences = receipt.lines.filter((line) => receiptDifference(line) !== 0).length;
+              return `<article class="receipt-card">
+                <div class="receipt-card__top"><div><span class="product-code">${receipt.id}</span><h2>${receipt.source.name}</h2></div><span class="status-text ${receipt.status === 'released' ? 'status-text--success' : 'status-text--warning'}">${receiptStatusLabel(receipt.status)}</span></div>
+                <p>${receipt.source.type} · Destino: ${warehouseLabel(receipt.destination)}</p>
+                <p>${differences ? `${differences} diferencia${differences === 1 ? '' : 's'} por resolver` : 'Sin diferencias registradas'}</p>
+                <button type="button" data-action="receipt-detail" data-receipt="${receipt.id}">Ver detalle</button>
+              </article>`;
+            }).join('')}
+          </section>
+          ${state.receiptNotice ? `<p class="receipt-notice" role="status">${state.receiptNotice}</p>` : ''}`, 'receipts');
+      },
       transfers() { return placeholder('Transferencias', 'Aquí se mostrarán los movimientos entre almacenes.', 'transfers'); },
       inventory() {
         return shell(`
@@ -445,7 +590,41 @@
         renderScreen(state.screen === 'login' ? 'home' : state.screen);
         return;
       }
+      if (button.dataset.action === 'receipt-detail') {
+        state.receiptDetailId = button.dataset.receipt;
+        state.receiptNotice = '';
+        renderScreen('receipts');
+        return;
+      }
+      if (button.dataset.action === 'receipt-list') {
+        state.receiptDetailId = null;
+        renderScreen('receipts');
+        return;
+      }
+      if (button.dataset.action === 'barcode-demo') {
+        state.receiptNotice = 'Demo: usa la búsqueda manual para localizar el producto.';
+        renderScreen('receipts');
+        return;
+      }
+      if (button.dataset.action === 'release-receipt') {
+        releaseReceipt(receiptFor(button.dataset.receipt));
+        renderScreen('receipts');
+        return;
+      }
       if (button.dataset.nav) renderScreen(button.dataset.nav);
+    });
+
+    app.addEventListener('input', (event) => {
+      const input = event.target.closest('input');
+      if (!input) return;
+      const receipt = receiptFor(input.dataset.receipt);
+      if (!receipt || receipt.status !== 'counting') return;
+      const line = receipt && receipt.lines.find((item) => item.productId === input.dataset.product);
+      if (!line) return;
+      if (input.dataset.action === 'receipt-received') line.received = nonnegativeInteger(input.value);
+      if (input.dataset.action === 'receipt-difference-reason') line.differenceReason = String(input.value || '');
+      state.receiptNotice = '';
+      renderScreen('receipts');
     });
 
     app.addEventListener('submit', (event) => {

@@ -43,6 +43,12 @@ function eventFor(dataset) {
   return { target: { closest: () => ({ dataset }) } };
 }
 
+function inputFor(dataset, value) {
+  const target = { dataset, value };
+  target.closest = () => target;
+  return { target };
+}
+
 function submitFor(employeeNumber, pin) {
   return {
     preventDefault() {},
@@ -177,4 +183,77 @@ test('CEDIS Uruapan uses non-alert zero states and its own inventory details', a
   assert.match(runtime.app.innerHTML, /Rack B-01 · Nivel 1/);
   assert.match(runtime.app.innerHTML, /Conteo cíclico · hoy 07:45/);
   assert.match(runtime.app.innerHTML, /<span>Disponible<\/span><strong>15<\/strong>/);
+});
+
+test('receipts list supplier and CEDIS entries, with controlled receipt detail tools', async () => {
+  const runtime = await createAppRuntime();
+
+  runtime.renderScreen('receipts');
+
+  for (const expected of ['REC-1028', 'Autopartes del Bajío', 'CEDIS Morelia', 'Conteo', 'REC-1029', 'CEDIS Uruapan']) {
+    assert.match(runtime.app.innerHTML, new RegExp(expected));
+  }
+
+  runtime.dispatch('click', eventFor({ action: 'receipt-detail', receipt: 'REC-1028' }));
+
+  assert.match(runtime.app.innerHTML, /Buscar por nombre o código/);
+  assert.match(runtime.app.innerHTML, /Escanear código \(opcional\)/);
+  assert.match(runtime.app.innerHTML, /1005A[\s\S]*Esperado[\s\S]*24[\s\S]*Recibido/);
+});
+
+test('receipt with a difference remains counting until each difference has a reason', async () => {
+  const runtime = await createAppRuntime();
+
+  runtime.renderScreen('receipts');
+  runtime.dispatch('click', eventFor({ action: 'release-receipt', receipt: 'REC-1028' }));
+
+  const receipt = runtime.state.receipts?.find((item) => item.id === 'REC-1028');
+  assert.equal(receipt?.status, 'counting');
+  assert.match(runtime.app.innerHTML, /Registra un motivo para cada diferencia antes de liberar/);
+});
+
+test('entering a reason through an input event releases received units exactly once', async () => {
+  const runtime = await createAppRuntime();
+  const initialAvailable = runtime.stockFor('1005A', 'cedis-morelia').available;
+
+  runtime.renderScreen('receipts');
+  runtime.dispatch('click', eventFor({ action: 'receipt-detail', receipt: 'REC-1028' }));
+  runtime.dispatch('input', inputFor({ action: 'receipt-difference-reason', receipt: 'REC-1028', product: '1005A' }, 'Caja dañada durante traslado'));
+  runtime.dispatch('click', eventFor({ action: 'release-receipt', receipt: 'REC-1028' }));
+
+  const receipt = runtime.state.receipts.find((item) => item.id === 'REC-1028');
+  assert.equal(receipt.status, 'released');
+  assert.equal(runtime.stockFor('1005A', 'cedis-morelia').available, initialAvailable + 20);
+  assert.equal(runtime.state.traceMovements[0].reference, 'REC-1028');
+  assert.ok(runtime.state.traceMovements[0].time);
+});
+
+test('releasing an already released receipt cannot add stock twice', async () => {
+  const runtime = await createAppRuntime();
+  const initialAvailable = runtime.stockFor('1005A', 'cedis-morelia').available;
+
+  runtime.renderScreen('receipts');
+  runtime.dispatch('input', inputFor({ action: 'receipt-difference-reason', receipt: 'REC-1028', product: '1005A' }, 'Faltante confirmado'));
+  runtime.dispatch('click', eventFor({ action: 'release-receipt', receipt: 'REC-1028' }));
+  runtime.dispatch('click', eventFor({ action: 'release-receipt', receipt: 'REC-1028' }));
+
+  assert.equal(runtime.stockFor('1005A', 'cedis-morelia').available, initialAvailable + 20);
+  assert.match(runtime.app.innerHTML, /Esta recepción ya fue liberada/);
+});
+
+test('receipt counts normalize to nonnegative integers and released receipts stay immutable', async () => {
+  const runtime = await createAppRuntime();
+
+  runtime.renderScreen('receipts');
+  runtime.dispatch('input', inputFor({ action: 'receipt-received', receipt: 'REC-1028', product: '1005A' }, '-5'));
+  assert.equal(runtime.state.receipts.find((item) => item.id === 'REC-1028').lines[0].received, 0);
+  runtime.dispatch('input', inputFor({ action: 'receipt-received', receipt: 'REC-1028', product: '1005A' }, '20.5'));
+  assert.equal(runtime.state.receipts.find((item) => item.id === 'REC-1028').lines[0].received, 0);
+
+  runtime.dispatch('input', inputFor({ action: 'receipt-received', receipt: 'REC-1028', product: '1005A' }, '20'));
+  runtime.dispatch('input', inputFor({ action: 'receipt-difference-reason', receipt: 'REC-1028', product: '1005A' }, 'Faltante confirmado'));
+  runtime.dispatch('click', eventFor({ action: 'release-receipt', receipt: 'REC-1028' }));
+  runtime.dispatch('input', inputFor({ action: 'receipt-received', receipt: 'REC-1028', product: '1005A' }, '0'));
+
+  assert.equal(runtime.state.receipts.find((item) => item.id === 'REC-1028').lines[0].received, 20);
 });
