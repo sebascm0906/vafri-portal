@@ -664,3 +664,18 @@ test('Más toggles the demo connection state and renders the persistent online o
   assert.equal(runtime.state.connected, true);
   assert.match(runtime.app.innerHTML, /class="connection-chip" role="status">Conectado/);
 });
+
+test('Almacén interactive control overrides preserve 44px minimum touch targets', async () => {
+  const html = await readFile(mockupPath, 'utf8');
+  const style = html.match(/<style>([\s\S]*?)<\/style>/)[1];
+  const selectors = ['.warehouse-option', '.receipt-card button', '.receipt-numbers input'];
+
+  for (const selector of selectors) {
+    const escapedSelector = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const rule = style.match(new RegExp(`${escapedSelector}\\s*\\{([^}]*)\\}`));
+    assert.ok(rule, `expected CSS rule for ${selector}`);
+    const target = rule[1].match(/(?:min-)?height:\s*(\d+)px/);
+    assert.ok(target, `expected an explicit height for ${selector}`);
+    assert.ok(Number(target[1]) >= 44, `${selector} must retain a 44px touch target`);
+  }
+});
