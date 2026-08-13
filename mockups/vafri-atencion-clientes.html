@@ -351,7 +351,10 @@
         const results = !query ? clients : clients.filter((client) => [client.name, client.phone, client.code, client.id]
           .some((value) => value.toLocaleLowerCase('es-MX').includes(query)));
         const resultMarkup = results.length ? results.map((client) => `<button type="button" class="client-result" data-client-id="${escapeHtml(client.id)}"><strong>${escapeHtml(client.name)}</strong><span>${escapeHtml(client.code)} · ${escapeHtml(client.phone)}</span></button>`).join('') : `<p>No encontramos clientes para “${escapeHtml(state.clientSearchQuery)}”.</p>`;
-        const preSales = selectedClient.preSales.length ? selectedClient.preSales.map((item) => `${escapeHtml(item.folio)} · ${escapeHtml(item.status)}`).join('<br>') : 'Sin preventas abiertas';
+        const openPreSales = state.preSales.filter((preSale) => preSale.clientId === selectedClient.id);
+        const preSales = openPreSales.length
+          ? openPreSales.map((preSale) => `${escapeHtml(preSale.id)} · ${escapeHtml(preSale.status)}`).join('<br>')
+          : 'Sin preventas abiertas';
         const urgencies = selectedClient.urgencies.length ? selectedClient.urgencies.map((item) => `${escapeHtml(item.description)} · ${escapeHtml(item.status)}`).join('<br>') : 'Sin urgencias registradas';
         const clientAuditTrail = state.auditTrail.filter((entry) => entry.clientId === selectedClient.id);
         const auditMarkup = clientAuditTrail.length ? clientAuditTrail.map((entry) => `<article class="audit-entry"><strong>${escapeHtml(entry.employee)}</strong> · ${escapeHtml(entry.time)}<br>${escapeHtml(entry.entity)} · ${escapeHtml(entry.field)}: ${escapeHtml(entry.previousValue)} → ${escapeHtml(entry.newValue)}${entry.reason ? `<br>Motivo: ${escapeHtml(entry.reason)}` : ''}</article>`).join('') : '<p>Sin ediciones de perfil todavía.</p>';

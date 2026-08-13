@@ -207,6 +207,17 @@ test('createPreSale accepts only an existing client, valid product lines, quanti
   assert.equal(runtime.state.preSales.length, 0);
 });
 
+test('client profile derives open presales from state after a request is created', async () => {
+  const runtime = await createAppRuntime();
+
+  const preSale = runtime.createPreSale({
+    clientId: 'CLI-102', lines: [{ productCode: '1005P', quantity: 3 }], deliveryType: 'Paquetería',
+  });
+  runtime.openClient('CLI-102');
+
+  assert.match(runtime.app.innerHTML, new RegExp(`${preSale.id} · Solicitud pendiente`));
+});
+
 test('presales screen exposes the informational catalog and no price or discount controls', async () => {
   const runtime = await createAppRuntime();
 
