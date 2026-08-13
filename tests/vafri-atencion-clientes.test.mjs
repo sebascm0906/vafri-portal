@@ -23,7 +23,7 @@ async function createAppRuntime() {
   };
 
   vm.runInNewContext(script, context);
-  return { app, ...window.__atencionTestApi };
+  return { app, listeners, ...window.__atencionTestApi };
 }
 
 test('Vafri Atención a Clientes provides the employee login shell', async () => {
@@ -285,6 +285,9 @@ test('requestRouteChange requires a reason and traces the previous and next sche
   assert.equal(runtime.requestRouteChange({
     clientId: client.id, visitDay: 'Miércoles', sequence: 1, reason: '   ',
   }), null);
+  assert.equal(runtime.requestRouteChange({
+    clientId: client.id, visitDay: 'Miércoles', sequence: 0, reason: 'La secuencia debe ser positiva',
+  }), null);
   assert.deepEqual({ visitDay: client.visitDay, sequence: client.sequence }, originalSchedule);
   assert.equal(runtime.state.auditTrail.length, 0);
 
@@ -325,4 +328,40 @@ test('createUrgency creates a courier dispatch without changing the regular clie
   assert.equal(runtime.state.auditTrail[0].field, 'urgencia_creada');
   assert.equal(runtime.state.auditTrail[0].newValue, 'Directo desde CEDIS · Paquetería');
   assert.equal(runtime.state.auditTrail[0].reason, 'Cobro en próxima visita: 21 ago · 09:15');
+});
+
+test('profile route-change errors render an accessible alert and its reason textarea has a 44px control style', async () => {
+  const runtime = await createAppRuntime();
+  const html = await readFile(mockupPath, 'utf8');
+  const profileForm = {
+    matches: (selector) => selector === 'form[data-route-change-form]',
+    elements: {
+      'visit-day': { value: 'Miércoles' },
+      sequence: { value: '0' },
+      reason: { value: 'Secuencia inválida' },
+    },
+  };
+
+  runtime.openClient('CLI-101');
+  runtime.listeners.submit({ target: profileForm, preventDefault() {} });
+
+  assert.equal(runtime.state.routeChangeNotice, 'Indica un día, una secuencia entera y un motivo para guardar la excepción.');
+  assert.match(runtime.app.innerHTML, /role="alert">Indica un día, una secuencia entera y un motivo para guardar la excepción\./);
+  assert.match(html, /button, input, select, textarea \{ min-height: 44px; font: inherit; \}/);
+  assert.match(runtime.app.innerHTML, /<textarea name="reason" required><\/textarea>/);
+});
+
+test('the profile urgency action opens Urgencias with the selected client preselected', async () => {
+  const runtime = await createAppRuntime();
+
+  runtime.openClient('CLI-102');
+  runtime.listeners.click({
+    target: {
+      closest: () => ({ dataset: { nav: 'urgencies', urgencyClientId: 'CLI-102' } }),
+    },
+  });
+
+  assert.equal(runtime.state.screen, 'urgencies');
+  assert.equal(runtime.state.urgencyClientId, 'CLI-102');
+  assert.match(runtime.app.innerHTML, /<option value="CLI-102" selected>Taller Mecánico La Bujía<\/option>/);
 });
