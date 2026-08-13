@@ -474,3 +474,90 @@ test('creditProposal requires an account to be current even after three purchase
 
   assert.equal(runtime.creditProposal(client), null);
 });
+
+test('offline mutation attempts are blocked without changing operational data', async () => {
+  const runtime = await createAppRuntime();
+  const client = runtime.clients.find((candidate) => candidate.id === 'CLI-101');
+  const application = runtime.applications.find((candidate) => candidate.id === 'ALT-203');
+  const preSale = runtime.createPreSale({
+    clientId: 'CLI-101', lines: [{ productCode: '1005A', quantity: 1 }], deliveryType: 'Ruta móvil',
+  });
+  assert.equal(runtime.confirmFiscalDecision(preSale.id), true);
+  const snapshot = JSON.stringify({
+    preSales: runtime.state.preSales,
+    routeExceptions: runtime.state.routeExceptions,
+    urgencies: runtime.state.urgencies,
+    auditTrail: runtime.state.auditTrail,
+    nextIds: runtime.state.nextIds,
+    visitDay: client.visitDay,
+    sequence: client.sequence,
+    applicationStatus: application.status,
+    applicationActive: application.client.active,
+  });
+
+  runtime.state.connected = false;
+
+  assert.equal(runtime.createPreSale({
+    clientId: 'CLI-101', lines: [{ productCode: '1005A', quantity: 1 }], deliveryType: 'Ruta móvil',
+  }), false);
+  assert.equal(runtime.recordFiscalDecision(preSale.id, 'con-factura', 'Vafri Comercial, S.A. de C.V.'), false);
+  assert.equal(runtime.requestRouteChange({
+    clientId: 'CLI-101', visitDay: 'Miércoles', sequence: 1, reason: 'Sin conexión',
+  }), null);
+  assert.equal(runtime.createUrgency({
+    clientId: 'CLI-101', lines: [{ productCode: '1005A', quantity: 1 }],
+  }), null);
+  assert.equal(runtime.approveApplication('ALT-203'), false);
+  assert.equal(runtime.returnApplication('ALT-203', 'Sin conexión'), false);
+
+  assert.equal(JSON.stringify({
+    preSales: runtime.state.preSales,
+    routeExceptions: runtime.state.routeExceptions,
+    urgencies: runtime.state.urgencies,
+    auditTrail: runtime.state.auditTrail,
+    nextIds: runtime.state.nextIds,
+    visitDay: client.visitDay,
+    sequence: client.sequence,
+    applicationStatus: application.status,
+    applicationActive: application.client.active,
+  }), snapshot);
+  assert.match(runtime.app.innerHTML, /Se requiere conexión a internet/);
+});
+
+test('connection tool is accessible, toggles the live state, and no local queue is exposed', async () => {
+  const runtime = await createAppRuntime();
+  const html = await readFile(mockupPath, 'utf8');
+
+  runtime.renderScreen('home');
+  assert.match(runtime.app.innerHTML, /data-action="toggle-connection"/);
+  assert.match(runtime.app.innerHTML, /aria-label="Simular conexión"/);
+  assert.match(html, /\.connection-toggle\s*\{[^}]*min-height:\s*44px/);
+  assert.match(runtime.app.innerHTML, /Conectado/);
+
+  runtime.listeners.click({
+    target: { closest: () => ({ dataset: { action: 'toggle-connection' } }) },
+  });
+
+  assert.equal(runtime.state.connected, false);
+  assert.match(runtime.app.innerHTML, /Sin conexión/);
+  assert.match(runtime.app.innerHTML, /Se requiere conexión a internet/);
+  assert.doesNotMatch(html, /localStorage|indexedDB|operationsQueue|cola local/i);
+  assert.doesNotMatch(html, /acept(?:ar|ación) (?:de )?chofer|carga f[ií]sica|data-(?:inventory|load|driver-accept)/i);
+});
+
+test('home exposes navigable operational cards with explicit empty states', async () => {
+  const runtime = await createAppRuntime();
+
+  runtime.renderScreen('home');
+
+  for (const [label, screen] of [
+    ['Altas pendientes', 'signups'],
+    ['Preventas', 'presales'],
+    ['Agenda excepcional', 'schedule'],
+    ['Urgencias', 'urgencies'],
+    ['Fiscal pendiente', 'presales'],
+  ]) {
+    assert.match(runtime.app.innerHTML, new RegExp(`data-nav="${screen}"[^>]*>[\\s\\S]*?${label}`));
+  }
+  assert.match(runtime.app.innerHTML, /Sin solicitudes pendientes\.|Sin excepciones de agenda registradas\.|Sin urgencias pendientes\.|Sin decisiones fiscales pendientes\./);
+});
