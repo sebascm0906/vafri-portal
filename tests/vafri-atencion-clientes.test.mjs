@@ -69,3 +69,77 @@ test('connection indicator follows the live state on login and workspace screens
   assert.match(runtime.app.innerHTML, /role="status" aria-label="Conectado">Conectado/);
   assert.doesNotMatch(runtime.app.innerHTML, /connection-chip--offline/);
 });
+
+test('client search finds refaccionarias by name, phone, and code', async () => {
+  const runtime = await createAppRuntime();
+
+  assert.deepEqual(
+    Array.from(runtime.searchClients('frenos'), (client) => client.name),
+    ['Refaccionaria Frenos del Centro'],
+  );
+  assert.deepEqual(
+    Array.from(runtime.searchClients('443 201 4488'), (client) => client.id),
+    ['CLI-101'],
+  );
+  assert.deepEqual(
+    Array.from(runtime.searchClients('RC-014'), (client) => client.id),
+    ['CLI-101'],
+  );
+});
+
+test('opening CLI-101 renders its customer profile and schedule', async () => {
+  const runtime = await createAppRuntime();
+
+  runtime.openClient('CLI-101');
+
+  assert.equal(runtime.state.selectedClientId, 'CLI-101');
+  for (const expectedContent of [
+    'Refaccionaria Frenos del Centro',
+    '443 201 4488',
+    'Ruta Centro 14',
+    'Martes',
+    'Secuencia 3',
+    '19 ago · 10:30',
+    '$1,240',
+    '$1,680',
+    'Al corriente',
+    'Bloqueado hasta la 3.ª compra',
+    'Preventas',
+    'Urgencias',
+  ]) {
+    assert.match(runtime.app.innerHTML, new RegExp(expectedContent.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  }
+});
+
+test('client search renders HTML-like text as escaped content', async () => {
+  const runtime = await createAppRuntime();
+
+  runtime.searchClients('<img src=x onerror=alert(1)>');
+
+  assert.match(runtime.app.innerHTML, /&lt;img src=x onerror=alert\(1\)&gt;/);
+  assert.doesNotMatch(runtime.app.innerHTML, /<img src=x onerror=alert\(1\)>/);
+});
+
+test('contact corrections remain in memory and are visible in the audit trail', async () => {
+  const runtime = await createAppRuntime();
+
+  runtime.updateClientContact('CLI-101', { phone: '443 555 0198' }, 'Teléfono confirmado con recepción');
+  runtime.openClient('CLI-101');
+
+  assert.match(runtime.app.innerHTML, /443 555 0198/);
+  assert.match(runtime.app.innerHTML, /Andrea Ruiz/);
+  assert.match(runtime.app.innerHTML, /Contacto/);
+  assert.match(runtime.app.innerHTML, /443 201 4488 → 443 555 0198/);
+  assert.match(runtime.app.innerHTML, /Teléfono confirmado con recepción/);
+});
+
+test('fiscal corrections remain in memory and record their prior and new state', async () => {
+  const runtime = await createAppRuntime();
+
+  runtime.updateClientFiscal('CLI-101', { rfc: 'FRC140515AB2', address: 'Av. Madero 216, Centro, Morelia, Mich.' }, 'RFC actualizado por titular');
+  runtime.openClient('CLI-101');
+
+  assert.match(runtime.app.innerHTML, /FRC140515AB2/);
+  assert.match(runtime.app.innerHTML, /RFC010203AB1 → FRC140515AB2/);
+  assert.match(runtime.app.innerHTML, /RFC actualizado por titular/);
+});
