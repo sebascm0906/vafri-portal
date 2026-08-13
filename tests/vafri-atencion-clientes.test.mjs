@@ -237,6 +237,7 @@ test('fiscal decisions require customer confirmation and preserve the applicable
   assert.equal(runtime.confirmFiscalDecision(invoicePreSale.id), true);
   assert.equal(runtime.confirmFiscalDecision(invoicePreSale.id), false);
   assert.equal(runtime.recordFiscalDecision(invoicePreSale.id, 'con-factura', ''), false);
+  assert.equal(runtime.recordFiscalDecision(invoicePreSale.id, 'con-factura', 'Otra razón social'), false);
   assert.equal(runtime.recordFiscalDecision(invoicePreSale.id, 'con-factura', 'Vafri Comercial, S.A. de C.V.'), true);
   assert.equal(invoicePreSale.fiscalStatus, 'Con factura');
   assert.equal(invoicePreSale.fiscalEntity, 'Vafri Comercial, S.A. de C.V.');
