@@ -185,11 +185,13 @@
       return `$${Number(amount).toLocaleString('en-US')}`;
     }
 
-    function addAuditEntry(entity, previousValue, newValue, reason) {
+    function addAuditEntry(clientId, entity, field, previousValue, newValue, reason) {
       state.auditTrail.unshift({
+        clientId,
         employee: state.employee.name,
         time: new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }),
         entity,
+        field,
         previousValue,
         newValue,
         reason: String(reason || '').trim(),
@@ -199,10 +201,22 @@
     function updateClientContact(id, changes, reason) {
       const client = findClient(id);
       if (!client || !changes || typeof changes !== 'object') return false;
-      const previousPhone = client.phone;
-      if (Object.hasOwn(changes, 'phone')) client.phone = String(changes.phone).trim();
-      if (Object.hasOwn(changes, 'name')) client.contact.name = String(changes.name).trim();
-      addAuditEntry('Contacto', previousPhone, client.phone, reason);
+      const editableFields = [
+        ['name', client.contact, 'name', 'Nombre de contacto'],
+        ['phone', client, 'phone', 'Teléfono de contacto'],
+        ['email', client.contact, 'email', 'Correo de contacto'],
+      ];
+      let changed = false;
+      editableFields.forEach(([changeKey, target, property, field]) => {
+        if (!Object.hasOwn(changes, changeKey)) return;
+        const previousValue = target[property];
+        const newValue = String(changes[changeKey]).trim();
+        if (previousValue === newValue) return;
+        target[property] = newValue;
+        addAuditEntry(id, 'Contacto', field, previousValue, newValue, reason);
+        changed = true;
+      });
+      if (!changed) return false;
       renderScreen('clients');
       return true;
     }
@@ -210,10 +224,21 @@
     function updateClientFiscal(id, changes, reason) {
       const client = findClient(id);
       if (!client || !changes || typeof changes !== 'object') return false;
-      const previousRfc = client.fiscal.rfc;
-      if (Object.hasOwn(changes, 'rfc')) client.fiscal.rfc = String(changes.rfc).trim();
-      if (Object.hasOwn(changes, 'address')) client.fiscal.address = String(changes.address).trim();
-      addAuditEntry('Datos fiscales', previousRfc, client.fiscal.rfc, reason);
+      const editableFields = [
+        ['rfc', 'rfc', 'RFC'],
+        ['address', 'address', 'Domicilio fiscal'],
+      ];
+      let changed = false;
+      editableFields.forEach(([changeKey, property, field]) => {
+        if (!Object.hasOwn(changes, changeKey)) return;
+        const previousValue = client.fiscal[property];
+        const newValue = String(changes[changeKey]).trim();
+        if (previousValue === newValue) return;
+        client.fiscal[property] = newValue;
+        addAuditEntry(id, 'Datos fiscales', field, previousValue, newValue, reason);
+        changed = true;
+      });
+      if (!changed) return false;
       renderScreen('clients');
       return true;
     }
@@ -251,8 +276,9 @@
         const resultMarkup = results.length ? results.map((client) => `<button type="button" class="client-result" data-client-id="${escapeHtml(client.id)}"><strong>${escapeHtml(client.name)}</strong><span>${escapeHtml(client.code)} · ${escapeHtml(client.phone)}</span></button>`).join('') : `<p>No encontramos clientes para “${escapeHtml(state.clientSearchQuery)}”.</p>`;
         const preSales = selectedClient.preSales.length ? selectedClient.preSales.map((item) => `${escapeHtml(item.folio)} · ${escapeHtml(item.status)}`).join('<br>') : 'Sin preventas abiertas';
         const urgencies = selectedClient.urgencies.length ? selectedClient.urgencies.map((item) => `${escapeHtml(item.description)} · ${escapeHtml(item.status)}`).join('<br>') : 'Sin urgencias registradas';
-        const auditMarkup = state.auditTrail.length ? state.auditTrail.map((entry) => `<article class="audit-entry"><strong>${escapeHtml(entry.employee)}</strong> · ${escapeHtml(entry.time)}<br>${escapeHtml(entry.entity)}: ${escapeHtml(entry.previousValue)} → ${escapeHtml(entry.newValue)}${entry.reason ? `<br>Motivo: ${escapeHtml(entry.reason)}` : ''}</article>`).join('') : '<p>Sin ediciones de perfil todavía.</p>';
-        return shell(`<p class="eyebrow">Atención a Clientes</p><h1>Clientes</h1><section class="workspace"><article class="card profile-card"><h2>Buscar cliente</h2><form class="client-search" data-client-search><label class="field">Nombre, teléfono o código<input name="client-query" value="${escapeHtml(state.clientSearchQuery)}" autocomplete="off" placeholder="Ej. frenos, 443 201 4488 o RC-014"></label><button type="submit">Buscar</button></form><div class="client-results" aria-live="polite">${resultMarkup}</div></article><aside class="detail-stack"><article class="card profile-card"><h2>${escapeHtml(selectedClient.name)}</h2><p>${escapeHtml(selectedClient.code)} · ${escapeHtml(selectedClient.route)}</p><div class="profile-grid"><div class="detail-stack"><section class="profile-section"><h3>Contacto</h3><dl class="data-list"><div><dt>Responsable</dt><dd>${escapeHtml(selectedClient.contact.name)}</dd></div><div><dt>Teléfono</dt><dd>${escapeHtml(selectedClient.phone)}</dd></div><div><dt>Correo</dt><dd>${escapeHtml(selectedClient.contact.email)}</dd></div></dl><form class="compact-form" data-contact-form><label class="field">Teléfono<input name="phone" value="${escapeHtml(selectedClient.phone)}" required></label><label class="field">Motivo<input name="reason" placeholder="Ej. Confirmado con recepción"></label><button type="submit">Guardar contacto</button></form></section><section class="profile-section"><h3>Datos fiscales</h3><dl class="data-list"><div><dt>RFC</dt><dd>${escapeHtml(selectedClient.fiscal.rfc)}</dd></div><div><dt>Domicilio</dt><dd>${escapeHtml(selectedClient.fiscal.address)}</dd></div></dl><form class="compact-form" data-fiscal-form><label class="field">RFC<input name="rfc" value="${escapeHtml(selectedClient.fiscal.rfc)}" required></label><label class="field">Domicilio<input name="address" value="${escapeHtml(selectedClient.fiscal.address)}" required></label><label class="field">Motivo<input name="reason" placeholder="Ej. Dato confirmado por cliente"></label><button type="submit">Guardar datos fiscales</button></form></section><section class="profile-section"><h3>Agenda</h3><dl class="data-list"><div><dt>Día de visita</dt><dd>${escapeHtml(selectedClient.visitDay)}</dd></div><div><dt>Secuencia</dt><dd>Secuencia ${escapeHtml(selectedClient.sequence)}</dd></div><div><dt>Próxima visita</dt><dd>${escapeHtml(selectedClient.nextVisit)}</dd></div></dl></section></div><div class="detail-stack"><section class="profile-section"><h3>Actividad comercial</h3><dl class="data-list"><div><dt>Compras recientes</dt><dd>${selectedClient.purchases.map(formatMoney).join(' · ')}</dd></div><div><dt>Historial de pago</dt><dd>${escapeHtml(selectedClient.paymentHistory)}</dd></div><div><dt>Preventas</dt><dd>${preSales}</dd></div><div><dt>Urgencias</dt><dd>${urgencies}</dd></div></dl></section><section class="profile-section"><h3>Estado de crédito</h3><p class="status-blocked">${escapeHtml(selectedClient.creditStatus)}</p></section><section class="profile-section"><h3>Actividad reciente</h3><div class="audit-list">${auditMarkup}</div></section></div></div></article></aside></section>`, 'clients');
+        const clientAuditTrail = state.auditTrail.filter((entry) => entry.clientId === selectedClient.id);
+        const auditMarkup = clientAuditTrail.length ? clientAuditTrail.map((entry) => `<article class="audit-entry"><strong>${escapeHtml(entry.employee)}</strong> · ${escapeHtml(entry.time)}<br>${escapeHtml(entry.entity)} · ${escapeHtml(entry.field)}: ${escapeHtml(entry.previousValue)} → ${escapeHtml(entry.newValue)}${entry.reason ? `<br>Motivo: ${escapeHtml(entry.reason)}` : ''}</article>`).join('') : '<p>Sin ediciones de perfil todavía.</p>';
+        return shell(`<p class="eyebrow">Atención a Clientes</p><h1>Clientes</h1><section class="workspace"><article class="card profile-card"><h2>Buscar cliente</h2><form class="client-search" data-client-search><label class="field">Nombre, teléfono o código<input name="client-query" value="${escapeHtml(state.clientSearchQuery)}" autocomplete="off" placeholder="Ej. frenos, 443 201 4488 o RC-014"></label><button type="submit">Buscar</button></form><div class="client-results" aria-live="polite">${resultMarkup}</div></article><aside class="detail-stack"><article class="card profile-card"><h2>${escapeHtml(selectedClient.name)}</h2><p>${escapeHtml(selectedClient.code)} · ${escapeHtml(selectedClient.route)}</p><div class="profile-grid"><div class="detail-stack"><section class="profile-section"><h3>Contacto</h3><dl class="data-list"><div><dt>Responsable</dt><dd>${escapeHtml(selectedClient.contact.name)}</dd></div><div><dt>Teléfono</dt><dd>${escapeHtml(selectedClient.phone)}</dd></div><div><dt>Correo</dt><dd>${escapeHtml(selectedClient.contact.email)}</dd></div></dl><form class="compact-form" data-contact-form><label class="field">Responsable<input name="name" value="${escapeHtml(selectedClient.contact.name)}" required></label><label class="field">Teléfono<input name="phone" value="${escapeHtml(selectedClient.phone)}" required></label><label class="field">Motivo<input name="reason" placeholder="Ej. Confirmado con recepción"></label><button type="submit">Guardar contacto</button></form></section><section class="profile-section"><h3>Datos fiscales</h3><dl class="data-list"><div><dt>RFC</dt><dd>${escapeHtml(selectedClient.fiscal.rfc)}</dd></div><div><dt>Domicilio</dt><dd>${escapeHtml(selectedClient.fiscal.address)}</dd></div></dl><form class="compact-form" data-fiscal-form><label class="field">RFC<input name="rfc" value="${escapeHtml(selectedClient.fiscal.rfc)}" required></label><label class="field">Domicilio<input name="address" value="${escapeHtml(selectedClient.fiscal.address)}" required></label><label class="field">Motivo<input name="reason" placeholder="Ej. Dato confirmado por cliente"></label><button type="submit">Guardar datos fiscales</button></form></section><section class="profile-section"><h3>Agenda</h3><dl class="data-list"><div><dt>Día de visita</dt><dd>${escapeHtml(selectedClient.visitDay)}</dd></div><div><dt>Secuencia</dt><dd>Secuencia ${escapeHtml(selectedClient.sequence)}</dd></div><div><dt>Próxima visita</dt><dd>${escapeHtml(selectedClient.nextVisit)}</dd></div></dl></section></div><div class="detail-stack"><section class="profile-section"><h3>Actividad comercial</h3><dl class="data-list"><div><dt>Compras recientes</dt><dd>${selectedClient.purchases.map(formatMoney).join(' · ')}</dd></div><div><dt>Historial de pago</dt><dd>${escapeHtml(selectedClient.paymentHistory)}</dd></div><div><dt>Preventas</dt><dd>${preSales}</dd></div><div><dt>Urgencias</dt><dd>${urgencies}</dd></div></dl></section><section class="profile-section"><h3>Estado de crédito</h3><p class="status-blocked">${escapeHtml(selectedClient.creditStatus)}</p></section><section class="profile-section"><h3>Actividad reciente</h3><div class="audit-list">${auditMarkup}</div></section></div></div></article></aside></section>`, 'clients');
       },
       presales() {
         return shell(`<p class="eyebrow">Atención a Clientes</p><h1>Preventas</h1><section class="workspace"><article class="placeholder"><h2>Seguimiento de preventas</h2><p>La operación de preventas se incorporará en una tarea posterior.</p></article><aside class="placeholder"><h2>Actividad</h2><p>Sin actividad para mostrar todavía.</p></aside></section>`, 'presales');
@@ -290,7 +316,7 @@
       }
       if (form.matches('form[data-contact-form]')) {
         event.preventDefault();
-        updateClientContact(state.selectedClientId, { phone: form.elements.phone.value }, form.elements.reason.value);
+        updateClientContact(state.selectedClientId, { name: form.elements.name.value, phone: form.elements.phone.value }, form.elements.reason.value);
       }
       if (form.matches('form[data-fiscal-form]')) {
         event.preventDefault();

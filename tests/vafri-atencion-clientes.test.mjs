@@ -133,13 +133,43 @@ test('contact corrections remain in memory and are visible in the audit trail', 
   assert.match(runtime.app.innerHTML, /Teléfono confirmado con recepción/);
 });
 
-test('fiscal corrections remain in memory and record their prior and new state', async () => {
+test('an address-only fiscal correction records the address prior and new state', async () => {
   const runtime = await createAppRuntime();
+  const previousAddress = 'Av. Madero 214, Centro, Morelia, Mich.';
+  const newAddress = 'Av. Madero 216, Centro, Morelia, Mich.';
 
-  runtime.updateClientFiscal('CLI-101', { rfc: 'FRC140515AB2', address: 'Av. Madero 216, Centro, Morelia, Mich.' }, 'RFC actualizado por titular');
+  runtime.updateClientFiscal('CLI-101', { address: newAddress }, 'Domicilio confirmado por titular');
   runtime.openClient('CLI-101');
 
-  assert.match(runtime.app.innerHTML, /FRC140515AB2/);
-  assert.match(runtime.app.innerHTML, /RFC010203AB1 → FRC140515AB2/);
-  assert.match(runtime.app.innerHTML, /RFC actualizado por titular/);
+  const [entry] = runtime.state.auditTrail;
+  assert.equal(entry.clientId, 'CLI-101');
+  assert.equal(entry.field, 'Domicilio fiscal');
+  assert.equal(entry.previousValue, previousAddress);
+  assert.equal(entry.newValue, newAddress);
+  assert.match(runtime.app.innerHTML, /Domicilio fiscal: Av\. Madero 214, Centro, Morelia, Mich\. → Av\. Madero 216, Centro, Morelia, Mich\./);
+  assert.doesNotMatch(runtime.app.innerHTML, /RFC010203AB1 → RFC010203AB1/);
+});
+
+test('a contact-name correction records the changed field and values', async () => {
+  const runtime = await createAppRuntime();
+
+  runtime.updateClientContact('CLI-101', { name: 'Mariana Torres Vega' }, 'Nombre confirmado con la encargada');
+  runtime.openClient('CLI-101');
+
+  const [entry] = runtime.state.auditTrail;
+  assert.equal(entry.field, 'Nombre de contacto');
+  assert.equal(entry.previousValue, 'Mariana Torres');
+  assert.equal(entry.newValue, 'Mariana Torres Vega');
+  assert.match(runtime.app.innerHTML, /Nombre de contacto: Mariana Torres → Mariana Torres Vega/);
+});
+
+test('client activity does not show another client audit entries', async () => {
+  const runtime = await createAppRuntime();
+
+  runtime.updateClientContact('CLI-101', { phone: '443 555 0198' }, 'Confirmación exclusiva CLI-101');
+  runtime.openClient('CLI-102');
+
+  assert.equal(runtime.state.auditTrail[0].clientId, 'CLI-101');
+  assert.doesNotMatch(runtime.app.innerHTML, /Confirmación exclusiva CLI-101/);
+  assert.doesNotMatch(runtime.app.innerHTML, /443 201 4488 → 443 555 0198/);
 });
