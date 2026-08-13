@@ -30,6 +30,7 @@
     .brand-logo { display: block; width: 108px; height: auto; }
     .connection-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border: 1px solid #bee5cd; border-radius: 999px; color: var(--status-green); background: #e9f8ef; font-size: .78rem; font-weight: 800; white-space: nowrap; }
     .connection-chip::before { width: 7px; height: 7px; border-radius: 50%; background: currentColor; content: ""; }
+    .connection-chip--offline { border-color: #f0c3c5; color: #ba2631; background: #fff0f1; }
 
     .eyebrow { margin: 34px 0 6px; color: var(--vafri-red); font-size: .78rem; font-weight: 900; letter-spacing: .09em; text-transform: uppercase; }
     h1 { margin: 0; color: var(--vafri-blue); font-size: clamp(1.75rem, 7vw, 2.2rem); line-height: 1.1; }
@@ -79,6 +80,12 @@
       })[character]);
     }
 
+    function connectionIndicator() {
+      const label = state.connected ? 'Conectado' : 'Sin conexión';
+      const modifier = state.connected ? '' : ' connection-chip--offline';
+      return `<span class="connection-chip${modifier}" role="status" aria-label="${label}">${label}</span>`;
+    }
+
     function shell(content, activeScreen) {
       const navigation = [
         ['home', 'Inicio'], ['clients', 'Clientes'], ['presales', 'Preventas'], ['signups', 'Altas'], ['more', 'Más'],
@@ -87,7 +94,7 @@
       return `<main class="screen">
         <header class="top-bar">
           <img class="brand-logo" src="${logo}" alt="Vafri Ceramic">
-          <span class="connection-chip" role="status">Conectado</span>
+          ${connectionIndicator()}
         </header>
         ${content}
       </main>
@@ -114,7 +121,7 @@
     const screens = {
       login() {
         return `<main class="screen">
-          <header class="top-bar"><img class="brand-logo" src="${logo}" alt="Vafri Ceramic"><span class="connection-chip" role="status">Conectado</span></header>
+          <header class="top-bar"><img class="brand-logo" src="${logo}" alt="Vafri Ceramic">${connectionIndicator()}</header>
           <p class="eyebrow">Portal interno</p>
           <h1>Vafri Atención a Clientes</h1>
           <p>Accede para consultar clientes y dar seguimiento a preventas.</p>
@@ -169,4 +176,3 @@
   </script>
 </body>
 </html>
-

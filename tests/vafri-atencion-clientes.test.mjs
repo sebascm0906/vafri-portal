@@ -52,3 +52,20 @@ test('incorrect PIN remains on login with an accessible error', async () => {
   assert.match(runtime.app.innerHTML, /role="alert"/);
   assert.match(runtime.app.innerHTML, /Verifica tu número de empleado y PIN/);
 });
+
+test('connection indicator follows the live state on login and workspace screens', async () => {
+  const runtime = await createAppRuntime();
+
+  runtime.state.connected = false;
+  runtime.renderScreen('login');
+  assert.match(runtime.app.innerHTML, /class="connection-chip connection-chip--offline"/);
+  assert.match(runtime.app.innerHTML, /role="status" aria-label="Sin conexión">Sin conexión/);
+
+  runtime.renderScreen('home');
+  assert.match(runtime.app.innerHTML, /Sin conexión/);
+
+  runtime.state.connected = true;
+  runtime.renderScreen('home');
+  assert.match(runtime.app.innerHTML, /role="status" aria-label="Conectado">Conectado/);
+  assert.doesNotMatch(runtime.app.innerHTML, /connection-chip--offline/);
+});
