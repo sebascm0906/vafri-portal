@@ -424,3 +424,53 @@ test('Altas shows application decisions and a read-only system credit proposal',
   assert.match(runtime.app.innerHTML, /\$1,667/);
   assert.doesNotMatch(runtime.app.innerHTML, /data-credit-(?:adjust|limit)|name="(?:credit|limit|proposed-limit)"|(?:Ajustar|Modificar) (?:l[ií]mite|monto)/i);
 });
+
+test('ALT-203 detail exposes the information needed to validate it before approval', async () => {
+  const runtime = await createAppRuntime();
+
+  runtime.navigate('signups');
+
+  for (const expectedContent of [
+    'Sofía Navarro',
+    'Propietaria',
+    'sofia@laherradura.mx',
+    '443 555 0203',
+    'Pendiente de confirmación',
+    'Ruta Centro 14',
+    'Martes',
+    'Secuencia 6',
+    '19 ago · 11:15',
+    'Solicitud de alta firmada',
+    'Lista de precios inicial LP-203',
+  ]) {
+    assert.match(runtime.app.innerHTML, new RegExp(expectedContent.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  }
+  assert.doesNotMatch(runtime.app.innerHTML, /Decisi[oó]n fiscal|Con factura|Sin factura|inventario/i);
+});
+
+test('approving ALT-203 through the screen makes the active client searchable and traces it in its profile', async () => {
+  const runtime = await createAppRuntime();
+
+  runtime.navigate('signups');
+  runtime.listeners.click({
+    target: { closest: () => ({ dataset: { applicationApproveId: 'ALT-203' } }) },
+  });
+
+  assert.deepEqual(
+    Array.from(runtime.searchClients('herradura'), (client) => client.id),
+    ['CLI-203'],
+  );
+  runtime.openClient('CLI-203');
+  assert.match(runtime.app.innerHTML, /Refaccionaria La Herradura/);
+  assert.match(runtime.app.innerHTML, /Alta · alta_aprobada: Enviada por vendedor → Aprobada/);
+});
+
+test('creditProposal requires an account to be current even after three purchases', async () => {
+  const runtime = await createAppRuntime();
+  const client = runtime.clients.find((candidate) => candidate.id === 'CLI-101');
+
+  client.purchases.push(2080);
+  client.paymentHistory = 'Pago pendiente de confirmar';
+
+  assert.equal(runtime.creditProposal(client), null);
+});

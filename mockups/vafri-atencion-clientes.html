@@ -148,6 +148,8 @@
         status: 'Enviada por vendedor',
         seller: 'Daniel Soto',
         observations: '',
+        evidence: ['Solicitud de alta firmada'],
+        priceList: 'Lista de precios inicial LP-203',
         client: {
           id: 'CLI-203', code: 'NV-203', name: 'Refaccionaria La Herradura', phone: '443 555 0203',
           route: 'Ruta Centro 14', visitDay: 'Martes', sequence: 6, nextVisit: '19 ago · 11:15',
@@ -526,7 +528,9 @@
           const decisionActions = canDecide
             ? `<button type="button" data-application-approve-id="${escapeHtml(application.id)}">Aprobar alta</button><form class="compact-form" data-application-return-form data-application-id="${escapeHtml(application.id)}"><label class="field">Observaciones<textarea name="observations" required></textarea></label><button type="submit" class="secondary-action">Devolver con observaciones</button></form>`
             : `<p>${application.observations ? `Observaciones: ${escapeHtml(application.observations)}` : 'La solicitud ya fue resuelta.'}</p>`;
-          return `<article class="presale-entry"><h3>${escapeHtml(application.id)} · ${escapeHtml(application.status)}</h3><p>Remitida por: ${escapeHtml(application.seller)}<br>Cliente: ${escapeHtml(application.client.name)}<br>${escapeHtml(application.client.code)} · ${escapeHtml(application.client.phone)}</p>${decisionActions}</article>`;
+          const client = application.client;
+          const evidence = application.evidence?.length ? application.evidence.map(escapeHtml).join(' · ') : 'Sin evidencia adicional';
+          return `<article class="presale-entry"><h3>${escapeHtml(application.id)} · ${escapeHtml(application.status)}</h3><p>Remitida por: ${escapeHtml(application.seller)}<br>Cliente: ${escapeHtml(client.name)}<br>${escapeHtml(client.code)}</p><dl class="data-list"><div><dt>Contacto</dt><dd>${escapeHtml(client.contact.name)} · ${escapeHtml(client.contact.role)}<br>${escapeHtml(client.phone)} · ${escapeHtml(client.contact.email)}</dd></div><div><dt>Datos fiscales reportados</dt><dd>RFC: ${escapeHtml(client.fiscal.rfc)}<br>Domicilio: ${escapeHtml(client.fiscal.address)}</dd></div><div><dt>Ruta propuesta</dt><dd>${escapeHtml(client.route)}<br>${escapeHtml(client.visitDay)} · Secuencia ${escapeHtml(client.sequence)}<br>Próxima visita: ${escapeHtml(client.nextVisit)}</dd></div><div><dt>Evidencia</dt><dd>${evidence}</dd></div>${application.priceList ? `<div><dt>Lista de precios reportada</dt><dd>${escapeHtml(application.priceList)}</dd></div>` : ''}</dl>${decisionActions}</article>`;
         }).join('');
         const proposals = clients.map((client) => ({ client, proposal: creditProposal(client) }))
           .filter(({ proposal }) => proposal)
