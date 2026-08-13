@@ -365,3 +365,62 @@ test('the profile urgency action opens Urgencias with the selected client presel
   assert.equal(runtime.state.urgencyClientId, 'CLI-102');
   assert.match(runtime.app.innerHTML, /<option value="CLI-102" selected>Taller Mecánico La Bujía<\/option>/);
 });
+
+test('ALT-203 sent by a salesperson activates its customer immediately when approved', async () => {
+  const runtime = await createAppRuntime();
+  const application = runtime.applications.find((candidate) => candidate.id === 'ALT-203');
+
+  assert.equal(application.status, 'Enviada por vendedor');
+  assert.equal(application.client.active, false);
+  assert.equal(runtime.approveApplication('ALT-203'), true);
+  assert.equal(application.status, 'Aprobada');
+  assert.equal(application.client.active, true);
+  assert.equal(application.client.credit.status, 'Bloqueado hasta la 3.ª compra');
+  assert.equal(runtime.state.auditTrail[0].field, 'alta_aprobada');
+});
+
+test('an application can only be returned with written observations and the decision is audited', async () => {
+  const runtime = await createAppRuntime();
+  const application = runtime.applications.find((candidate) => candidate.id === 'ALT-203');
+
+  assert.equal(runtime.returnApplication('ALT-203', ''), false);
+  assert.equal(application.status, 'Enviada por vendedor');
+  assert.equal(runtime.returnApplication('ALT-203', 'Falta confirmar el teléfono del titular'), true);
+  assert.equal(application.status, 'Devuelta con observaciones');
+  assert.equal(application.observations, 'Falta confirmar el teléfono del titular');
+  assert.equal(runtime.state.auditTrail[0].field, 'alta_devuelta');
+  assert.equal(runtime.state.auditTrail[0].reason, 'Falta confirmar el teléfono del titular');
+});
+
+test('creditProposal is unavailable before three purchases and proposes the average for a current account', async () => {
+  const runtime = await createAppRuntime();
+  const client = runtime.clients.find((candidate) => candidate.id === 'CLI-101');
+
+  assert.equal(runtime.creditProposal(client), null);
+  client.purchases.push(2080);
+  client.paymentHistory = 'Al corriente';
+
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(runtime.creditProposal(client))),
+    {
+      averageTicket: 1667,
+      proposedLimit: 1667,
+      reason: 'Promedio de 3 compras e historial al corriente',
+    },
+  );
+});
+
+test('Altas shows application decisions and a read-only system credit proposal', async () => {
+  const runtime = await createAppRuntime();
+  const client = runtime.clients.find((candidate) => candidate.id === 'CLI-101');
+  client.purchases.push(2080);
+  runtime.navigate('signups');
+
+  assert.match(runtime.app.innerHTML, /ALT-203/);
+  assert.match(runtime.app.innerHTML, /Enviada por vendedor/);
+  assert.match(runtime.app.innerHTML, /Aprobar alta/);
+  assert.match(runtime.app.innerHTML, /Devolver con observaciones/);
+  assert.match(runtime.app.innerHTML, /Propuesta del sistema/);
+  assert.match(runtime.app.innerHTML, /\$1,667/);
+  assert.doesNotMatch(runtime.app.innerHTML, /data-credit-(?:adjust|limit)|name="(?:credit|limit|proposed-limit)"|(?:Ajustar|Modificar) (?:l[ií]mite|monto)/i);
+});
