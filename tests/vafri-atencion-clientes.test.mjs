@@ -475,6 +475,19 @@ test('creditProposal requires an account to be current even after three purchase
   assert.equal(runtime.creditProposal(client), null);
 });
 
+test('CLI-102 stays credit-blocked until its third purchase and has no proposal', async () => {
+  const runtime = await createAppRuntime();
+  const client = runtime.clients.find((candidate) => candidate.id === 'CLI-102');
+
+  assert.equal(client.purchases.length, 2);
+  assert.equal(client.creditStatus, 'Bloqueado hasta la 3.ª compra');
+  assert.equal(runtime.creditProposal(client), null);
+
+  client.creditStatus = 'Disponible';
+  runtime.openClient(client.id);
+  assert.match(runtime.app.innerHTML, /Estado de crédito<\/h3><p class="status-blocked">Bloqueado hasta la 3\.ª compra<\/p>/);
+});
+
 test('offline mutation attempts are blocked without changing operational data', async () => {
   const runtime = await createAppRuntime();
   const client = runtime.clients.find((candidate) => candidate.id === 'CLI-101');
