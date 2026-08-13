@@ -489,6 +489,8 @@ test('offline mutation attempts are blocked without changing operational data', 
     urgencies: runtime.state.urgencies,
     auditTrail: runtime.state.auditTrail,
     nextIds: runtime.state.nextIds,
+    contact: client.contact,
+    fiscal: client.fiscal,
     visitDay: client.visitDay,
     sequence: client.sequence,
     applicationStatus: application.status,
@@ -509,6 +511,12 @@ test('offline mutation attempts are blocked without changing operational data', 
   }), null);
   assert.equal(runtime.approveApplication('ALT-203'), false);
   assert.equal(runtime.returnApplication('ALT-203', 'Sin conexión'), false);
+  assert.equal(runtime.updateClientContact('CLI-101', {
+    name: 'Contacto sin conexión', phone: '443 555 0101',
+  }, 'Prueba offline'), false);
+  assert.equal(runtime.updateClientFiscal('CLI-101', {
+    rfc: 'RFC999999AAA', address: 'Calle sin conexión',
+  }, 'Prueba offline'), false);
 
   assert.equal(JSON.stringify({
     preSales: runtime.state.preSales,
@@ -516,6 +524,8 @@ test('offline mutation attempts are blocked without changing operational data', 
     urgencies: runtime.state.urgencies,
     auditTrail: runtime.state.auditTrail,
     nextIds: runtime.state.nextIds,
+    contact: client.contact,
+    fiscal: client.fiscal,
     visitDay: client.visitDay,
     sequence: client.sequence,
     applicationStatus: application.status,
@@ -557,7 +567,116 @@ test('home exposes navigable operational cards with explicit empty states', asyn
     ['Urgencias', 'urgencies'],
     ['Fiscal pendiente', 'presales'],
   ]) {
-    assert.match(runtime.app.innerHTML, new RegExp(`data-nav="${screen}"[^>]*>[\\s\\S]*?${label}`));
+    assert.match(runtime.app.innerHTML, new RegExp(`${label}[\\s\\S]*?data-nav="${screen}"`));
   }
   assert.match(runtime.app.innerHTML, /Sin solicitudes pendientes\.|Sin excepciones de agenda registradas\.|Sin urgencias pendientes\.|Sin decisiones fiscales pendientes\./);
+});
+
+test('offline capture handlers retain the connection notice instead of replacing it with validation errors', async () => {
+  const runtime = await createAppRuntime();
+  const client = runtime.clients.find((candidate) => candidate.id === 'CLI-101');
+  const preSale = runtime.createPreSale({
+    clientId: client.id, lines: [{ productCode: '1005A', quantity: 1 }], deliveryType: 'Ruta móvil',
+  });
+  assert.equal(runtime.confirmFiscalDecision(preSale.id), true);
+  const snapshot = JSON.stringify({
+    preSales: runtime.state.preSales,
+    routeExceptions: runtime.state.routeExceptions,
+    urgencies: runtime.state.urgencies,
+    auditTrail: runtime.state.auditTrail,
+    contact: client.contact,
+    fiscal: client.fiscal,
+    visitDay: client.visitDay,
+    sequence: client.sequence,
+  });
+  runtime.state.connected = false;
+
+  const submit = (selector, elements, dataset = {}) => runtime.listeners.submit({
+    preventDefault() {},
+    target: { matches: (candidate) => candidate === selector, elements, dataset },
+  });
+  const quantities = {
+    'quantity-10026 / 11016': { value: '0' },
+    'quantity-1005A': { value: '1' },
+    'quantity-1005B': { value: '0' },
+    'quantity-1005P': { value: '0' },
+  };
+
+  runtime.navigate('presales');
+  submit('form[data-presale-form]', { ...quantities, 'client-id': { value: client.id }, 'delivery-type': { value: 'Ruta móvil' } });
+  assert.match(runtime.state.connectionNotice, /Se requiere conexión a internet/);
+  assert.notEqual(runtime.state.preSaleNotice, 'Agrega al menos una cantidad válida para crear la solicitud.');
+
+  runtime.navigate('clients');
+  submit('form[data-contact-form]', { name: { value: 'Contacto sin conexión' }, phone: { value: '443 555 0101' }, reason: { value: 'Prueba' } });
+  submit('form[data-fiscal-form]', { rfc: { value: 'RFC999999AAA' }, address: { value: 'Calle sin conexión' }, reason: { value: 'Prueba' } });
+  submit('form[data-route-change-form]', { 'visit-day': { value: 'Miércoles' }, sequence: { value: '1' }, reason: { value: 'Prueba' } });
+
+  runtime.navigate('urgencies');
+  submit('form[data-urgency-form]', { ...quantities, 'client-id': { value: client.id } });
+
+  runtime.navigate('presales');
+  submit('form[data-fiscal-decision-form]', {
+    'fiscal-decision': { value: 'con-factura' },
+    'fiscal-entity': { value: 'Vafri Comercial, S.A. de C.V.' },
+  }, { presaleId: preSale.id });
+
+  assert.equal(JSON.stringify({
+    preSales: runtime.state.preSales,
+    routeExceptions: runtime.state.routeExceptions,
+    urgencies: runtime.state.urgencies,
+    auditTrail: runtime.state.auditTrail,
+    contact: client.contact,
+    fiscal: client.fiscal,
+    visitDay: client.visitDay,
+    sequence: client.sequence,
+  }), snapshot);
+  assert.match(runtime.app.innerHTML, /Se requiere conexión a internet/);
+});
+
+test('offline fiscal and application click handlers preserve the connection notice and state', async () => {
+  const runtime = await createAppRuntime();
+  const preSale = runtime.createPreSale({
+    clientId: 'CLI-101', lines: [{ productCode: '1005A', quantity: 1 }], deliveryType: 'Ruta móvil',
+  });
+  const application = runtime.applications.find((candidate) => candidate.id === 'ALT-203');
+  const snapshot = JSON.stringify({ preSale, application, auditTrail: runtime.state.auditTrail });
+  runtime.state.connected = false;
+
+  runtime.listeners.click({
+    target: { closest: () => ({ dataset: { fiscalConfirmId: preSale.id } }) },
+  });
+  assert.match(runtime.state.connectionNotice, /Se requiere conexión a internet/);
+  assert.notEqual(runtime.state.preSaleNotice, 'No fue posible confirmar la decisión fiscal.');
+
+  runtime.listeners.click({
+    target: { closest: () => ({ dataset: { applicationApproveId: application.id } }) },
+  });
+  assert.match(runtime.state.connectionNotice, /Se requiere conexión a internet/);
+  assert.notEqual(runtime.state.applicationNotice, 'La solicitud ya no está disponible para aprobación.');
+
+  runtime.listeners.submit({
+    preventDefault() {},
+    target: {
+      matches: (selector) => selector === 'form[data-application-return-form]',
+      elements: { observations: { value: 'Observación válida' } },
+      dataset: { applicationId: application.id },
+    },
+  });
+  assert.match(runtime.state.connectionNotice, /Se requiere conexión a internet/);
+  assert.notEqual(runtime.state.applicationNotice, 'Escribe observaciones para devolver la solicitud.');
+  assert.equal(JSON.stringify({ preSale, application, auditTrail: runtime.state.auditTrail }), snapshot);
+});
+
+test('connection toggle exposes pressed state and dashboard cards keep headings outside controls', async () => {
+  const runtime = await createAppRuntime();
+
+  runtime.renderScreen('home');
+  assert.match(runtime.app.innerHTML, /data-action="toggle-connection"[^>]*aria-pressed="true"/);
+  assert.doesNotMatch(runtime.app.innerHTML, /<button[^>]*class="dashboard-card"[^>]*><h2/);
+  assert.match(runtime.app.innerHTML, /<article class="dashboard-card">[\s\S]*?<h2>Altas pendientes<\/h2>[\s\S]*?<button[^>]*data-nav="signups"/);
+
+  runtime.listeners.click({ target: { closest: () => ({ dataset: { action: 'toggle-connection' } }) } });
+
+  assert.match(runtime.app.innerHTML, /data-action="toggle-connection"[^>]*aria-pressed="false"/);
 });

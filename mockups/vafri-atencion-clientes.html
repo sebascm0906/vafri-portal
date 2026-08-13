@@ -71,10 +71,11 @@
     .secondary-action { color: var(--vafri-blue); background: #eaf0fb; }
     .connection-notice { margin: 16px 0 0; padding: 12px; border: 1px solid #f0c3c5; border-radius: 10px; color: #8f1c25; background: #fff0f1; font-size: .9rem; font-weight: 800; }
     .dashboard-grid { display: grid; gap: 14px; margin-top: 24px; }
-    .dashboard-card { display: grid; gap: 8px; min-height: 144px; padding: 18px; border: 1px solid var(--border); border-left: 4px solid var(--vafri-blue); color: var(--ink); background: var(--card); text-align: left; }
+    .dashboard-card { display: grid; gap: 8px; min-height: 144px; padding: 18px; border: 1px solid var(--border); border-left: 4px solid var(--vafri-blue); background: var(--card); }
     .dashboard-card h2, .dashboard-card p, .dashboard-card span { margin: 0; }
     .dashboard-card p { font-size: .88rem; }
     .dashboard-card span { color: var(--vafri-blue); font-size: .82rem; font-weight: 900; }
+    .dashboard-card__action { justify-self: start; margin-top: auto; }
 
     .bottom-nav { position: fixed; z-index: 2; bottom: 0; left: 50%; display: grid; grid-template-columns: repeat(5, 1fr); width: min(100%, 520px); padding: 8px 4px max(8px, env(safe-area-inset-bottom)); transform: translateX(-50%); border-top: 1px solid var(--border); background: var(--card); box-shadow: 0 -8px 20px rgb(23 58 117 / 6%); }
     .nav-button { display: grid; place-items: center; min-height: 52px; padding: 4px; border-radius: 9px; color: var(--muted); background: transparent; font-size: .68rem; font-weight: 800; }
@@ -121,6 +122,7 @@
       routeChangeNotice: '',
       urgencyNotice: '',
       applicationNotice: '',
+      connectionNotice: '',
       urgencyClientId: 'CLI-101',
     };
 
@@ -193,11 +195,15 @@
     }
 
     function connectionTool() {
-      return `<button type="button" class="connection-toggle" data-action="toggle-connection" aria-label="Simular conexión">${connectionIndicator()}</button>`;
+      return `<button type="button" class="connection-toggle" data-action="toggle-connection" aria-label="Simular conexión" aria-pressed="${state.connected}">${connectionIndicator()}</button>`;
     }
 
     function connectionNotice() {
-      return state.connected ? '' : '<p class="connection-notice" role="alert">Se requiere conexión a internet para capturar cambios.</p>';
+      return state.connected ? '' : `<p class="connection-notice" role="alert">${escapeHtml(state.connectionNotice || 'Se requiere conexión a internet para capturar cambios.')}</p>`;
+    }
+
+    function dashboardCard(title, detail, screen, actionLabel) {
+      return `<article class="dashboard-card"><h2>${escapeHtml(title)}</h2><p>${escapeHtml(detail)}</p><button type="button" class="dashboard-card__action" data-nav="${escapeHtml(screen)}"><span>${escapeHtml(actionLabel)}</span></button></article>`;
     }
 
     function shell(content, activeScreen) {
@@ -302,12 +308,14 @@
 
     function requireConnection() {
       if (state.connected) return true;
+      state.connectionNotice = 'Se requiere conexión a internet para capturar cambios.';
       renderScreen(state.screen);
       return false;
     }
 
     function toggleConnection() {
       state.connected = !state.connected;
+      if (state.connected) state.connectionNotice = '';
       renderScreen(state.screen);
       return state.connected;
     }
@@ -526,7 +534,9 @@
         const presales = state.preSales.length ? `${state.preSales.length} solicitud${state.preSales.length === 1 ? '' : 'es'} pendiente${state.preSales.length === 1 ? '' : 's'}.` : 'Sin solicitudes pendientes.';
         const applicationStatus = pendingApplications.length ? `${pendingApplications.length} solicitud${pendingApplications.length === 1 ? '' : 'es'} remitida${pendingApplications.length === 1 ? '' : 's'} por vendedores.` : 'Sin solicitudes pendientes.';
         const fiscalStatus = pendingFiscal.length ? `${pendingFiscal.length} decisión${pendingFiscal.length === 1 ? '' : 'es'} esperando confirmación.` : 'Sin decisiones fiscales pendientes.';
-        return shell(`<p class="eyebrow">Atención a Clientes</p><h1>Hola, ${escapeHtml(state.employee.name)}</h1><p>Consulta el estado operativo y abre cada bandeja para capturar con conexión activa.</p><section class="dashboard-grid" aria-label="Prioridades operativas"><button type="button" class="dashboard-card" data-nav="signups"><h2>Altas pendientes</h2><p>${applicationStatus}</p><span>Abrir altas</span></button><button type="button" class="dashboard-card" data-nav="presales"><h2>Preventas</h2><p>${presales}</p><span>Abrir preventas</span></button><button type="button" class="dashboard-card" data-nav="schedule"><h2>Agenda excepcional</h2><p>${state.routeExceptions.length ? `${state.routeExceptions.length} excepción${state.routeExceptions.length === 1 ? '' : 'es'} registrada${state.routeExceptions.length === 1 ? '' : 's'}.` : 'Sin excepciones de agenda registradas.'}</p><span>Abrir agenda</span></button><button type="button" class="dashboard-card" data-nav="urgencies"><h2>Urgencias</h2><p>${state.urgencies.length ? `${state.urgencies.length} urgencia${state.urgencies.length === 1 ? '' : 's'} registrada${state.urgencies.length === 1 ? '' : 's'}.` : 'Sin urgencias pendientes.'}</p><span>Abrir urgencias</span></button><button type="button" class="dashboard-card" data-nav="presales"><h2>Fiscal pendiente</h2><p>${fiscalStatus}</p><span>Revisar definición fiscal</span></button></section><section class="workspace" aria-label="Resumen de excepciones y urgencias"><article class="welcome-card"><h2>Excepciones de agenda</h2><div class="presale-list">${exceptions}</div></article><aside class="welcome-card"><h2>Urgencias por paquetería</h2><div class="presale-list">${urgencies}</div></aside></section>`, 'home');
+        const scheduleStatus = state.routeExceptions.length ? `${state.routeExceptions.length} excepción${state.routeExceptions.length === 1 ? '' : 'es'} registrada${state.routeExceptions.length === 1 ? '' : 's'}.` : 'Sin excepciones de agenda registradas.';
+        const urgencyStatus = state.urgencies.length ? `${state.urgencies.length} urgencia${state.urgencies.length === 1 ? '' : 's'} registrada${state.urgencies.length === 1 ? '' : 's'}.` : 'Sin urgencias pendientes.';
+        return shell(`<p class="eyebrow">Atención a Clientes</p><h1>Hola, ${escapeHtml(state.employee.name)}</h1><p>Consulta el estado operativo y abre cada bandeja para capturar con conexión activa.</p><section class="dashboard-grid" aria-label="Prioridades operativas">${dashboardCard('Altas pendientes', applicationStatus, 'signups', 'Abrir altas')}${dashboardCard('Preventas', presales, 'presales', 'Abrir preventas')}${dashboardCard('Agenda excepcional', scheduleStatus, 'schedule', 'Abrir agenda')}${dashboardCard('Urgencias', urgencyStatus, 'urgencies', 'Abrir urgencias')}${dashboardCard('Fiscal pendiente', fiscalStatus, 'presales', 'Revisar definición fiscal')}</section><section class="workspace" aria-label="Resumen de excepciones y urgencias"><article class="welcome-card"><h2>Excepciones de agenda</h2><div class="presale-list">${exceptions}</div></article><aside class="welcome-card"><h2>Urgencias por paquetería</h2><div class="presale-list">${urgencies}</div></aside></section>`, 'home');
       },
       schedule() {
         const exceptions = state.routeExceptions.length
@@ -608,10 +618,12 @@
       if (button && button.dataset.nav) navigate(button.dataset.nav);
       if (button && button.dataset.clientId) openClient(button.dataset.clientId);
       if (button && button.dataset.fiscalConfirmId) {
+        if (!requireConnection()) return;
         state.preSaleNotice = confirmFiscalDecision(button.dataset.fiscalConfirmId) ? '' : 'No fue posible confirmar la decisión fiscal.';
         renderScreen('presales');
       }
       if (button && button.dataset.applicationApproveId) {
+        if (!requireConnection()) return;
         state.applicationNotice = approveApplication(button.dataset.applicationApproveId) ? '' : 'La solicitud ya no está disponible para aprobación.';
         renderScreen('signups');
       }
@@ -629,14 +641,17 @@
       }
       if (form.matches('form[data-contact-form]')) {
         event.preventDefault();
+        if (!requireConnection()) return;
         updateClientContact(state.selectedClientId, { name: form.elements.name.value, phone: form.elements.phone.value }, form.elements.reason.value);
       }
       if (form.matches('form[data-fiscal-form]')) {
         event.preventDefault();
+        if (!requireConnection()) return;
         updateClientFiscal(state.selectedClientId, { rfc: form.elements.rfc.value, address: form.elements.address.value }, form.elements.reason.value);
       }
       if (form.matches('form[data-presale-form]')) {
         event.preventDefault();
+        if (!requireConnection()) return;
         const lines = productCatalog.map((product) => ({ productCode: product.code, quantity: Number(form.elements[`quantity-${product.code}`].value) }))
           .filter((line) => line.quantity > 0);
         const preSale = createPreSale({ clientId: form.elements['client-id'].value, lines, deliveryType: form.elements['delivery-type'].value });
@@ -645,6 +660,7 @@
       }
       if (form.matches('form[data-route-change-form]')) {
         event.preventDefault();
+        if (!requireConnection()) return;
         const entry = requestRouteChange({
           clientId: form.elements['client-id'] ? form.elements['client-id'].value : state.selectedClientId,
           visitDay: form.elements['visit-day'].value,
@@ -656,6 +672,7 @@
       }
       if (form.matches('form[data-urgency-form]')) {
         event.preventDefault();
+        if (!requireConnection()) return;
         const lines = productCatalog.map((product) => ({ productCode: product.code, quantity: Number(form.elements[`quantity-${product.code}`].value) }))
           .filter((line) => line.quantity > 0);
         const urgency = createUrgency({ clientId: form.elements['client-id'].value, lines });
@@ -664,12 +681,14 @@
       }
       if (form.matches('form[data-fiscal-decision-form]')) {
         event.preventDefault();
+        if (!requireConnection()) return;
         const recorded = recordFiscalDecision(form.dataset.presaleId, form.elements['fiscal-decision'].value, form.elements['fiscal-entity'].value);
         state.preSaleNotice = recorded ? '' : 'La factura sólo puede registrarse para Vafri Comercial, S.A. de C.V.';
         renderScreen('presales');
       }
       if (form.matches('form[data-application-return-form]')) {
         event.preventDefault();
+        if (!requireConnection()) return;
         const returned = returnApplication(form.dataset.applicationId, form.elements.observations.value);
         state.applicationNotice = returned ? '' : 'Escribe observaciones para devolver la solicitud.';
         renderScreen('signups');
