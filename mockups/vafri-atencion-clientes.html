@@ -183,6 +183,19 @@
       return clients.find((client) => client.id === id);
     }
 
+    function getClientPreSales(clientId) {
+      const client = findClient(clientId);
+      const preSalesById = new Map();
+      (client?.preSales || []).forEach((preSale) => {
+        const id = preSale.id || preSale.folio;
+        if (id) preSalesById.set(id, { id, status: preSale.status });
+      });
+      state.preSales.filter((preSale) => preSale.clientId === clientId).forEach((preSale) => {
+        preSalesById.set(preSale.id, preSale);
+      });
+      return Array.from(preSalesById.values());
+    }
+
     function searchClients(query) {
       state.clientSearchQuery = String(query ?? '');
       const normalizedQuery = state.clientSearchQuery.trim().toLocaleLowerCase('es-MX');
@@ -351,7 +364,7 @@
         const results = !query ? clients : clients.filter((client) => [client.name, client.phone, client.code, client.id]
           .some((value) => value.toLocaleLowerCase('es-MX').includes(query)));
         const resultMarkup = results.length ? results.map((client) => `<button type="button" class="client-result" data-client-id="${escapeHtml(client.id)}"><strong>${escapeHtml(client.name)}</strong><span>${escapeHtml(client.code)} · ${escapeHtml(client.phone)}</span></button>`).join('') : `<p>No encontramos clientes para “${escapeHtml(state.clientSearchQuery)}”.</p>`;
-        const openPreSales = state.preSales.filter((preSale) => preSale.clientId === selectedClient.id);
+        const openPreSales = getClientPreSales(selectedClient.id);
         const preSales = openPreSales.length
           ? openPreSales.map((preSale) => `${escapeHtml(preSale.id)} · ${escapeHtml(preSale.status)}`).join('<br>')
           : 'Sin preventas abiertas';

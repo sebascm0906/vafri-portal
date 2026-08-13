@@ -218,6 +218,23 @@ test('client profile derives open presales from state after a request is created
   assert.match(runtime.app.innerHTML, new RegExp(`${preSale.id} · Solicitud pendiente`));
 });
 
+test('client profile preserves seeded presales and combines a new request without duplicates', async () => {
+  const runtime = await createAppRuntime();
+
+  runtime.openClient('CLI-101');
+  assert.match(runtime.app.innerHTML, /PV-8821 · En seguimiento/);
+
+  const preSale = runtime.createPreSale({
+    clientId: 'CLI-101', lines: [{ productCode: '1005A', quantity: 1 }], deliveryType: 'Ruta móvil',
+  });
+  runtime.openClient('CLI-101');
+
+  assert.match(runtime.app.innerHTML, /PV-8821 · En seguimiento/);
+  assert.match(runtime.app.innerHTML, new RegExp(`${preSale.id} · Solicitud pendiente`));
+  assert.equal((runtime.app.innerHTML.match(/PV-8821 · En seguimiento/g) || []).length, 1);
+  assert.equal((runtime.app.innerHTML.match(new RegExp(`${preSale.id} · Solicitud pendiente`, 'g')) || []).length, 1);
+});
+
 test('presales screen exposes the informational catalog and no price or discount controls', async () => {
   const runtime = await createAppRuntime();
 
