@@ -275,3 +275,54 @@ test('fiscal decisions require customer confirmation and preserve the applicable
   assert.equal(noInvoicePreSale.fiscalStatus, 'Sin factura');
   assert.equal(noInvoicePreSale.fiscalEntity, null);
 });
+
+test('requestRouteChange requires a reason and traces the previous and next schedule', async () => {
+  const runtime = await createAppRuntime();
+  const client = runtime.clients.find((candidate) => candidate.id === 'CLI-101');
+  const originalSchedule = { visitDay: client.visitDay, sequence: client.sequence };
+
+  assert.equal(typeof runtime.requestRouteChange, 'function');
+  assert.equal(runtime.requestRouteChange({
+    clientId: client.id, visitDay: 'Miércoles', sequence: 1, reason: '   ',
+  }), null);
+  assert.deepEqual({ visitDay: client.visitDay, sequence: client.sequence }, originalSchedule);
+  assert.equal(runtime.state.auditTrail.length, 0);
+
+  const entry = runtime.requestRouteChange({
+    clientId: client.id, visitDay: 'Miércoles', sequence: '1', reason: 'Cierre temporal del local el martes',
+  });
+
+  assert.equal(client.visitDay, 'Miércoles');
+  assert.equal(client.sequence, 1);
+  assert.equal(entry.clientId, client.id);
+  assert.equal(entry.employee, 'Andrea Ruiz');
+  assert.equal(entry.field, 'cambio_ruta');
+  assert.equal(entry.previousValue, 'Martes · Secuencia 3');
+  assert.equal(entry.newValue, 'Miércoles · Secuencia 1');
+  assert.equal(entry.reason, 'Cierre temporal del local el martes');
+});
+
+test('createUrgency creates a courier dispatch without changing the regular client schedule', async () => {
+  const runtime = await createAppRuntime();
+  const client = runtime.clients.find((candidate) => candidate.id === 'CLI-102');
+  const scheduleSnapshot = { visitDay: client.visitDay, sequence: client.sequence };
+
+  assert.equal(typeof runtime.createUrgency, 'function');
+  const urgency = runtime.createUrgency({
+    clientId: client.id,
+    lines: [{ productCode: '1005P', quantity: 2 }],
+  });
+
+  assert.equal(urgency.id, 'URG-001');
+  assert.equal(urgency.clientId, client.id);
+  assert.equal(urgency.channel, 'Directo desde CEDIS · Paquetería');
+  assert.equal(urgency.collectionVisit, '21 ago · 09:15');
+  assert.deepEqual(JSON.parse(JSON.stringify(urgency.routeSnapshot)), scheduleSnapshot);
+  assert.deepEqual(JSON.parse(JSON.stringify(urgency.lines)), [{ productCode: '1005P', quantity: 2 }]);
+  assert.deepEqual({ visitDay: client.visitDay, sequence: client.sequence }, scheduleSnapshot);
+  assert.equal(runtime.state.urgencies.length, 1);
+  assert.equal(runtime.state.auditTrail[0].clientId, client.id);
+  assert.equal(runtime.state.auditTrail[0].field, 'urgencia_creada');
+  assert.equal(runtime.state.auditTrail[0].newValue, 'Directo desde CEDIS · Paquetería');
+  assert.equal(runtime.state.auditTrail[0].reason, 'Cobro en próxima visita: 21 ago · 09:15');
+});
