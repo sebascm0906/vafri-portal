@@ -173,3 +173,76 @@ test('client activity does not show another client audit entries', async () => {
   assert.doesNotMatch(runtime.app.innerHTML, /Confirmación exclusiva CLI-101/);
   assert.doesNotMatch(runtime.app.innerHTML, /443 201 4488 → 443 555 0198/);
 });
+
+test('createPreSale creates a pending mobile-route request without changing the informational catalog', async () => {
+  const runtime = await createAppRuntime();
+  const catalogSnapshot = JSON.stringify(runtime.productCatalog);
+
+  const preSale = runtime.createPreSale({
+    clientId: 'CLI-101',
+    lines: [{ productCode: '10026 / 11016', quantity: 2 }],
+    deliveryType: 'Ruta móvil',
+  });
+
+  assert.equal(preSale.id, 'PRE-001');
+  assert.equal(preSale.clientId, 'CLI-101');
+  assert.deepEqual(JSON.parse(JSON.stringify(preSale.lines)), [{ productCode: '10026 / 11016', quantity: 2 }]);
+  assert.equal(preSale.deliveryType, 'Ruta móvil');
+  assert.equal(preSale.requestedVisit, '19 ago · 10:30');
+  assert.equal(preSale.status, 'Solicitud pendiente');
+  assert.equal(JSON.stringify(runtime.productCatalog), catalogSnapshot);
+  assert.equal(runtime.state.preSales.length, 1);
+  assert.equal(runtime.state.auditTrail[0].field, 'preventa_creada');
+  assert.equal(runtime.state.auditTrail[0].clientId, 'CLI-101');
+});
+
+test('createPreSale accepts only an existing client, valid product lines, quantities, and delivery type', async () => {
+  const runtime = await createAppRuntime();
+
+  assert.equal(runtime.createPreSale({ clientId: 'CLI-404', lines: [{ productCode: '1005A', quantity: 1 }], deliveryType: 'Ruta móvil' }), false);
+  assert.equal(runtime.createPreSale({ clientId: 'CLI-101', lines: [], deliveryType: 'Ruta móvil' }), false);
+  assert.equal(runtime.createPreSale({ clientId: 'CLI-101', lines: [{ productCode: '1005A', quantity: 0 }], deliveryType: 'Ruta móvil' }), false);
+  assert.equal(runtime.createPreSale({ clientId: 'CLI-101', lines: [{ productCode: 'NO-EXISTE', quantity: 1 }], deliveryType: 'Ruta móvil' }), false);
+  assert.equal(runtime.createPreSale({ clientId: 'CLI-101', lines: [{ productCode: '1005A', quantity: 1 }], deliveryType: 'Entrega urgente' }), false);
+  assert.equal(runtime.state.preSales.length, 0);
+});
+
+test('presales screen exposes the informational catalog and no price or discount controls', async () => {
+  const runtime = await createAppRuntime();
+
+  runtime.navigate('presales');
+
+  for (const productCode of ['10026 / 11016', '1005A', '1005B', '1005P']) {
+    assert.match(runtime.app.innerHTML, new RegExp(productCode.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  }
+  assert.match(runtime.app.innerHTML, /Sin reserva ni descuento de inventario/);
+  assert.match(runtime.app.innerHTML, /Carga sugerida para Almacén/);
+  assert.doesNotMatch(runtime.app.innerHTML, /data-presale-(?:price|discount)|name="(?:price|discount)"|<label[^>]*>[^<]*(?:Precio|Descuento)/i);
+});
+
+test('fiscal decisions require customer confirmation and preserve the applicable fiscal entity', async () => {
+  const runtime = await createAppRuntime();
+  const invoicePreSale = runtime.createPreSale({
+    clientId: 'CLI-101', lines: [{ productCode: '1005A', quantity: 1 }], deliveryType: 'Directo desde CEDIS',
+  });
+  const noInvoicePreSale = runtime.createPreSale({
+    clientId: 'CLI-102', lines: [{ productCode: '1005B', quantity: 1 }], deliveryType: 'Paquetería',
+  });
+
+  assert.equal(invoicePreSale.fiscalStatus, 'Pendiente de confirmación del cliente');
+  assert.equal(invoicePreSale.fiscalEntity, null);
+  assert.equal(runtime.recordFiscalDecision(invoicePreSale.id, 'con-factura', 'Vafri Comercial, S.A. de C.V.'), false);
+  assert.equal(runtime.recordFiscalDecision(invoicePreSale.id, 'sin-factura'), false);
+  assert.equal(runtime.confirmFiscalDecision('PRE-404'), false);
+  assert.equal(runtime.confirmFiscalDecision(invoicePreSale.id), true);
+  assert.equal(runtime.confirmFiscalDecision(invoicePreSale.id), false);
+  assert.equal(runtime.recordFiscalDecision(invoicePreSale.id, 'con-factura', ''), false);
+  assert.equal(runtime.recordFiscalDecision(invoicePreSale.id, 'con-factura', 'Vafri Comercial, S.A. de C.V.'), true);
+  assert.equal(invoicePreSale.fiscalStatus, 'Con factura');
+  assert.equal(invoicePreSale.fiscalEntity, 'Vafri Comercial, S.A. de C.V.');
+
+  assert.equal(runtime.confirmFiscalDecision(noInvoicePreSale.id), true);
+  assert.equal(runtime.recordFiscalDecision(noInvoicePreSale.id, 'sin-factura', 'Debe ignorarse'), true);
+  assert.equal(noInvoicePreSale.fiscalStatus, 'Sin factura');
+  assert.equal(noInvoicePreSale.fiscalEntity, null);
+});
