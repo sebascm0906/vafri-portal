@@ -203,9 +203,12 @@
     function closeCashCut({ cutId, receivedAmount, reason } = {}) {
       const employee = cashCutMutationGuard();
       const cut = getCashCut(cutId);
+      const receivedInputProvided = receivedAmount !== null
+        && receivedAmount !== undefined
+        && (typeof receivedAmount !== 'string' || receivedAmount.trim() !== '');
       const received = Number(receivedAmount);
       const normalizedReason = String(reason || '').trim();
-      if (!employee || !cut || !Number.isFinite(received) || received < 0 || cut.status === 'Cerrado') return null;
+      if (!employee || !cut || !receivedInputProvided || !Number.isFinite(received) || received < 0 || cut.status === 'Cerrado') return null;
       const difference = received - cut.expectedAmount;
       if (difference !== 0 && !normalizedReason) return null;
       cut.receivedAmount = received;

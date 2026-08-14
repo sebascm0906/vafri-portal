@@ -907,6 +907,34 @@ test('cash cuts reject non-finite and negative received amounts without mutation
   }
 });
 
+test('cash cuts reject absent or blank received amounts without mutation', async () => {
+  for (const receivedAmount of [undefined, null, '', '   ']) {
+    const runtime = await createAppRuntime();
+    runtime.login('5204', '1947');
+    const cut = runtime.getCashCut('COR-401');
+    const before = { ...cut };
+    const auditCount = runtime.auditTrail.length;
+
+    assert.equal(runtime.closeCashCut({ cutId: cut.id, receivedAmount, reason: 'Diferencia revisada.' }), null);
+    assert.deepEqual({ ...cut }, before);
+    assert.equal(runtime.auditTrail.length, auditCount);
+  }
+});
+
+test('cash cuts retain explicit numeric zero input when zero is the expected amount', async () => {
+  for (const receivedAmount of [0, '0']) {
+    const runtime = await createAppRuntime();
+    runtime.login('5204', '1947');
+    const cut = runtime.getCashCut('COR-402');
+    cut.expectedAmount = 0;
+
+    assert.equal(runtime.closeCashCut({ cutId: cut.id, receivedAmount, reason: '' }), cut);
+    assert.equal(cut.receivedAmount, 0);
+    assert.equal(cut.difference, 0);
+    assert.equal(cut.reason, null);
+  }
+});
+
 test('a justified cash-cut difference closes once, retains the difference, and links seller cash payments', async () => {
   const runtime = await createAppRuntime();
   runtime.login('5204', '1947');
