@@ -172,6 +172,7 @@
       const client = clients.find((entry) => entry.id === clientId);
       if (!client) return null;
       state.selectedClientId = clientId;
+      state.selectedDocumentId = null;
       return {
         ...client,
         openDocuments: getOpenDocuments(clientId),
@@ -292,6 +293,16 @@
       if (typeof searchInput.setSelectionRange === 'function') searchInput.setSelectionRange(start, end);
     }
 
+    function updateAccountSearch(event, renderResults) {
+      const cursorStart = Number.isInteger(event.target.selectionStart) ? event.target.selectionStart : event.target.value.length;
+      const cursorEnd = Number.isInteger(event.target.selectionEnd) ? event.target.selectionEnd : cursorStart;
+      state.accountSearch = event.target.value;
+      state.selectedClientId = null;
+      if (!renderResults) return;
+      renderScreen('accounts');
+      focusClientSearch(cursorStart, cursorEnd);
+    }
+
     function workspaceScreen(screen) {
       const content = {
         collections: placeholder('Cobros', 'Este módulo estará disponible próximamente.', 'collections'),
@@ -338,12 +349,12 @@
 
     app.addEventListener('input', (event) => {
       if (!event.target.matches('[data-input="client-search"]')) return;
-      const cursorStart = Number.isInteger(event.target.selectionStart) ? event.target.selectionStart : event.target.value.length;
-      const cursorEnd = Number.isInteger(event.target.selectionEnd) ? event.target.selectionEnd : cursorStart;
-      state.accountSearch = event.target.value;
-      state.selectedClientId = null;
-      renderScreen('accounts');
-      focusClientSearch(cursorStart, cursorEnd);
+      updateAccountSearch(event, !event.isComposing);
+    });
+
+    app.addEventListener('compositionend', (event) => {
+      if (!event.target.matches('[data-input="client-search"]')) return;
+      updateAccountSearch(event, true);
     });
 
     app.addEventListener('click', (event) => {

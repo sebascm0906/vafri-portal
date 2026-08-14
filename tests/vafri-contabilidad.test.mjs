@@ -100,6 +100,16 @@ test('opening a client exposes account identity, assignments, balance, open docu
   assert.ok(profile.auditTrail.length > 0);
 });
 
+test('opening a different client clears the previously selected document', async () => {
+  const runtime = await createAppRuntime();
+
+  runtime.state.selectedDocumentId = 'DOC-391';
+  runtime.openClient('CLI-TAL-002');
+
+  assert.equal(runtime.state.selectedClientId, 'CLI-TAL-002');
+  assert.equal(runtime.state.selectedDocumentId, null);
+});
+
 test('account semáforo is derived from the oldest open document and blocks sales from 60 days', async () => {
   const runtime = await createAppRuntime();
 
@@ -107,9 +117,19 @@ test('account semáforo is derived from the oldest open document and blocks sale
     color: 'verde', label: 'Verde · al corriente', maxDaysOpen: 18, blocked: false,
   });
 
+  runtime.documents.find((document) => document.number === 'FAC-2026-00391').daysOpen = 29;
+  assert.deepEqual({ ...runtime.getAccountStatus('CLI-REF-001') }, {
+    color: 'verde', label: 'Verde · al corriente', maxDaysOpen: 29, blocked: false,
+  });
+
   runtime.documents.find((document) => document.number === 'FAC-2026-00391').daysOpen = 45;
   assert.deepEqual({ ...runtime.getAccountStatus('CLI-REF-001') }, {
     color: 'amarillo', label: 'Amarillo · 30–59 días', maxDaysOpen: 45, blocked: false,
+  });
+
+  runtime.documents.find((document) => document.number === 'FAC-2026-00391').daysOpen = 59;
+  assert.deepEqual({ ...runtime.getAccountStatus('CLI-REF-001') }, {
+    color: 'amarillo', label: 'Amarillo · 30–59 días', maxDaysOpen: 59, blocked: false,
   });
 
   runtime.documents.find((document) => document.number === 'FAC-2026-00391').daysOpen = 60;
@@ -197,6 +217,36 @@ test('Cuentas search keeps focus and caret while typing multi-character names, c
   assert.deepEqual(runtime.selectionRanges.at(-1), {
     selector: '#client-search', start: '55 5555 0147'.length, end: '55 5555 0147'.length,
   });
+});
+
+test('Cuentas keeps the composing input in place and filters when composition ends', async () => {
+  const runtime = await createAppRuntime();
+
+  runtime.login('5204', '1947');
+  runtime.navigate('accounts');
+  const initialMarkup = runtime.app.innerHTML;
+
+  runtime.listeners.input({
+    isComposing: true,
+    target: {
+      value: 'Pist', selectionStart: 4, selectionEnd: 4,
+      matches: (selector) => selector === '[data-input="client-search"]',
+    },
+  });
+
+  assert.equal(runtime.state.accountSearch, 'Pist');
+  assert.equal(runtime.app.innerHTML, initialMarkup);
+
+  runtime.listeners.compositionend({
+    target: {
+      value: 'Pistón', selectionStart: 6, selectionEnd: 6,
+      matches: (selector) => selector === '[data-input="client-search"]',
+    },
+  });
+
+  assert.equal(runtime.state.accountSearch, 'Pistón');
+  assert.match(runtime.app.innerHTML, /data-client-id="CLI-TAL-002"/);
+  assert.equal(runtime.focusedSelectors.at(-1), '#client-search');
 });
 
 test('delegated login submission opens the home screen', async () => {
