@@ -316,3 +316,52 @@ test('Más gives Gerencia an online-only explanation, profile and help, while th
   for (const breakpoint of ['min-width:600px', 'min-width:900px']) assert.match(html, new RegExp(breakpoint));
   assert.match(html, /article class="(?:kpi|alert|tray|card)/);
 });
+
+test('shared-filter reports retain four executive summaries and a visible, non-operational demo audit', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('8101', '7314');
+  runtime.navigate('reports');
+
+  assert.equal(runtime.state.reportAudit.length, 0);
+  assert.equal(runtime.state.reportResult, null);
+  for (const label of ['Ventas y cobranza', 'Crédito', 'Cargas', 'Rutas']) assert.match(runtime.app.innerHTML, new RegExp(label));
+
+  runtime.state.filters.cedis = 'CEDIS Uruapan';
+  runtime.renderScreen('reports');
+  const filtered = runtime.buildReport();
+  assert.equal(filtered.summary.sales, 360000);
+  assert.equal(filtered.summary.collections, 280000);
+  assert.match(runtime.app.innerHTML, /\$360,000/);
+
+  const operationalSnapshot = JSON.stringify({ authorizations: runtime.authorizations, dashboard: runtime.getDashboard() });
+  runtime.exportReport();
+  assert.deepEqual({ ...runtime.state.reportResult }, {
+    action: 'export',
+    name: 'gerencia-mes-actual-cedis-uruapan.csv',
+    summary: 'Ventas $360,000 · Cobranza $280,000 · Crédito $430,000 · Cargas 14 de 14 · Rutas 7 de 8',
+  });
+  assert.equal(runtime.state.reportAudit.length, 1);
+  assert.equal(runtime.state.reportAudit[0], runtime.state.reportResult);
+  assert.match(runtime.app.innerHTML, /gerencia-mes-actual-cedis-uruapan\.csv/);
+  assert.match(runtime.app.innerHTML, /Cargas 14 de 14/);
+
+  runtime.shareReport();
+  assert.equal(runtime.state.reportAudit.length, 2);
+  assert.equal(runtime.state.reportAudit[1].action, 'share');
+  assert.equal(JSON.stringify({ authorizations: runtime.authorizations, dashboard: runtime.getDashboard() }), operationalSnapshot);
+});
+
+test('Gerencia keeps one page main landmark, an accessible login header, and the 1440px workspace ceiling', async () => {
+  const runtime = await createAppRuntime();
+  const html = await readFile(mockupPath, 'utf8');
+
+  assert.match(html, /<body><div id="app"><\/div>/);
+  assert.doesNotMatch(html, /<main id="app">/);
+  assert.match(runtime.app.innerHTML, /<main class="screen login"/);
+  assert.equal((runtime.app.innerHTML.match(/<main\b/g) || []).length, 1);
+  assert.match(runtime.app.innerHTML, /class="brand-logo"/);
+  assert.match(runtime.app.innerHTML, /data-action="toggle-connection"[^>]*aria-pressed="true"/);
+  assert.match(runtime.app.innerHTML, /name="employee" inputmode="numeric" autocomplete="username"/);
+  assert.match(runtime.app.innerHTML, /name="pin" type="password" inputmode="numeric" autocomplete="current-password"/);
+  assert.match(html, /width:min\(100%,1440px\)/);
+});
