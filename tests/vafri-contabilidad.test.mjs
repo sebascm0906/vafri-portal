@@ -68,6 +68,67 @@ test('accounts shell renders the selected client and document context safely', a
   assert.doesNotMatch(runtime.app.innerHTML, /Cliente seleccionado: <CLI-001>/);
 });
 
+test('client search finds fictional refaccionaria and taller accounts by name, code, and phone', async () => {
+  const runtime = await createAppRuntime();
+
+  assert.equal(runtime.searchClients('motor norte')[0].id, 'CLI-REF-001');
+  assert.equal(runtime.searchClients('CLI-TAL-002')[0].name, 'Taller El Pistón, S.A. de C.V.');
+  assert.equal(runtime.searchClients('55 5555 0147')[0].id, 'CLI-TAL-002');
+});
+
+test('opening a client exposes account identity, assignments, balance, open documents, aging, payments, and audit trail', async () => {
+  const runtime = await createAppRuntime();
+
+  const profile = runtime.openClient('CLI-TAL-002');
+  const openDocuments = runtime.getOpenDocuments('CLI-TAL-002');
+
+  assert.equal(profile.name, 'Taller El Pistón, S.A. de C.V.');
+  assert.equal(profile.route, 'Ruta 12 · Poniente');
+  assert.equal(profile.taxRegime, 'S.A. de C.V.');
+  assert.equal(profile.assignedTo, 'RESICO');
+  assert.equal(profile.balance, 28450);
+  assert.deepEqual([...openDocuments.map((document) => document.number)], ['FAC-2026-00418', 'NTA-2026-00073']);
+  assert.equal(profile.accountStatus.label, 'Rojo · 60+ días · ventas bloqueadas');
+  assert.equal(profile.accountStatus.blocked, true);
+  assert.ok(profile.appliedPayments.length > 0);
+  assert.ok(profile.auditTrail.length > 0);
+});
+
+test('account semáforo is derived from the oldest open document and blocks sales from 60 days', async () => {
+  const runtime = await createAppRuntime();
+
+  assert.deepEqual({ ...runtime.getAccountStatus('CLI-REF-001') }, {
+    color: 'verde', label: 'Verde · al corriente', maxDaysOpen: 18, blocked: false,
+  });
+
+  runtime.documents.find((document) => document.number === 'FAC-2026-00391').daysOpen = 45;
+  assert.deepEqual({ ...runtime.getAccountStatus('CLI-REF-001') }, {
+    color: 'amarillo', label: 'Amarillo · 30–59 días', maxDaysOpen: 45, blocked: false,
+  });
+
+  runtime.documents.find((document) => document.number === 'FAC-2026-00391').daysOpen = 60;
+  assert.deepEqual({ ...runtime.getAccountStatus('CLI-REF-001') }, {
+    color: 'rojo', label: 'Rojo · 60+ días · ventas bloqueadas', maxDaysOpen: 60, blocked: true,
+  });
+});
+
+test('accounts UI renders the selected account details and escapes dynamic client content', async () => {
+  const runtime = await createAppRuntime();
+
+  runtime.login('5204', '1947');
+  const client = runtime.clients.find((entry) => entry.id === 'CLI-TAL-002');
+  client.route = '<Ruta Poniente>';
+  runtime.openClient(client.id);
+  runtime.navigate('accounts');
+
+  assert.match(runtime.app.innerHTML, /Taller El Pistón, S.A. de C.V./);
+  assert.match(runtime.app.innerHTML, /&lt;Ruta Poniente&gt;/);
+  assert.match(runtime.app.innerHTML, /RESICO/);
+  assert.match(runtime.app.innerHTML, /Saldo abierto/);
+  assert.match(runtime.app.innerHTML, /FAC-2026-00418/);
+  assert.doesNotMatch(runtime.app.innerHTML, /<Ruta Poniente>/);
+});
+
 test('delegated login submission opens the home screen', async () => {
   const runtime = await createAppRuntime();
   let prevented = false;
