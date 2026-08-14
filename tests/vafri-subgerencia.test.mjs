@@ -188,7 +188,7 @@ test('Subgerencia exposes the four Gerencia authorization contexts strictly for 
     const typeSpecificStart = runtime.app.innerHTML.indexOf('class="auth-context"');
     const auditStart = runtime.app.innerHTML.indexOf('id="authorization-audit"');
     assert.ok(coreStart >= 0, `${id} should have core authorization metadata`);
-    assert.ok(coreStart < typeSpecificStart && typeSpecificStart < auditStart, `${id} should place core metadata before type-specific fields and audit`);
+    assert.ok(coreStart < auditStart && auditStart < typeSpecificStart, `${id} should place core metadata, then audit, before type-specific fields`);
     const coreMetadata = runtime.app.innerHTML.slice(coreStart, typeSpecificStart);
     assert.ok(coreMetadata.indexOf('Solicitante:') < coreMetadata.indexOf('Estatus:'));
     assert.ok(coreMetadata.indexOf('Estatus:') < coreMetadata.indexOf(expected.motivoLabel));
