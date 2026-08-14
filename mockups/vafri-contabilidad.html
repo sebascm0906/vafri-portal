@@ -285,6 +285,13 @@
       </section>`;
     }
 
+    function focusClientSearch(start = state.accountSearch.length, end = start) {
+      const searchInput = app.querySelector('#client-search');
+      if (!searchInput) return;
+      searchInput.focus();
+      if (typeof searchInput.setSelectionRange === 'function') searchInput.setSelectionRange(start, end);
+    }
+
     function workspaceScreen(screen) {
       const content = {
         collections: placeholder('Cobros', 'Este módulo estará disponible próximamente.', 'collections'),
@@ -331,9 +338,12 @@
 
     app.addEventListener('input', (event) => {
       if (!event.target.matches('[data-input="client-search"]')) return;
+      const cursorStart = Number.isInteger(event.target.selectionStart) ? event.target.selectionStart : event.target.value.length;
+      const cursorEnd = Number.isInteger(event.target.selectionEnd) ? event.target.selectionEnd : cursorStart;
       state.accountSearch = event.target.value;
       state.selectedClientId = null;
       renderScreen('accounts');
+      focusClientSearch(cursorStart, cursorEnd);
     });
 
     app.addEventListener('click', (event) => {
@@ -349,8 +359,7 @@
         state.selectedClientId = null;
         state.accountSearch = '';
         renderScreen('accounts');
-        const searchInput = app.querySelector('#client-search');
-        if (searchInput) searchInput.focus();
+        focusClientSearch();
       }
       const action = event.target.closest('[data-action="toggle-connection"]');
       if (action) {

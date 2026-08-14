@@ -11,11 +11,17 @@ async function createAppRuntime() {
   let renderedHtml = '';
   const listeners = {};
   const focusedSelectors = [];
+  const selectionRanges = [];
   const app = {
     get innerHTML() { return renderedHtml; },
     set innerHTML(value) { renderedHtml = value; },
     addEventListener(type, listener) { listeners[type] = listener; },
-    querySelector(selector) { return { focus() { focusedSelectors.push(selector); } }; },
+    querySelector(selector) {
+      return {
+        focus() { focusedSelectors.push(selector); },
+        setSelectionRange(start, end) { selectionRanges.push({ selector, start, end }); },
+      };
+    },
   };
   const window = {};
   const context = {
@@ -24,7 +30,7 @@ async function createAppRuntime() {
   };
 
   vm.runInNewContext(script, context);
-  return { app, listeners, focusedSelectors, ...window.__contabilidadTestApi };
+  return { app, listeners, focusedSelectors, selectionRanges, ...window.__contabilidadTestApi };
 }
 
 test('Vafri Contabilidad provides the employee login shell', async () => {
@@ -156,6 +162,41 @@ test('Cuentas search input filters result buttons and opens the selected account
   assert.equal(runtime.state.selectedClientId, 'CLI-TAL-002');
   assert.match(runtime.app.innerHTML, /Taller El Pistón, S\.A\. de C\.V\./);
   assert.match(runtime.app.innerHTML, /Documentos abiertos/);
+});
+
+test('Cuentas search keeps focus and caret while typing multi-character names, codes, and phones', async () => {
+  const runtime = await createAppRuntime();
+  const typeSearch = (value) => {
+    for (let index = 1; index <= value.length; index += 1) {
+      const typed = value.slice(0, index);
+      runtime.listeners.input({
+        target: {
+          value: typed,
+          selectionStart: typed.length,
+          selectionEnd: typed.length,
+          matches: (selector) => selector === '[data-input="client-search"]',
+        },
+      });
+    }
+  };
+
+  runtime.login('5204', '1947');
+  runtime.navigate('accounts');
+  runtime.focusedSelectors.length = 0;
+  runtime.selectionRanges.length = 0;
+
+  typeSearch('pistón');
+  assert.match(runtime.app.innerHTML, /data-client-id="CLI-TAL-002"/);
+  typeSearch('CLI-TAL-002');
+  assert.match(runtime.app.innerHTML, /data-client-id="CLI-TAL-002"/);
+  typeSearch('55 5555 0147');
+  assert.match(runtime.app.innerHTML, /data-client-id="CLI-TAL-002"/);
+
+  const totalKeystrokes = 'pistón'.length + 'CLI-TAL-002'.length + '55 5555 0147'.length;
+  assert.equal(runtime.focusedSelectors.filter((selector) => selector === '#client-search').length, totalKeystrokes);
+  assert.deepEqual(runtime.selectionRanges.at(-1), {
+    selector: '#client-search', start: '55 5555 0147'.length, end: '55 5555 0147'.length,
+  });
 });
 
 test('delegated login submission opens the home screen', async () => {
