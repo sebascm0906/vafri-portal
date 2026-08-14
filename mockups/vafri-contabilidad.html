@@ -142,6 +142,13 @@
       return `<section class="placeholder" tabindex="0" aria-labelledby="${screen}-heading"><h2 id="${screen}-heading">${title}</h2><p>${description}</p></section>`;
     }
 
+    function selectionContext() {
+      if (!state.selectedClientId && !state.selectedDocumentId) return '';
+      const client = state.selectedClientId ? `<p>Cliente seleccionado: ${escapeHtml(state.selectedClientId)}</p>` : '';
+      const document = state.selectedDocumentId ? `<p>Documento seleccionado: ${escapeHtml(state.selectedDocumentId)}</p>` : '';
+      return `<section class="placeholder" aria-label="Contexto de selección"><h2>Contexto actual</h2>${client}${document}</section>`;
+    }
+
     function workspaceScreen(screen) {
       const content = {
         collections: placeholder('Cobros', 'Este módulo estará disponible próximamente.', 'collections'),
@@ -149,7 +156,8 @@
         accounts: placeholder('Cuentas', 'Este módulo estará disponible próximamente.', 'accounts'),
         more: placeholder('Más', 'Las opciones adicionales estarán disponibles próximamente.', 'more'),
       }[screen];
-      return shell(`<p class="eyebrow">Contabilidad</p><h1>${escapeHtml({ collections: 'Cobros', documents: 'Documentos', accounts: 'Cuentas', more: 'Más' }[screen])}</h1><section class="workspace">${content}</section>`, screen);
+      const context = screen === 'accounts' ? selectionContext() : '';
+      return shell(`<p class="eyebrow">Contabilidad</p><h1>${escapeHtml({ collections: 'Cobros', documents: 'Documentos', accounts: 'Cuentas', more: 'Más' }[screen])}</h1><section class="workspace">${content}${context}</section>`, screen);
     }
 
     function renderScreen(screen = state.screen) {

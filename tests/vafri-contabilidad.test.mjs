@@ -52,3 +52,17 @@ test('incorrect PIN remains on login with an accessible error', async () => {
   assert.match(runtime.app.innerHTML, /role="alert"/);
   assert.match(runtime.app.innerHTML, /Verifica tu número de empleado y PIN/);
 });
+
+test('accounts shell renders the selected client and document context safely', async () => {
+  const runtime = await createAppRuntime();
+
+  runtime.login('5204', '1947');
+  runtime.state.selectedClientId = '<CLI-001>';
+  runtime.state.selectedDocumentId = 'DOC-<001>';
+  runtime.navigate('accounts');
+
+  assert.equal(runtime.state.screen, 'accounts');
+  assert.match(runtime.app.innerHTML, /Cliente seleccionado: &lt;CLI-001&gt;/);
+  assert.match(runtime.app.innerHTML, /Documento seleccionado: DOC-&lt;001&gt;/);
+  assert.doesNotMatch(runtime.app.innerHTML, /Cliente seleccionado: <CLI-001>/);
+});
