@@ -152,3 +152,62 @@ test('Subgerencia renders the read-only band on Inicio and Alertas', async () =>
     assert.ok(runtime.app.innerHTML.includes(title), `expected ${title}`);
   }
 });
+
+test('Subgerencia exposes the four Gerencia authorization contexts strictly for consultation', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('7101', '4926');
+
+  assert.equal(typeof runtime.getAuthorization, 'function');
+  assert.equal(typeof runtime.openAuthorization, 'function');
+  assert.equal(typeof runtime.authDetail, 'function');
+  assert.equal(typeof runtime.authScreen, 'function');
+  assert.deepEqual(JSON.parse(JSON.stringify(runtime.authorizations.map(({ id }) => id))), ['AUT-CR-01', 'AUT-RT-01', 'AUT-CA-01', 'AUT-FI-01']);
+
+  const expectations = {
+    'AUT-CR-01': {
+      solicitante: 'Daniel Salas · Ventas', motivo: 'Pedido preventivo para temporada alta.', evidencia: 'Estado de cuenta y solicitud firmada de ampliación de crédito.', labels: ['Cliente', 'Saldo', 'Antigüedad', 'Historial de pago', 'Límite actual', 'Límite propuesto'],
+    },
+    'AUT-RT-01': {
+      solicitante: 'Carmen Ríos · Ruta 12', motivo: 'Cita de recepción confirmada para viernes.', evidencia: 'WhatsApp de confirmación de clientes.', labels: ['Ruta', 'Día actual', 'Día propuesto', 'Secuencia actual', 'Secuencia propuesta', 'Clientes impactados'],
+    },
+    'AUT-CA-01': {
+      solicitante: 'Iván Torres · Almacén', motivo: 'Reposición adicional por venta proyectada.', evidencia: 'Pronóstico de ruta y fotografía de ubicación.', labels: ['Origen', 'Destino', 'Productos', 'Cantidades', 'Disponibilidad informativa', 'Tipo de solicitud'],
+    },
+    'AUT-FI-01': {
+      solicitante: 'Laura Méndez · Contabilidad', motivo: 'Actualización solicitada antes de la siguiente factura.', evidencia: 'Constancia de situación fiscal ficticia.', labels: ['Cliente', 'Asignación vigente', 'Razón social propuesta', 'Tipo fiscal', 'Motivo fiscal'],
+    },
+  };
+
+  for (const [id, expected] of Object.entries(expectations)) {
+    const authorization = runtime.openAuthorization(id);
+    assert.equal(authorization.id, id);
+    assert.equal(authorization.executed, false);
+    assert.match(runtime.app.innerHTML, /id="authorization-selection"[^>]*tabindex="-1"/);
+    assert.equal(runtime.focusedSelectors.at(-1), '#authorization-selection');
+    for (const value of [id, authorization.status, expected.solicitante, expected.motivo, expected.evidencia, 'Solicitante:', 'Evidencia:', 'Actor:', 'Fecha y hora:', 'Comentario:', 'Decisión exclusiva de Gerencia', ...expected.labels, ...Object.values(authorization.audit[0])]) {
+      assert.ok(runtime.app.innerHTML.includes(value), `${id} should render ${value}`);
+    }
+  }
+});
+
+test('Subgerencia authorization tray, alert link, and source are read-only', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('7101', '4926');
+
+  runtime.listeners.click({
+    target: { closest: (selector) => (selector === '[data-action]' ? { dataset: { action: 'open-authorization', authorizationId: 'AUT-RT-01' } } : null) },
+  });
+  assert.equal(runtime.state.selectedAuthorizationId, 'AUT-RT-01');
+  assert.equal(runtime.focusedSelectors.at(-1), '#authorization-selection');
+
+  assert.equal(runtime.openAlert('ALT-AUTH'), true);
+  assert.equal(runtime.state.screen, 'authorizations');
+  assert.equal(runtime.state.selectedAuthorizationId, 'AUT-CR-01');
+  assert.equal(runtime.focusedSelectors.at(-1), '#authorization-selection');
+
+  const html = await readFile(mockupPath, 'utf8');
+  const authorizationScreen = runtime.authScreen();
+  assert.match(authorizationScreen, /Decisión exclusiva de Gerencia/);
+  assert.doesNotMatch(authorizationScreen, /<textarea|Aprobar|Rechazar|data-form="decision"/i);
+  assert.doesNotMatch(html, /decideAuthorization|data-form="decision"|name="decision"/i);
+});
