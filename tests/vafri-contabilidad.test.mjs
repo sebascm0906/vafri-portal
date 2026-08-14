@@ -648,3 +648,110 @@ test('a malformed delegated return form reports the required observation without
   assert.equal(runtime.getPayment('COB-301').status, 'Pendiente de validar');
   assert.match(runtime.state.notice, /Registra una observación/);
 });
+
+test('timbrarDocument rejects a document unless invoice was requested exactly', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('5204', '1947');
+  const document = runtime.documents.find((entry) => entry.id === 'DOC-073');
+  const before = { ...document };
+
+  assert.deepEqual({ ...runtime.timbrarDocument('DOC-073') }, {
+    ok: false, error: 'El documento no tiene factura solicitada.',
+  });
+  assert.deepEqual({ ...document }, before);
+});
+
+test('timbrarDocument resolves the sociedad override and only marks the confirmed demo as Timbrado', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('5204', '1947');
+  const document = runtime.documents.find((entry) => entry.id === 'DOC-418');
+  const before = { ...document };
+
+  const correction = runtime.correctFiscalEntity({
+    clientId: document.clientId, entityType: 'sociedad', entity: 'S.A. de C.V.', reason: 'Cliente confirmó sus datos fiscales.',
+  });
+  assert.equal(correction.ok, true);
+  assert.deepEqual({ ...runtime.resolveFiscalEntity(document.clientId) }, {
+    entityType: 'sociedad', entity: 'S.A. de C.V.', source: 'override',
+  });
+
+  const result = runtime.timbrarDocument(document.id);
+  assert.equal(result.ok, true);
+  assert.equal(result.fiscalEntity, 'S.A. de C.V.');
+  assert.deepEqual({ ...document }, { ...before, status: 'Timbrado' });
+  assert.equal('uuid' in document, false);
+  assert.equal('xml' in document, false);
+  assert.deepEqual({ ...runtime.timbrarDocument(document.id) }, {
+    ok: false, error: 'El documento ya está timbrado.',
+  });
+});
+
+test('Documentos exposes the RESICO route when the invoice was not requested', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('5204', '1947');
+  runtime.navigate('documents');
+
+  assert.match(runtime.app.innerHTML, /NTA-2026-00073/);
+  assert.match(runtime.app.innerHTML, /Factura no solicitada/);
+  assert.match(runtime.app.innerHTML, /Ruta fiscal: RESICO/);
+});
+
+test('correctFiscalEntity requires a reason and only accepts sociedad or resico', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('5204', '1947');
+  const assignments = runtime.fiscalAssignments.map((assignment) => ({ ...assignment }));
+
+  assert.deepEqual({ ...runtime.correctFiscalEntity({
+    clientId: 'CLI-TAL-002', entityType: 'sociedad', entity: 'S.A. de C.V.', reason: ' ',
+  }) }, { ok: false, error: 'Registra el motivo de la corrección fiscal.' });
+  assert.deepEqual({ ...runtime.correctFiscalEntity({
+    clientId: 'CLI-TAL-002', entityType: 'persona_física', entity: 'Ana López', reason: 'Tipo inválido.',
+  }) }, { ok: false, error: 'Selecciona sociedad o RESICO.' });
+  assert.deepEqual(runtime.fiscalAssignments.map((assignment) => ({ ...assignment })), assignments);
+});
+
+test('correctFiscalEntity creates an immediate cloned override and complete fiscal audit', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('5204', '1947');
+  const original = runtime.fiscalAssignments.find((assignment) => assignment.clientId === 'CLI-TAL-002');
+  const beforeAudit = runtime.fiscalAuditTrail.length;
+
+  const result = runtime.correctFiscalEntity({
+    clientId: 'CLI-TAL-002', entityType: 'sociedad', entity: 'Vafri Comercializadora, S.A. de C.V.', reason: 'Constancia fiscal actualizada.',
+  });
+
+  assert.equal(result.ok, true);
+  const override = runtime.fiscalOverrides.find((entry) => entry.clientId === 'CLI-TAL-002');
+  assert.notEqual(override, original);
+  assert.deepEqual({ ...override }, {
+    clientId: 'CLI-TAL-002', entityType: 'sociedad', entity: 'Vafri Comercializadora, S.A. de C.V.',
+  });
+  assert.equal(original.entityType, 'resico');
+  assert.equal(original.entity, 'RESICO');
+  const audit = runtime.fiscalAuditTrail.at(-1);
+  assert.equal(runtime.fiscalAuditTrail.length, beforeAudit + 1);
+  assert.deepEqual({ ...audit, timestamp: 'time' }, {
+    clientId: 'CLI-TAL-002', oldEntity: 'RESICO', newEntity: 'Vafri Comercializadora, S.A. de C.V.', entityType: 'sociedad',
+    employeeId: '5204', employeeName: 'María López', timestamp: 'time', motive: 'Constancia fiscal actualizada.',
+  });
+  assert.match(audit.timestamp, /^\d{4}-\d{2}-\d{2}T/);
+});
+
+test('fiscal document mutations require an active Contabilidad session', async () => {
+  const runtime = await createAppRuntime();
+  const document = runtime.documents.find((entry) => entry.id === 'DOC-418');
+  const before = { ...document };
+
+  for (const employee of [null, { number: '7001', name: 'Diego Ventas', role: 'Ventas' }]) {
+    runtime.state.employee = employee;
+    assert.deepEqual({ ...runtime.timbrarDocument('DOC-418') }, {
+      ok: false, error: 'Se requiere una sesión activa de Contabilidad.',
+    });
+    assert.deepEqual({ ...runtime.correctFiscalEntity({
+      clientId: 'CLI-TAL-002', entityType: 'sociedad', entity: 'S.A. de C.V.', reason: 'Sin autorización.',
+    }) }, { ok: false, error: 'Se requiere una sesión activa de Contabilidad.' });
+    assert.deepEqual({ ...document }, before);
+    assert.equal(runtime.fiscalOverrides.length, 0);
+    assert.equal(runtime.fiscalAuditTrail.length, 0);
+  }
+});
