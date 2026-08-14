@@ -880,3 +880,106 @@ test('delegated fiscal handlers reject malformed fields and unauthorised correct
   assert.equal(runtime.state.notice, 'Se requiere una sesión activa de Contabilidad.');
   assert.equal(runtime.documents.find((entry) => entry.id === 'DOC-418').status, 'Abierto');
 });
+
+test('a cash cut with a difference cannot close without a reason', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('5204', '1947');
+  const cut = runtime.getCashCut('COR-401');
+  const before = { ...cut };
+  const auditCount = runtime.auditTrail.length;
+
+  assert.equal(runtime.closeCashCut({ cutId: cut.id, receivedAmount: cut.expectedAmount - 100, reason: '  ' }), null);
+  assert.deepEqual({ ...cut }, before);
+  assert.equal(runtime.auditTrail.length, auditCount);
+});
+
+test('cash cuts reject non-finite and negative received amounts without mutation', async () => {
+  for (const receivedAmount of [Number.NaN, Number.POSITIVE_INFINITY, -1]) {
+    const runtime = await createAppRuntime();
+    runtime.login('5204', '1947');
+    const cut = runtime.getCashCut('COR-401');
+    const before = { ...cut };
+    const auditCount = runtime.auditTrail.length;
+
+    assert.equal(runtime.closeCashCut({ cutId: cut.id, receivedAmount, reason: 'Diferencia revisada.' }), null);
+    assert.deepEqual({ ...cut }, before);
+    assert.equal(runtime.auditTrail.length, auditCount);
+  }
+});
+
+test('a justified cash-cut difference closes once, retains the difference, and links seller cash payments', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('5204', '1947');
+  const cut = runtime.getCashCut('COR-401');
+  const auditCount = runtime.auditTrail.length;
+
+  const result = runtime.closeCashCut({ cutId: cut.id, receivedAmount: 1850, reason: '  Billete deteriorado documentado.  ' });
+
+  assert.equal(result.id, cut.id);
+  assert.deepEqual({ ...cut, paymentIds: [...cut.paymentIds] }, {
+    id: 'COR-401', sellerId: '7001', sellerName: 'Diego Ventas', expectedAmount: 2000,
+    receivedAmount: 1850, difference: -150, reason: 'Billete deteriorado documentado.',
+    status: 'Cerrado', paymentIds: ['COB-302'],
+  });
+  assert.deepEqual([...cut.paymentIds.map((paymentId) => runtime.getPayment(paymentId).id)], ['COB-302']);
+  assert.equal(runtime.getPayment('COB-302').sellerId, cut.sellerId);
+  assert.equal(runtime.closeCashCut({ cutId: cut.id, receivedAmount: 2000, reason: 'Segundo intento' }), null);
+  assert.equal(runtime.auditTrail.length, auditCount + 1);
+  assert.deepEqual({ ...runtime.auditTrail.at(-1), timestamp: 'time' }, {
+    action: 'corte_cerrado', cutId: 'COR-401', employeeId: '5204', employeeName: 'María López',
+    difference: -150, reason: 'Billete deteriorado documentado.', timestamp: 'time',
+  });
+});
+
+test('an equal cash cut closes without a reason and leaves a cash-cut audit entry', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('5204', '1947');
+  const cut = runtime.getCashCut('COR-402');
+  const auditCount = runtime.auditTrail.length;
+
+  assert.equal(runtime.closeCashCut({ cutId: cut.id, receivedAmount: cut.expectedAmount, reason: '  ' }), cut);
+  assert.equal(cut.receivedAmount, cut.expectedAmount);
+  assert.equal(cut.difference, 0);
+  assert.equal(cut.reason, null);
+  assert.equal(cut.status, 'Cerrado');
+  assert.equal(runtime.auditTrail.length, auditCount + 1);
+  assert.equal(runtime.auditTrail.at(-1).action, 'corte_cerrado');
+  assert.equal(runtime.auditTrail.at(-1).reason, null);
+});
+
+test('cash-cut mutations require an active Contabilidad session', async () => {
+  const runtime = await createAppRuntime();
+  const cut = runtime.getCashCut('COR-401');
+  const before = { ...cut };
+
+  assert.equal(runtime.closeCashCut({ cutId: cut.id, receivedAmount: cut.expectedAmount, reason: '' }), null);
+  assert.deepEqual({ ...cut }, before);
+});
+
+test('cash-cut UI shows expected, received, difference, seller, linked payments, and prevents a duplicate close', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('5204', '1947');
+  runtime.navigate('more');
+
+  assert.match(runtime.app.innerHTML, /Cortes de efectivo/);
+  assert.match(runtime.app.innerHTML, /Esperado/);
+  assert.match(runtime.app.innerHTML, /Recibido/);
+  assert.match(runtime.app.innerHTML, /Diferencia/);
+  assert.match(runtime.app.innerHTML, /Diego Ventas/);
+  assert.match(runtime.app.innerHTML, /COB-302/);
+  assert.match(runtime.app.innerHTML, /data-form="close-cash-cut"/);
+
+  runtime.listeners.submit({
+    target: {
+      matches: (selector) => selector === '[data-form="close-cash-cut"]',
+      dataset: { cutId: 'COR-401' },
+      elements: { receivedAmount: { value: '2000' }, reason: { value: '' } },
+    },
+    preventDefault() {},
+  });
+
+  assert.equal(runtime.getCashCut('COR-401').status, 'Cerrado');
+  assert.equal(runtime.state.notice, 'Corte COR-401 cerrado.');
+  assert.match(runtime.app.innerHTML, /Estado: Cerrado/);
+  assert.doesNotMatch(runtime.app.innerHTML, /data-form="close-cash-cut" data-cut-id="COR-401"/);
+});
