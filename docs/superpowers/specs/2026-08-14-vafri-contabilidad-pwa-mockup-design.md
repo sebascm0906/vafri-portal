@@ -50,7 +50,7 @@ Contabilidad compara el importe reportado con el corte/entrega de efectivo del v
 
 ### Aplicación del pago
 
-Una vez validado, el pago se aplica a una nota o factura abierta. Se actualiza el saldo del documento, la cuenta por cobrar y el semáforo de crédito. El cobro no modifica dichos saldos antes de ser aplicado.
+La validación y la aplicación son dos transiciones visibles: `Pendiente de validar` → `Validado` → `Aplicado`. Una vez validado, el pago puede aplicarse a una nota o factura abierta. Sólo al aplicarlo se actualizan el saldo del documento, la cuenta por cobrar y el semáforo de crédito. El cobro no modifica dichos saldos antes de ser aplicado.
 
 ### Timbrado demostrativo
 
@@ -82,7 +82,7 @@ Las transferencias necesitan referencia y comprobante. El efectivo se relaciona 
 
 ### 4. Cuenta del cliente
 
-Ficha con saldo, notas/facturas abiertas, antigüedad, pagos aplicados, semáforo de crédito y trazabilidad. Los estados de semáforo siguen la regla ya acordada: verde al corriente, amarillo con 30–60 días y rojo con documentos 60+ que bloquean venta.
+Ficha con saldo, notas/facturas abiertas, antigüedad, pagos aplicados, semáforo de crédito y trazabilidad. Los estados de semáforo siguen la regla ya acordada: verde al corriente, amarillo de 30 a 59 días y rojo desde 60 días, que bloquea venta.
 
 ### 5. Documentos y timbrado
 
@@ -110,7 +110,7 @@ Perfil de empleado, indicador/conmutador demostrativo de conexión y ayuda.
 | Timbrado | Sólo procede después de confirmación de factura y con razón social de ruta o excepción auditada. |
 | No factura | El ingreso se registra en la RESICO predeterminada por ruta. |
 | Excepción fiscal | Contabilidad la aplica al instante, con motivo y bitácora, sin aprobación. |
-| Aplicación | Actualiza saldo, estado de cuenta y semáforo de crédito. |
+| Aplicación | La validación no altera saldos; sólo `Aplicado` actualiza saldo, estado de cuenta y semáforo de crédito. |
 | Sin conexión | Bloquea captura y muestra que el portal requiere internet; sin cola local. |
 
 ## Identidad visual y accesibilidad
