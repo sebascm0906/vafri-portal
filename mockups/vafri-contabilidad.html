@@ -91,7 +91,10 @@
       notice: '',
       selectedClientId: null,
       selectedDocumentId: null,
+      selectedPaymentId: null,
       accountSearch: '',
+      cashCutDrafts: {},
+      cashCutErrors: {},
     };
 
     const clients = [
@@ -217,7 +220,8 @@
       cut.status = 'Cerrado';
       auditTrail.push({
         action: 'corte_cerrado', cutId: cut.id, employeeId: employee.number, employeeName: employee.name,
-        timestamp: new Date().toISOString(), difference, reason: cut.reason,
+        timestamp: new Date().toISOString(), expectedAmount: cut.expectedAmount, receivedAmount: received,
+        difference, reason: cut.reason,
       });
       return cut;
     }
@@ -405,6 +409,10 @@
       return `$${Number(amount).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     }
 
+    function signedMoney(amount) {
+      return `${Number(amount) < 0 ? '-' : ''}${money(Math.abs(Number(amount)))}`;
+    }
+
     function connectionIndicator() {
       const label = state.connected ? 'Conectado' : 'Sin conexión';
       const modifier = state.connected ? '' : ' connection-chip--offline';
@@ -540,31 +548,40 @@
     function collectionsContent() {
       const paymentCards = payments.map((payment) => {
         const client = clients.find((entry) => entry.id === payment.clientId);
-        return `<li id="payment-${escapeHtml(payment.id)}"><p><strong>${escapeHtml(payment.id)}</strong> · ${escapeHtml(payment.method)}</p><p>${escapeHtml(client ? client.name : payment.clientId)} · <span class="document-amount">${escapeHtml(money(payment.amount))}</span></p><p class="payment-status">${escapeHtml(payment.status)}</p>${collectionActions(payment)}</li>`;
+        const selected = state.selectedPaymentId === payment.id;
+        return `<li id="payment-${escapeHtml(payment.id)}" data-payment-selected="${selected}" tabindex="-1"><p><strong>${escapeHtml(payment.id)}</strong> · ${escapeHtml(payment.method)}</p><p>${escapeHtml(client ? client.name : payment.clientId)} · <span class="document-amount">${escapeHtml(money(payment.amount))}</span></p><p class="payment-status">${escapeHtml(payment.status)}</p>${collectionActions(payment)}</li>`;
       }).join('');
       return `<section class="card" aria-labelledby="collections-heading"><h2 id="collections-heading">Cobros pendientes y validados</h2><ul class="document-list">${paymentCards}</ul></section>`;
     }
 
     function cashCutsContent() {
       const cutCards = cashCuts.map((cut) => {
+        const draft = state.cashCutDrafts[cut.id] || { receivedAmount: '', reason: '' };
+        const error = state.cashCutErrors[cut.id] || '';
+        const reasonInputId = `cash-cut-${cut.id}-reason`;
+        const errorId = `cash-cut-${cut.id}-error`;
         const linkedPayments = cut.paymentIds.map(getPayment).filter((payment) => (
           payment && payment.method === 'Efectivo' && payment.sellerId === cut.sellerId
         ));
         const paymentLinks = linkedPayments.length
-          ? linkedPayments.map((payment) => `<a href="#payment-${escapeHtml(payment.id)}">${escapeHtml(payment.id)} · ${escapeHtml(money(payment.amount))}</a>`).join(', ')
+          ? linkedPayments.map((payment) => `<button type="button" data-action="open-cash-payment" data-payment-id="${escapeHtml(payment.id)}">${escapeHtml(payment.id)} · ${escapeHtml(money(payment.amount))}</button>`).join(', ')
           : 'Sin cobros en efectivo asociados.';
         const received = cut.receivedAmount === null ? 'Pendiente' : money(cut.receivedAmount);
-        const difference = cut.difference === null ? 'Pendiente' : money(cut.difference);
+        const difference = cut.difference === null ? 'Pendiente' : signedMoney(cut.difference);
         const closeForm = cut.status === 'Cerrado' ? '' : `<form class="payment-actions" data-form="close-cash-cut" data-cut-id="${escapeHtml(cut.id)}">
-          <label class="field">Recibido<input name="receivedAmount" type="number" min="0" step="0.01" required></label>
-          <label class="field">Motivo de diferencia<input name="reason"></label>
+          <label class="field">Recibido<input name="receivedAmount" value="${escapeHtml(draft.receivedAmount)}" type="number" min="0" step="0.01" required></label>
+          <label class="field">Motivo de diferencia<input name="reason" value="${escapeHtml(draft.reason)}" id="${escapeHtml(reasonInputId)}" aria-describedby="${error ? escapeHtml(errorId) : ''}"></label>
+          ${error ? `<p id="${escapeHtml(errorId)}" class="form-error" role="alert">${escapeHtml(error)}</p>` : ''}
           <button type="submit">Cerrar corte</button>
         </form>`;
+        const auditEntries = auditTrail.filter((entry) => entry.action === 'corte_cerrado' && entry.cutId === cut.id);
+        const auditMarkup = auditEntries.map((entry) => `<li><p><strong>${escapeHtml(entry.timestamp)}</strong> · ${escapeHtml(entry.employeeName)} (${escapeHtml(entry.employeeId)})</p><p>Esperado: ${escapeHtml(money(entry.expectedAmount))} · Recibido: ${escapeHtml(money(entry.receivedAmount))} · Diferencia: ${escapeHtml(signedMoney(entry.difference))}</p><p>Motivo: ${escapeHtml(entry.reason || 'Sin diferencia')}</p></li>`).join('');
         return `<li><p><strong>${escapeHtml(cut.id)}</strong> · Estado: ${escapeHtml(cut.status)}</p>
           <p>Vendedor: ${escapeHtml(cut.sellerName)}</p>
           <p>Esperado: <span class="document-amount">${escapeHtml(money(cut.expectedAmount))}</span> · Recibido: ${escapeHtml(received)} · Diferencia: ${escapeHtml(difference)}</p>
           <p>Cobros en efectivo asociados: ${paymentLinks}</p>
-          ${cut.reason ? `<p>Motivo: ${escapeHtml(cut.reason)}</p>` : ''}${closeForm}</li>`;
+          ${cut.reason ? `<p>Motivo: ${escapeHtml(cut.reason)}</p>` : ''}${closeForm}
+          <h2>Bitácora del corte</h2><ul class="audit-list">${auditMarkup || '<li>Sin cierres registrados.</li>'}</ul></li>`;
       }).join('');
       return `<section class="card" aria-labelledby="cash-cuts-heading"><h2 id="cash-cuts-heading">Cortes de efectivo</h2>
         <p>Registra el efectivo recibido; toda diferencia requiere motivo antes de cerrar el corte.</p>
@@ -604,6 +621,26 @@
       if (!searchInput) return;
       searchInput.focus();
       if (typeof searchInput.setSelectionRange === 'function') searchInput.setSelectionRange(start, end);
+    }
+
+    function focusCashCutReason(cutId) {
+      const reasonInput = app.querySelector(`#cash-cut-${cutId}-reason`);
+      if (reasonInput) reasonInput.focus();
+    }
+
+    function focusPayment(paymentId) {
+      const payment = app.querySelector(`#payment-${paymentId}`);
+      if (payment) payment.focus();
+    }
+
+    function cashCutRequiresReason(cutId, receivedAmount, reason) {
+      const cut = getCashCut(cutId);
+      const receivedInputProvided = receivedAmount !== null
+        && receivedAmount !== undefined
+        && (typeof receivedAmount !== 'string' || receivedAmount.trim() !== '');
+      const received = Number(receivedAmount);
+      return Boolean(cut && receivedInputProvided && Number.isFinite(received) && received >= 0
+        && cut.status !== 'Cerrado' && received !== cut.expectedAmount && !String(reason || '').trim());
     }
 
     function updateAccountSearch(event, renderResults) {
@@ -696,13 +733,25 @@
       if (cashCutForm) {
         event.preventDefault();
         const elements = cashCutForm.elements || {};
+        const receivedAmount = elements.receivedAmount ? elements.receivedAmount.value : undefined;
+        const reason = elements.reason ? elements.reason.value : '';
+        state.cashCutDrafts[cashCutForm.dataset.cutId] = { receivedAmount, reason };
         const result = closeCashCut({
           cutId: cashCutForm.dataset.cutId,
-          receivedAmount: elements.receivedAmount ? elements.receivedAmount.value : undefined,
-          reason: elements.reason ? elements.reason.value : '',
+          receivedAmount, reason,
         });
-        state.notice = result ? `Corte ${cashCutForm.dataset.cutId} cerrado.` : 'No fue posible cerrar el corte.';
+        if (result) {
+          delete state.cashCutDrafts[cashCutForm.dataset.cutId];
+          delete state.cashCutErrors[cashCutForm.dataset.cutId];
+          state.notice = `Corte ${cashCutForm.dataset.cutId} cerrado.`;
+        } else if (cashCutRequiresReason(cashCutForm.dataset.cutId, receivedAmount, reason)) {
+          state.cashCutErrors[cashCutForm.dataset.cutId] = 'Registra un motivo para cerrar un corte con diferencia.';
+          state.notice = '';
+        } else {
+          state.notice = 'No fue posible cerrar el corte.';
+        }
         renderScreen();
+        if (!result && state.cashCutErrors[cashCutForm.dataset.cutId]) focusCashCutReason(cashCutForm.dataset.cutId);
       }
     });
 
@@ -730,6 +779,12 @@
         state.accountSearch = '';
         renderScreen('accounts');
         focusClientSearch();
+      }
+      const cashPaymentAction = event.target.closest('[data-action="open-cash-payment"]');
+      if (cashPaymentAction && state.employee && getPayment(cashPaymentAction.dataset.paymentId)) {
+        state.selectedPaymentId = cashPaymentAction.dataset.paymentId;
+        navigate('collections');
+        focusPayment(cashPaymentAction.dataset.paymentId);
       }
       const applyPaymentAction = event.target.closest('[data-action="apply-payment"]');
       if (applyPaymentAction) {

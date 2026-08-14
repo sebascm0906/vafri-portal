@@ -955,7 +955,8 @@ test('a justified cash-cut difference closes once, retains the difference, and l
   assert.equal(runtime.auditTrail.length, auditCount + 1);
   assert.deepEqual({ ...runtime.auditTrail.at(-1), timestamp: 'time' }, {
     action: 'corte_cerrado', cutId: 'COR-401', employeeId: '5204', employeeName: 'María López',
-    difference: -150, reason: 'Billete deteriorado documentado.', timestamp: 'time',
+    expectedAmount: 2000, receivedAmount: 1850, difference: -150,
+    reason: 'Billete deteriorado documentado.', timestamp: 'time',
   });
 });
 
@@ -1010,4 +1011,66 @@ test('cash-cut UI shows expected, received, difference, seller, linked payments,
   assert.equal(runtime.state.notice, 'Corte COR-401 cerrado.');
   assert.match(runtime.app.innerHTML, /Estado: Cerrado/);
   assert.doesNotMatch(runtime.app.innerHTML, /data-form="close-cash-cut" data-cut-id="COR-401"/);
+});
+
+test('associated cash-payment action navigates to Cobros, selects, and focuses that payment', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('5204', '1947');
+  runtime.navigate('more');
+
+  assert.match(runtime.app.innerHTML, /data-action="open-cash-payment" data-payment-id="COB-302"/);
+  runtime.listeners.click({
+    target: {
+      closest: (selector) => (selector === '[data-action="open-cash-payment"]'
+        ? { dataset: { paymentId: 'COB-302' } } : null),
+    },
+  });
+
+  assert.equal(runtime.state.screen, 'collections');
+  assert.equal(runtime.state.selectedPaymentId, 'COB-302');
+  assert.match(runtime.app.innerHTML, /id="payment-COB-302" data-payment-selected="true"/);
+  assert.equal(runtime.focusedSelectors.at(-1), '#payment-COB-302');
+});
+
+test('an unreasoned cash-cut difference preserves its draft, announces the specific error, and focuses motive', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('5204', '1947');
+  runtime.navigate('more');
+
+  runtime.listeners.submit({
+    target: {
+      matches: (selector) => selector === '[data-form="close-cash-cut"]',
+      dataset: { cutId: 'COR-401' },
+      elements: { receivedAmount: { value: '1850' }, reason: { value: '  ' } },
+    },
+    preventDefault() {},
+  });
+
+  assert.equal(runtime.getCashCut('COR-401').status, 'Pendiente');
+  assert.deepEqual({ ...runtime.state.cashCutDrafts['COR-401'] }, { receivedAmount: '1850', reason: '  ' });
+  assert.match(runtime.app.innerHTML, /role="alert"[^>]*>Registra un motivo para cerrar un corte con diferencia\./);
+  assert.match(runtime.app.innerHTML, /name="receivedAmount"[^>]*value="1850"/);
+  assert.match(runtime.app.innerHTML, /name="reason" value="  "/);
+  assert.equal(runtime.focusedSelectors.at(-1), '#cash-cut-COR-401-reason');
+});
+
+test('a closed cash cut renders its own audit with actor, time, expected, received, difference, and reason', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('5204', '1947');
+  runtime.navigate('more');
+
+  runtime.listeners.submit({
+    target: {
+      matches: (selector) => selector === '[data-form="close-cash-cut"]',
+      dataset: { cutId: 'COR-401' },
+      elements: { receivedAmount: { value: '1850' }, reason: { value: 'Arqueo documentado.' } },
+    },
+    preventDefault() {},
+  });
+
+  assert.match(runtime.app.innerHTML, /Bitácora del corte/);
+  assert.match(runtime.app.innerHTML, /María López \(5204\)/);
+  assert.match(runtime.app.innerHTML, /Esperado: \$2,000\.00 · Recibido: \$1,850\.00 · Diferencia: -\$150\.00/);
+  assert.match(runtime.app.innerHTML, /Motivo: Arqueo documentado\./);
+  assert.match(runtime.app.innerHTML, /T\d{2}:\d{2}:/);
 });
