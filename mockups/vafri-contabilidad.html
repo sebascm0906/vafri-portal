@@ -138,8 +138,8 @@
     ];
 
     const fiscalAssignments = [
-      { clientId: 'CLI-REF-001', entityType: 'resico', entity: 'RESICO' },
-      { clientId: 'CLI-TAL-002', entityType: 'resico', entity: 'RESICO' },
+      { clientId: 'CLI-REF-001', sociedad: 'S.A. de C.V.', resico: 'RESICO' },
+      { clientId: 'CLI-TAL-002', sociedad: 'S.A. de C.V.', resico: 'RESICO' },
     ];
     const fiscalOverrides = [];
     const fiscalAuditTrail = [];
@@ -197,12 +197,13 @@
       return fiscalFailure('Se requiere una sesión activa de Contabilidad.');
     }
 
-    function resolveFiscalEntity(clientId) {
+    function resolveFiscalEntity(clientId, invoiceRequested = false) {
       const override = fiscalOverrides.filter((entry) => entry.clientId === clientId).at(-1);
       const assignment = fiscalAssignments.find((entry) => entry.clientId === clientId);
       const source = override || assignment;
       if (!source) return null;
-      return { entityType: source.entityType, entity: source.entity, source: override ? 'override' : 'assignment' };
+      const entityType = invoiceRequested === true ? 'sociedad' : 'resico';
+      return { entityType, entity: source[entityType], source: override ? 'override' : 'assignment' };
     }
 
     function correctFiscalEntity({ clientId, entityType, entity, reason } = {}) {
@@ -213,10 +214,11 @@
       if (!['sociedad', 'resico'].includes(entityType)) return fiscalFailure('Selecciona sociedad o RESICO.');
       const normalizedEntity = String(entity ?? '').trim();
       if (!normalizedEntity) return fiscalFailure('Registra la entidad fiscal.');
-      const current = resolveFiscalEntity(clientId);
+      const current = resolveFiscalEntity(clientId, entityType === 'sociedad');
       const assignment = fiscalAssignments.find((entry) => entry.clientId === clientId);
       if (!current || !assignment) return fiscalFailure('No se encontró la asignación fiscal del cliente.');
-      const override = { ...assignment, entityType, entity: normalizedEntity };
+      const previousOverride = fiscalOverrides.filter((entry) => entry.clientId === clientId).at(-1);
+      const override = { ...(previousOverride || assignment), [entityType]: normalizedEntity };
       fiscalOverrides.push(override);
       fiscalAuditTrail.push({
         clientId, oldEntity: current.entity, newEntity: normalizedEntity, entityType,
@@ -233,8 +235,8 @@
       const document = documents.find((entry) => entry.id === documentId);
       if (!document) return fiscalFailure('No se encontró el documento.');
       if (document.invoiceRequested !== true) return fiscalFailure('El documento no tiene factura solicitada.');
-      const fiscalEntity = resolveFiscalEntity(document.clientId);
-      if (!fiscalEntity || !fiscalEntity.entity) return fiscalFailure('No hay entidad fiscal asignada.');
+      const fiscalEntity = resolveFiscalEntity(document.clientId, true);
+      if (!fiscalEntity || fiscalEntity.entityType !== 'sociedad' || !fiscalEntity.entity) return fiscalFailure('No hay sociedad fiscal asignada.');
       if (document.status === 'Timbrado') return fiscalFailure('El documento ya está timbrado.');
       document.status = 'Timbrado';
       return { ok: true, document, fiscalEntity: fiscalEntity.entity };
@@ -511,13 +513,14 @@
 
     function documentsContent() {
       const documentCards = documents.map((document) => {
-        const route = resolveFiscalEntity(document.clientId);
+        const route = resolveFiscalEntity(document.clientId, document.invoiceRequested === true);
         const invoiceStatus = document.invoiceRequested === true ? 'Factura solicitada' : 'Factura no solicitada';
         const stampAction = document.invoiceRequested === true && document.status !== 'Timbrado'
           ? `<button type="button" data-action="timbrar-document" data-document-id="${escapeHtml(document.id)}">Marcar Timbrado</button>` : '';
         return `<li><p><strong>${escapeHtml(document.number)}</strong> · ${escapeHtml(document.type)}</p><p>${escapeHtml(invoiceStatus)} · Estado: ${escapeHtml(document.status)}</p><p>Ruta fiscal: ${escapeHtml(route ? route.entity : 'Sin asignación')}</p>${stampAction}</li>`;
       }).join('');
       const clientOptions = clients.map((client) => `<option value="${escapeHtml(client.id)}">${escapeHtml(client.name)}</option>`).join('');
+      const fiscalAuditMarkup = fiscalAuditTrail.map((entry) => `<li><p><strong>${escapeHtml(entry.timestamp)}</strong> · ${escapeHtml(entry.employeeName)} (${escapeHtml(entry.employeeId)})</p><p>Anterior: ${escapeHtml(entry.oldEntity)} · Nueva: ${escapeHtml(entry.newEntity)}</p><p>Tipo: ${entry.entityType === 'sociedad' ? 'Sociedad' : 'RESICO'} · Motivo: ${escapeHtml(entry.motive)}</p></li>`).join('');
       return `<section class="card" aria-labelledby="documents-heading"><h2 id="documents-heading">Documentos</h2>
         <p>Demostración interna: marcar Timbrado no envía documentos ni genera CFDI, XML o UUID.</p>
         <ul class="document-list">${documentCards}</ul>
@@ -529,6 +532,8 @@
             <label class="field">Motivo<input name="reason" required></label>
             <button type="submit">Guardar corrección</button>
           </form>
+          <h2>Correcciones fiscales</h2>
+          <ul class="audit-list">${fiscalAuditMarkup || '<li>Sin correcciones fiscales.</li>'}</ul>
         </section>
       </section>`;
     }

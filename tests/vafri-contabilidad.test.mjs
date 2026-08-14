@@ -671,7 +671,7 @@ test('timbrarDocument resolves the sociedad override and only marks the confirme
     clientId: document.clientId, entityType: 'sociedad', entity: 'S.A. de C.V.', reason: 'Cliente confirmó sus datos fiscales.',
   });
   assert.equal(correction.ok, true);
-  assert.deepEqual({ ...runtime.resolveFiscalEntity(document.clientId) }, {
+  assert.deepEqual({ ...runtime.resolveFiscalEntity(document.clientId, true) }, {
     entityType: 'sociedad', entity: 'S.A. de C.V.', source: 'override',
   });
 
@@ -724,17 +724,66 @@ test('correctFiscalEntity creates an immediate cloned override and complete fisc
   const override = runtime.fiscalOverrides.find((entry) => entry.clientId === 'CLI-TAL-002');
   assert.notEqual(override, original);
   assert.deepEqual({ ...override }, {
-    clientId: 'CLI-TAL-002', entityType: 'sociedad', entity: 'Vafri Comercializadora, S.A. de C.V.',
+    clientId: 'CLI-TAL-002', sociedad: 'Vafri Comercializadora, S.A. de C.V.', resico: 'RESICO',
   });
-  assert.equal(original.entityType, 'resico');
-  assert.equal(original.entity, 'RESICO');
+  assert.equal(original.sociedad, 'S.A. de C.V.');
+  assert.equal(original.resico, 'RESICO');
   const audit = runtime.fiscalAuditTrail.at(-1);
   assert.equal(runtime.fiscalAuditTrail.length, beforeAudit + 1);
   assert.deepEqual({ ...audit, timestamp: 'time' }, {
-    clientId: 'CLI-TAL-002', oldEntity: 'RESICO', newEntity: 'Vafri Comercializadora, S.A. de C.V.', entityType: 'sociedad',
+    clientId: 'CLI-TAL-002', oldEntity: 'S.A. de C.V.', newEntity: 'Vafri Comercializadora, S.A. de C.V.', entityType: 'sociedad',
     employeeId: '5204', employeeName: 'María López', timestamp: 'time', motive: 'Constancia fiscal actualizada.',
   });
   assert.match(audit.timestamp, /^\d{4}-\d{2}-\d{2}T/);
+});
+
+test('fiscal assignments resolve Sociedad for a requested invoice and RESICO otherwise', async () => {
+  const runtime = await createAppRuntime();
+  const assignment = runtime.fiscalAssignments.find((entry) => entry.clientId === 'CLI-TAL-002');
+
+  assert.deepEqual({ ...assignment }, { clientId: 'CLI-TAL-002', sociedad: 'S.A. de C.V.', resico: 'RESICO' });
+  assert.deepEqual({ ...runtime.resolveFiscalEntity('CLI-TAL-002', true) }, {
+    entityType: 'sociedad', entity: 'S.A. de C.V.', source: 'assignment',
+  });
+  assert.deepEqual({ ...runtime.resolveFiscalEntity('CLI-TAL-002', false) }, {
+    entityType: 'resico', entity: 'RESICO', source: 'assignment',
+  });
+});
+
+test('sequential fiscal corrections preserve both entity routes in the cloned override', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('5204', '1947');
+
+  assert.equal(runtime.correctFiscalEntity({
+    clientId: 'CLI-TAL-002', entityType: 'sociedad', entity: 'Grupo Vafri, S.A. de C.V.', reason: 'Constancia de sociedad.',
+  }).ok, true);
+  assert.equal(runtime.correctFiscalEntity({
+    clientId: 'CLI-TAL-002', entityType: 'resico', entity: 'RESICO actualizado', reason: 'Constancia RESICO.',
+  }).ok, true);
+
+  const override = runtime.fiscalOverrides.at(-1);
+  assert.deepEqual({ ...override }, {
+    clientId: 'CLI-TAL-002', sociedad: 'Grupo Vafri, S.A. de C.V.', resico: 'RESICO actualizado',
+  });
+  assert.equal(runtime.resolveFiscalEntity('CLI-TAL-002', true).entity, 'Grupo Vafri, S.A. de C.V.');
+  assert.equal(runtime.resolveFiscalEntity('CLI-TAL-002', false).entity, 'RESICO actualizado');
+});
+
+test('Documentos renders fiscal correction audit with prior, new, type, actor, time, and motive', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('5204', '1947');
+  runtime.correctFiscalEntity({
+    clientId: 'CLI-TAL-002', entityType: 'sociedad', entity: 'Grupo Vafri, S.A. de C.V.', reason: 'Constancia fiscal verificada.',
+  });
+  runtime.navigate('documents');
+
+  assert.match(runtime.app.innerHTML, /Correcciones fiscales/);
+  assert.match(runtime.app.innerHTML, /Anterior: S.A. de C.V./);
+  assert.match(runtime.app.innerHTML, /Nueva: Grupo Vafri, S.A. de C.V./);
+  assert.match(runtime.app.innerHTML, /Tipo: Sociedad/);
+  assert.match(runtime.app.innerHTML, /María López/);
+  assert.match(runtime.app.innerHTML, /Constancia fiscal verificada./);
+  assert.match(runtime.app.innerHTML, /T\d{2}:\d{2}:/);
 });
 
 test('fiscal document mutations require an active Contabilidad session', async () => {
