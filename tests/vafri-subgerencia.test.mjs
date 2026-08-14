@@ -74,5 +74,64 @@ test('Subgerencia rejects invalid credentials and directs focus to the login err
 test('Subgerencia uses two workspace columns from 600px upward', async () => {
   const html = await readFile(mockupPath, 'utf8');
 
-  assert.match(html, /@media\(min-width:600px\)\{\.workspace\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}\}/);
+  assert.match(html, /@media\(min-width:600px\)\{\.workspace\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}/);
+});
+
+test('Subgerencia filters executive metrics and all approved alert priorities by period, CEDIS, and route', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('7101', '4926');
+
+  const dashboard = runtime.getDashboard();
+  assert.equal(dashboard.sales.status, 'Ventas y cobranza en objetivo');
+  assert.equal(dashboard.credit.status, 'Crédito y vencido bajo vigilancia');
+  assert.equal(dashboard.loads.status, 'Cargas e inventario conciliados');
+  assert.equal(dashboard.routes.status, 'Rutas con avance monitoreado');
+
+  const alerts = runtime.getFilteredAlerts();
+  assert.equal(JSON.stringify(alerts.map(({ id, title, priority }) => ({ id, title, priority }))), JSON.stringify([
+    { id: 'ALT-60', title: 'Documento con antigüedad de 60+ días', priority: 'Prioridad alta' },
+    { id: 'ALT-LOAD', title: 'Diferencia de carga', priority: 'Prioridad alta' },
+    { id: 'ALT-ROUTE', title: 'Ruta atrasada', priority: 'Prioridad media' },
+    { id: 'ALT-PAY', title: 'Cobro pendiente', priority: 'Prioridad alta' },
+    { id: 'ALT-AUTH', title: 'Solicitud pendiente de autorización', priority: 'Prioridad alta' },
+  ]));
+
+  runtime.setFilters({ cedis: 'CDMX Norte', route: 'R-101 · Polanco' });
+  assert.match(runtime.getDashboard().sales.value, /^\$428,000 ventas · \$398,000 cobrados$/);
+  assert.equal(JSON.stringify(runtime.getFilteredAlerts().map((alert) => alert.id)), JSON.stringify(['ALT-60', 'ALT-AUTH']));
+  assert.match(runtime.app.innerHTML, /CDMX Norte/);
+  assert.match(runtime.app.innerHTML, /R-101 · Polanco/);
+
+  runtime.setFilters({ period: 'Mes anterior' });
+  assert.match(runtime.getDashboard().sales.value, /^\$405,000 ventas · \$390,000 cobrados$/);
+  assert.equal(runtime.getFilteredAlerts().length, 0);
+});
+
+test('Subgerencia clears stale selected alerts and focuses the filtered alert detail', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('7101', '4926');
+
+  assert.equal(runtime.openAlert('ALT-60'), true);
+  assert.equal(runtime.state.selectedAlertId, 'ALT-60');
+  assert.match(runtime.app.innerHTML, /id="alert-details"[^>]*tabindex="-1"/);
+  assert.equal(runtime.focusedSelectors.at(-1), '#alert-details');
+  assert.match(runtime.app.innerHTML, /aria-label="Consultar alerta: Documento con antigüedad de 60\+ días"/);
+
+  runtime.setFilters({ cedis: 'Puebla', route: 'R-204 · Centro' });
+  assert.equal(runtime.state.selectedAlertId, null);
+  assert.equal(JSON.stringify(runtime.getFilteredAlerts().map((alert) => alert.id)), JSON.stringify(['ALT-ROUTE']));
+  assert.doesNotMatch(runtime.app.innerHTML, /id="alert-details"/);
+});
+
+test('Subgerencia renders the read-only band on Inicio and Alertas', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('7101', '4926');
+  assert.match(runtime.app.innerHTML, /Modo consulta · decisiones exclusivas de Gerencia/);
+  assert.match(runtime.app.innerHTML, /Ventas y cobranza en objetivo/);
+
+  runtime.navigate('alerts');
+  assert.match(runtime.app.innerHTML, /Modo consulta · decisiones exclusivas de Gerencia/);
+  for (const title of ['Documento con antigüedad de 60+ días', 'Diferencia de carga', 'Ruta atrasada', 'Cobro pendiente', 'Solicitud pendiente de autorización']) {
+    assert.ok(runtime.app.innerHTML.includes(title), `expected ${title}`);
+  }
 });
