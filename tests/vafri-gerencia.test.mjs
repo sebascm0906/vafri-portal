@@ -34,11 +34,28 @@ test('four pending authorization contexts include their mandatory operational in
   const byType = Object.fromEntries(runtime.authorizations.map((entry) => [entry.type, entry]));
 
   assert.deepEqual(Object.keys(byType).sort(), ['carga', 'credito', 'fiscal', 'ruta']);
-  assert.deepEqual(Object.keys(byType.credito.context).sort(), ['antiguedad', 'cliente', 'historial', 'limiteActual', 'limitePropuesto', 'motivo', 'saldo']);
-  assert.deepEqual(Object.keys(byType.ruta.context).sort(), ['clientes', 'diaActual', 'diaPropuesto', 'evidencia', 'motivo', 'ruta', 'secuenciaActual', 'secuenciaPropuesta']);
-  assert.deepEqual(Object.keys(byType.carga.context).sort(), ['destino', 'disponibilidad', 'evidencia', 'motivo', 'origen', 'productos', 'tipoSolicitudCarga']);
+  assert.deepEqual(Object.keys(byType.credito.context).sort(), ['antiguedad', 'cliente', 'historialPago', 'limiteActual', 'limitePropuesto', 'motivo', 'saldo']);
+  assert.deepEqual(Object.keys(byType.ruta.context).sort(), ['clientesImpactados', 'diaActual', 'diaPropuesto', 'evidencia', 'motivo', 'ruta', 'secuenciaActual', 'secuenciaPropuesta']);
+  assert.deepEqual(Object.keys(byType.carga.context).sort(), ['cantidades', 'destino', 'disponibilidadInformativa', 'evidencia', 'motivo', 'origen', 'productos', 'tipoSolicitudCarga']);
   assert.equal(byType.carga.context.tipoSolicitudCarga, 'Especial');
-  assert.deepEqual(Object.keys(byType.fiscal.context).sort(), ['asignacionVigente', 'cliente', 'evidencia', 'motivo', 'razonSocialPropuesta', 'tipo']);
+  assert.deepEqual(Object.keys(byType.fiscal.context).sort(), ['asignacionActual', 'cliente', 'evidencia', 'motivoFiscal', 'razonSocialPropuesta', 'tipoFiscal']);
+});
+
+test('authorization detail renders the exact context field labels', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('8101', '7314');
+  const labelsByAuthorization = {
+    'AUT-CR-01': ['Historial de pago'],
+    'AUT-RT-01': ['Clientes impactados'],
+    'AUT-CA-01': ['Productos', 'Cantidades', 'Disponibilidad informativa'],
+    'AUT-FI-01': ['Asignación actual', 'Tipo fiscal', 'Motivo fiscal'],
+  };
+
+  for (const [id, labels] of Object.entries(labelsByAuthorization)) {
+    runtime.openAuthorization(id);
+    runtime.renderScreen('authorizations');
+    for (const label of labels) assert.match(runtime.app.innerHTML, new RegExp(label));
+  }
 });
 
 test('only an active Gerencia session can decide an authorization with a valid decision and comment', async () => {
