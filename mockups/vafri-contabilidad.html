@@ -47,7 +47,6 @@
     .workspace { display: grid; gap: 16px; margin-top: 24px; }
     .workspace > .placeholder { margin-top: 0; }
     .placeholder p { margin-bottom: 0; }
-    .placeholder[tabindex="0"] { outline: none; }
     .bottom-nav { position: fixed; z-index: 2; bottom: 0; left: 50%; display: grid; grid-template-columns: repeat(5, 1fr); width: min(100%, 520px); padding: 8px 4px max(8px, env(safe-area-inset-bottom)); transform: translateX(-50%); border-top: 1px solid var(--border); background: var(--card); box-shadow: 0 -8px 20px rgb(23 58 117 / 6%); }
     .nav-button { display: grid; place-items: center; min-height: 52px; padding: 4px; border-radius: 9px; color: var(--muted); background: transparent; font-size: .68rem; font-weight: 800; }
     .nav-button[aria-current="page"] { color: var(--vafri-blue); background: #eaf0fb; }
@@ -91,15 +90,20 @@
       return `<span class="connection-chip${modifier}" role="status" aria-label="${label}">${label}</span>`;
     }
 
+    function connectionTool() {
+      const label = state.connected ? 'Conectado' : 'Sin conexión';
+      return `<button type="button" class="connection-toggle" data-action="toggle-connection" aria-label="Cambiar estado de conexión. Estado actual: ${label}" aria-pressed="${state.connected}">${connectionIndicator()}</button>`;
+    }
+
     function shell(content, activeScreen) {
       const navigation = [
         ['home', 'Inicio'], ['collections', 'Cobros'], ['documents', 'Documentos'], ['accounts', 'Cuentas'], ['more', 'Más'],
       ].map(([screen, label]) => `<button type="button" class="nav-button" data-nav="${screen}" aria-current="${activeScreen === screen ? 'page' : 'false'}">${label}</button>`).join('');
 
-      return `<main class="screen">
+      return `<main class="screen" tabindex="-1" data-screen-focus>
         <header class="top-bar">
           <img class="brand-logo" src="${logo}" alt="Vafri Ceramic">
-          <button type="button" class="connection-toggle" data-action="toggle-connection" aria-label="Cambiar estado de conexión" aria-pressed="${state.connected}">${connectionIndicator()}</button>
+          ${connectionTool()}
         </header>
         ${state.notice ? `<p class="notice" role="status">${escapeHtml(state.notice)}</p>` : ''}
         ${content}
@@ -108,8 +112,8 @@
     }
 
     function loginScreen() {
-      return `<main class="screen">
-        <header class="top-bar"><img class="brand-logo" src="${logo}" alt="Vafri Ceramic">${connectionIndicator()}</header>
+      return `<main class="screen" tabindex="-1" data-screen-focus>
+        <header class="top-bar"><img class="brand-logo" src="${logo}" alt="Vafri Ceramic">${connectionTool()}</header>
         <p class="eyebrow">Portal interno</p>
         <h1>Vafri Contabilidad</h1>
         <p>Accede con tus credenciales de personal para consultar el espacio contable.</p>
@@ -139,7 +143,7 @@
     }
 
     function placeholder(title, description, screen) {
-      return `<section class="placeholder" tabindex="0" aria-labelledby="${screen}-heading"><h2 id="${screen}-heading">${title}</h2><p>${description}</p></section>`;
+      return `<section class="placeholder" aria-labelledby="${screen}-heading"><h2 id="${screen}-heading">${title}</h2><p>${description}</p></section>`;
     }
 
     function selectionContext() {
@@ -163,6 +167,8 @@
     function renderScreen(screen = state.screen) {
       state.screen = screen;
       app.innerHTML = screen === 'login' ? loginScreen() : screen === 'home' ? homeScreen() : workspaceScreen(screen);
+      const focusTarget = app.querySelector('[data-screen-focus]');
+      if (focusTarget) focusTarget.focus();
     }
 
     function login(employeeNumber, pin) {
@@ -198,6 +204,8 @@
       if (action) {
         state.connected = !state.connected;
         renderScreen();
+        const connectionToggle = app.querySelector('[data-action="toggle-connection"]');
+        if (connectionToggle) connectionToggle.focus();
       }
     });
 
