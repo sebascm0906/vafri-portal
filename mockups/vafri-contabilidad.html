@@ -52,6 +52,7 @@
     .home-card:hover { border-color: #85a8e2; }
     .home-card h2, .home-card p { margin: 0; }
     .home-card p { font-size: .88rem; }
+    .home-card-action { justify-self: start; margin-top: 4px; }
     .home-card-status { display: inline-flex; width: fit-content; padding: 5px 8px; border-radius: 999px; font-size: .78rem; font-weight: 900; }
     .home-card-status--pending { color: #805b00; background: #fff6d7; }
     .home-card-status--alert { color: #981f28; background: #fff0f1; }
@@ -503,8 +504,9 @@
         },
         {
           title: 'Excepciones fiscales', screen: 'documents',
-          count: documents.filter((document) => document.invoiceRequested === true && !resolveFiscalEntity(document.clientId, true)).length,
-          pending: 'excepciones fiscales pendientes', empty: 'Sin excepciones fiscales pendientes', tone: 'alert',
+          count: fiscalOverrides.length,
+          singular: 'corrección fiscal registrada', pending: 'correcciones fiscales registradas',
+          empty: 'Sin correcciones fiscales registradas', tone: 'clear',
         },
         {
           title: 'Cortes de caja pendientes', screen: 'more',
@@ -513,9 +515,9 @@
         },
       ];
       const cardsMarkup = cards.map((card) => {
-        const status = card.count ? `${card.count} ${card.pending}` : card.empty;
+        const status = card.count ? `${card.count} ${card.count === 1 && card.singular ? card.singular : card.pending}` : card.empty;
         const tone = card.count ? card.tone : 'clear';
-        return `<button type="button" class="home-card" data-nav="${escapeHtml(card.screen)}"><h2>${escapeHtml(card.title)}</h2><span class="home-card-status home-card-status--${tone}">${escapeHtml(status)}</span><p>${card.count ? 'Abrir detalle' : 'Sin pendientes por atender'}</p></button>`;
+        return `<article class="home-card"><h2>${escapeHtml(card.title)}</h2><span class="home-card-status home-card-status--${tone}">${escapeHtml(status)}</span><p>${card.count ? 'Abrir detalle' : 'Sin pendientes por atender'}</p><button type="button" class="home-card-action" data-nav="${escapeHtml(card.screen)}" aria-label="Abrir ${escapeHtml(card.title)}">Abrir detalle</button></article>`;
       }).join('');
       return shell(`<p class="eyebrow">Espacio de trabajo</p>
         <h1>Vafri Contabilidad</h1>

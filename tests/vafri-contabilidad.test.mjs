@@ -1154,11 +1154,78 @@ test('home exposes five count-aware navigation cards with status color and empty
     assert.match(runtime.app.innerHTML, new RegExp(label));
   }
   assert.match(runtime.app.innerHTML, /home-card-status--/);
-  assert.match(runtime.app.innerHTML, /Sin excepciones fiscales pendientes/);
+  assert.match(runtime.app.innerHTML, /Sin correcciones fiscales registradas/);
+  const homeCards = runtime.app.innerHTML.match(/<article class="home-card">[\s\S]*?<\/article>/g) || [];
+  assert.equal(homeCards.length, 5);
+  for (const card of homeCards) {
+    assert.match(card, /<h2>[^<]+<\/h2>/);
+    assert.match(card, /<p>[^<]+<\/p>/);
+    assert.doesNotMatch(card, /<button[^>]*>[\s\S]*?<h2>/);
+    assert.doesNotMatch(card, /<button[^>]*>[\s\S]*?<p>/);
+  }
   runtime.listeners.click({
     target: { closest: (selector) => (selector === '[data-nav]' ? { dataset: { nav: 'collections' } } : null) },
   });
   assert.equal(runtime.state.screen, 'collections');
+});
+
+test('fiscal exception card counts recorded fiscal overrides instead of unresolved route assignments', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('5204', '1947');
+  runtime.correctFiscalEntity({
+    clientId: 'CLI-TAL-002', entityType: 'sociedad', entity: 'Grupo Vafri, S.A. de C.V.', reason: 'Constancia actualizada.',
+  });
+  runtime.navigate('home');
+
+  assert.match(runtime.app.innerHTML, /1 corrección fiscal registrada/);
+});
+
+test('offline delegated return, application, fiscal correction, and timbrado preserve the connection notice', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('5204', '1947');
+  runtime.state.connected = false;
+  const payment = runtime.getPayment('COB-301');
+  const document = runtime.documents.find((entry) => entry.id === 'DOC-418');
+  const starting = {
+    payment: { ...payment }, document: { ...document }, overrideCount: runtime.fiscalOverrides.length,
+    fiscalAuditCount: runtime.fiscalAuditTrail.length, auditCount: runtime.auditTrail.length,
+  };
+
+  runtime.listeners.submit({
+    target: {
+      matches: (selector) => selector === '[data-form="return-payment"]',
+      dataset: { paymentId: 'COB-301' }, elements: { observation: { value: 'Datos incompletos' } },
+    },
+    preventDefault() {},
+  });
+  assert.match(runtime.state.notice, /Se requiere conexión a internet/);
+
+  runtime.listeners.click({
+    target: { closest: (selector) => (selector === '[data-action="apply-payment"]' ? { dataset: { paymentId: 'COB-301', documentId: 'DOC-073' } } : null) },
+  });
+  assert.match(runtime.state.notice, /Se requiere conexión a internet/);
+
+  runtime.listeners.submit({
+    target: {
+      matches: (selector) => selector === '[data-form="correct-fiscal"]',
+      elements: {
+        clientId: { value: 'CLI-TAL-002' }, entityType: { value: 'sociedad' },
+        entity: { value: 'Grupo Vafri, S.A. de C.V.' }, reason: { value: 'Constancia actualizada.' },
+      },
+    },
+    preventDefault() {},
+  });
+  assert.match(runtime.state.notice, /Se requiere conexión a internet/);
+
+  runtime.listeners.click({
+    target: { closest: (selector) => (selector === '[data-action="timbrar-document"]' ? { dataset: { documentId: 'DOC-418' } } : null) },
+  });
+  assert.match(runtime.state.notice, /Se requiere conexión a internet/);
+  assert.deepEqual({ ...payment }, starting.payment);
+  assert.deepEqual({ ...document }, starting.document);
+  assert.equal(runtime.fiscalOverrides.length, starting.overrideCount);
+  assert.equal(runtime.fiscalAuditTrail.length, starting.fiscalAuditCount);
+  assert.equal(runtime.auditTrail.length, starting.auditCount);
 });
 
 test('cash cut reason input only describes an error when one is rendered', async () => {
