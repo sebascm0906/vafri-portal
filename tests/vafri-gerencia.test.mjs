@@ -9,17 +9,23 @@ async function createAppRuntime() {
   const html = await readFile(mockupPath, 'utf8');
   const script = html.match(/<script>([\s\S]*)<\/script>/)[1];
   const listeners = {};
+  let renderedHtml = '';
+  const focusedSelectors = [];
   const app = {
-    innerHTML: '',
+    get innerHTML() { return renderedHtml; },
+    set innerHTML(value) { renderedHtml = value; },
     addEventListener(type, listener) { listeners[type] = listener; },
-    querySelector() { return { focus() {} }; },
+    querySelector(selector) {
+      const id = selector.startsWith('#') ? `id="${selector.slice(1)}"` : selector.replace(/[\[\]]/g, '');
+      return renderedHtml.includes(id) ? { focus() { focusedSelectors.push(selector); } } : null;
+    },
   };
   const window = {};
   vm.runInNewContext(script, {
     window,
     document: { querySelector: (selector) => (selector === '#app' ? app : null) },
   });
-  return { app, listeners, ...window.__gerenciaTestApi };
+  return { app, listeners, focusedSelectors, ...window.__gerenciaTestApi };
 }
 
 test('Gerencia offers a demo employee login and authorization navigation', async () => {
@@ -27,6 +33,98 @@ test('Gerencia offers a demo employee login and authorization navigation', async
   for (const label of ['Vafri Gerencia', 'Número de empleado', 'PIN', 'Autorizaciones']) {
     assert.ok(html.includes(label), `expected ${label}`);
   }
+});
+
+test('executive shell restores five destinations, connected state, and dashboard filters', async () => {
+  const runtime = await createAppRuntime();
+
+  assert.equal(runtime.state.connected, true);
+  assert.deepEqual({ ...runtime.state.filters }, { period: 'Mes actual', cedis: 'Todos', route: 'Todas' });
+  assert.equal(runtime.login('6101', '3814'), true);
+  for (const [screen, label] of [['home', 'Inicio'], ['alerts', 'Alertas'], ['authorizations', 'Autorizaciones'], ['reports', 'Reportes'], ['more', 'Más']]) {
+    assert.equal(runtime.navigate(screen), true);
+    assert.match(runtime.app.innerHTML, new RegExp(`data-nav="${screen}" aria-current="page">${label}`));
+  }
+  assert.ok(runtime.focusedSelectors.filter((selector) => selector === '[data-screen-focus]').length >= 5);
+});
+
+test('dashboard filters recalculate KPIs and alerts through their delegated handler', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('6101', '3814');
+  assert.equal(runtime.getDashboard().sales, 840000);
+  assert.match(runtime.app.innerHTML, /Documento con antigüedad de 60\+ días/);
+
+  runtime.listeners.change({
+    target: { dataset: { filter: 'cedis' }, value: 'CEDIS Uruapan', matches: (selector) => selector === '[data-filter]' },
+  });
+  assert.equal(runtime.getDashboard().sales, 360000);
+  assert.match(runtime.app.innerHTML, /Diferencia de carga/);
+  assert.doesNotMatch(runtime.app.innerHTML, /Documento con antigüedad de 60\+ días/);
+  assert.equal(runtime.focusedSelectors.at(-1), '#filter-cedis');
+});
+
+test('offline connection guard blocks delegated and direct decisions without mutation or a queue', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('8101', '7314');
+  const request = runtime.authorizations[0];
+  const before = JSON.stringify(request);
+
+  runtime.listeners.click({ target: { closest: (selector) => (selector === '[data-action]' ? { dataset: { action: 'toggle-connection' } } : null) } });
+  assert.equal(runtime.state.connected, false);
+  assert.equal(runtime.focusedSelectors.at(-1), '#connection-toggle');
+  assert.deepEqual({ ...runtime.decideAuthorization({ id: request.id, decision: 'aprobar', comment: 'No debe guardar.' }) }, { ok: false, error: 'Se requiere conexión a internet.' });
+  assert.equal(JSON.stringify(request), before);
+  assert.equal('queue' in runtime.state, false);
+});
+
+test('delegated login, tray selection, and decision submission preserve deterministic focus', async () => {
+  const runtime = await createAppRuntime();
+  let prevented = false;
+  runtime.listeners.submit({
+    target: { matches: (selector) => selector === '[data-form="login"]', elements: { employee: { value: '8101' }, pin: { value: '7314' } } },
+    preventDefault() { prevented = true; },
+  });
+  assert.equal(prevented, true);
+  assert.equal(runtime.state.screen, 'home');
+
+  runtime.listeners.click({ target: { closest: (selector) => (selector === '[data-action]' ? { dataset: { action: 'open-authorization', authorizationId: 'AUT-RT-01' } } : null) } });
+  assert.equal(runtime.state.selectedAuthorizationId, 'AUT-RT-01');
+  assert.equal(runtime.focusedSelectors.at(-1), '#authorization-selection');
+
+  runtime.listeners.submit({
+    target: {
+      matches: (selector) => selector === '[data-form="decision"]',
+      dataset: { authorizationId: 'AUT-RT-01' },
+      elements: { comment: { value: 'Se autoriza con seguimiento diario.' } },
+    },
+    submitter: { value: 'aprobar' },
+    preventDefault() {},
+  });
+  assert.equal(runtime.authorizations[1].status, 'Aprobada');
+  assert.equal(runtime.focusedSelectors.at(-1), '#authorization-selection');
+});
+
+test('rendered audit visibly includes the complete authorization trace', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('8101', '7314');
+  runtime.decideAuthorization({ id: 'AUT-RT-01', decision: 'rechazar', comment: 'Reprogramar con los clientes.' });
+  runtime.openAuthorization('AUT-RT-01');
+
+  for (const label of ['Pendiente', 'Rechazada', 'Solicitante:', 'Motivo:', 'Evidencia:', 'Actor:', 'Fecha y hora:', 'Comentario:']) {
+    assert.match(runtime.app.innerHTML, new RegExp(label));
+  }
+});
+
+test('non-Gerencia users cannot navigate to, open, or inspect authorization details', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('6101', '3814');
+  runtime.state.employee = { number: '5204', name: 'María López', role: 'Contabilidad' };
+
+  assert.equal(runtime.navigate('authorizations'), false);
+  assert.equal(runtime.openAuthorization('AUT-CR-01'), null);
+  runtime.renderScreen('authorizations');
+  assert.equal(runtime.state.screen, 'login');
+  assert.doesNotMatch(runtime.app.innerHTML, /AUT-CR-01/);
 });
 
 test('four pending authorization contexts include their mandatory operational information', async () => {
@@ -48,7 +146,7 @@ test('authorization detail renders the exact context field labels', async () => 
     'AUT-CR-01': ['Historial de pago'],
     'AUT-RT-01': ['Clientes impactados'],
     'AUT-CA-01': ['Productos', 'Cantidades', 'Disponibilidad informativa'],
-    'AUT-FI-01': ['Asignación actual', 'Tipo fiscal', 'Motivo fiscal'],
+    'AUT-FI-01': ['Asignación vigente', 'Tipo fiscal', 'Motivo fiscal'],
   };
 
   for (const [id, labels] of Object.entries(labelsByAuthorization)) {
