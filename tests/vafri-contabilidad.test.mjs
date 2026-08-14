@@ -1074,3 +1074,98 @@ test('a closed cash cut renders its own audit with actor, time, expected, receiv
   assert.match(runtime.app.innerHTML, /Motivo: Arqueo documentado\./);
   assert.match(runtime.app.innerHTML, /T\d{2}:\d{2}:/);
 });
+
+test('offline mode blocks every contabilidad mutation without changing its records', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('5204', '1947');
+  runtime.state.connected = false;
+  const payment = runtime.getPayment('COB-301');
+  const document = runtime.documents.find((entry) => entry.id === 'DOC-418');
+  const cut = runtime.getCashCut('COR-401');
+  const snapshot = {
+    payment: { ...payment }, document: { ...document }, cut: { ...cut },
+    auditCount: runtime.auditTrail.length, overrideCount: runtime.fiscalOverrides.length,
+    fiscalAuditCount: runtime.fiscalAuditTrail.length,
+  };
+
+  for (const result of [
+    runtime.validatePayment('COB-301', { reference: 'SPEI-847291', proof: 'comprobante.pdf' }),
+    runtime.returnPayment('COB-301', 'Comprobante ilegible'),
+    runtime.applyPayment({ paymentId: 'COB-301', documentId: 'DOC-073' }),
+    runtime.timbrarDocument('DOC-418'),
+    runtime.correctFiscalEntity({ clientId: 'CLI-TAL-002', entityType: 'sociedad', entity: 'Grupo Vafri, S.A. de C.V.', reason: 'Corrección.' }),
+  ]) {
+    assert.equal(result.ok, false);
+    assert.match(result.error, /Se requiere conexión a internet/);
+  }
+  assert.equal(runtime.closeCashCut({ cutId: 'COR-401', receivedAmount: 2000, reason: '' }), null);
+  assert.deepEqual({ ...payment }, snapshot.payment);
+  assert.deepEqual({ ...document }, snapshot.document);
+  assert.deepEqual({ ...cut }, snapshot.cut);
+  assert.equal(runtime.auditTrail.length, snapshot.auditCount);
+  assert.equal(runtime.fiscalOverrides.length, snapshot.overrideCount);
+  assert.equal(runtime.fiscalAuditTrail.length, snapshot.fiscalAuditCount);
+});
+
+test('offline delegated handlers keep the connection notice and do not stage mutations', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('5204', '1947');
+  runtime.state.connected = false;
+  runtime.navigate('collections');
+  runtime.listeners.submit({
+    target: {
+      matches: (selector) => selector === '[data-form="validate-payment"]',
+      dataset: { paymentId: 'COB-301' }, elements: { reference: { value: 'SPEI-847291' }, proof: { value: 'comprobante.pdf' } },
+    },
+    preventDefault() {},
+  });
+  assert.match(runtime.state.notice, /Se requiere conexión a internet/);
+  assert.equal(runtime.getPayment('COB-301').status, 'Pendiente de validar');
+
+  runtime.navigate('more');
+  runtime.listeners.submit({
+    target: {
+      matches: (selector) => selector === '[data-form="close-cash-cut"]',
+      dataset: { cutId: 'COR-401' }, elements: { receivedAmount: { value: '2000' }, reason: { value: '' } },
+    },
+    preventDefault() {},
+  });
+  assert.match(runtime.state.notice, /Se requiere conexión a internet/);
+  assert.equal(runtime.getCashCut('COR-401').status, 'Pendiente');
+  assert.equal(runtime.state.cashCutDrafts['COR-401'], undefined);
+});
+
+test('connection simulation is an accessible non-persistent 44px control', async () => {
+  const html = await readFile(mockupPath, 'utf8');
+
+  assert.match(html, /data-action="toggle-connection"[^>]*aria-pressed=/);
+  assert.match(html, />Simular conexión</);
+  assert.match(html, /\.connection-toggle \{[^}]*min-height: 44px/);
+  for (const forbidden of ['localStorage', 'indexedDB', 'operationsQueue', 'queue', 'reconciliation', 'conciliación', 'banco', 'inventory', 'inventario', 'load', 'carga', 'driver', 'chofer', 'prices', 'precio', 'discounts', 'descuento']) {
+    assert.equal(html.includes(forbidden), false, `must not add ${forbidden}`);
+  }
+});
+
+test('home exposes five count-aware navigation cards with status color and empty states', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('5204', '1947');
+
+  for (const label of ['Pagos pendientes', 'Documentos por timbrar', 'Cuentas vencidas', 'Excepciones fiscales', 'Cortes de caja pendientes']) {
+    assert.match(runtime.app.innerHTML, new RegExp(label));
+  }
+  assert.match(runtime.app.innerHTML, /home-card-status--/);
+  assert.match(runtime.app.innerHTML, /Sin excepciones fiscales pendientes/);
+  runtime.listeners.click({
+    target: { closest: (selector) => (selector === '[data-nav]' ? { dataset: { nav: 'collections' } } : null) },
+  });
+  assert.equal(runtime.state.screen, 'collections');
+});
+
+test('cash cut reason input only describes an error when one is rendered', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('5204', '1947');
+  runtime.navigate('more');
+
+  assert.doesNotMatch(runtime.app.innerHTML, /id="cash-cut-COR-401-reason" aria-describedby=""/);
+  assert.doesNotMatch(runtime.app.innerHTML, /id="cash-cut-COR-401-reason"[^>]*aria-describedby=/);
+});

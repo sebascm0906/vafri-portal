@@ -47,6 +47,15 @@
     .workspace { display: grid; gap: 16px; margin-top: 24px; }
     .workspace > .placeholder { margin-top: 0; }
     .placeholder p { margin-bottom: 0; }
+    .home-dashboard { display: grid; gap: 14px; margin-top: 24px; }
+    .home-card { display: grid; gap: 8px; min-width: 0; padding: 18px; border: 1px solid var(--border); border-radius: 16px; color: var(--ink); background: var(--card); text-align: left; }
+    .home-card:hover { border-color: #85a8e2; }
+    .home-card h2, .home-card p { margin: 0; }
+    .home-card p { font-size: .88rem; }
+    .home-card-status { display: inline-flex; width: fit-content; padding: 5px 8px; border-radius: 999px; font-size: .78rem; font-weight: 900; }
+    .home-card-status--pending { color: #805b00; background: #fff6d7; }
+    .home-card-status--alert { color: #981f28; background: #fff0f1; }
+    .home-card-status--clear { color: #0d6139; background: #e9f8ef; }
     .bottom-nav { position: fixed; z-index: 2; bottom: 0; left: 50%; display: grid; grid-template-columns: repeat(5, 1fr); width: min(100%, 520px); padding: 8px 4px max(8px, env(safe-area-inset-bottom)); transform: translateX(-50%); border-top: 1px solid var(--border); background: var(--card); box-shadow: 0 -8px 20px rgb(23 58 117 / 6%); }
     .nav-button { display: grid; place-items: center; min-height: 52px; padding: 4px; border-radius: 9px; color: var(--muted); background: transparent; font-size: .68rem; font-weight: 800; }
     .nav-button[aria-current="page"] { color: var(--vafri-blue); background: #eaf0fb; }
@@ -69,12 +78,17 @@
     .payment-actions button { width: 100%; }
     .payment-status { display: inline-flex; width: fit-content; padding: 5px 8px; border-radius: 999px; color: var(--vafri-blue); background: #eaf0fb; font-size: .78rem; font-weight: 900; }
 
+    @media (min-width: 600px) {
+      .home-dashboard { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
     @media (min-width: 900px) {
       body { padding: 28px; background: radial-gradient(circle at top right, #dce9fb 0, transparent 34%), var(--surface); }
       #app { width: min(100%, 1440px); max-width: 1440px; min-height: calc(100vh - 56px); overflow: clip; border: 1px solid #dce5f1; border-radius: 24px; box-shadow: 0 20px 60px rgb(23 58 117 / 13%); }
       .screen { min-height: calc(100vh - 56px); padding: 32px 40px 116px; }
       .brand-logo { width: 128px; }
       .workspace { grid-template-columns: minmax(0, 1fr) minmax(360px, .8fr); gap: 24px; max-width: 1120px; }
+      .home-dashboard { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 1120px; }
       .screen > .card { max-width: 560px; }
       .bottom-nav { width: min(calc(100% - 56px), 1440px); grid-template-columns: repeat(5, minmax(132px, 1fr)); padding: 8px 16px; border: 1px solid var(--border); border-bottom: 0; border-radius: 18px 18px 0 0; }
       .nav-button { font-size: .82rem; }
@@ -194,7 +208,13 @@
       return { ok: false, error };
     }
 
+    function requireConnection() {
+      return state.connected ? { ok: true } : paymentFailure('Se requiere conexión a internet.');
+    }
+
     function paymentMutationGuard() {
+      const connection = requireConnection();
+      if (!connection.ok) return connection;
       if (state.employee && state.employee.role === 'Contabilidad') return { ok: true, employee: state.employee };
       return paymentFailure('Se requiere una sesión activa de Contabilidad.');
     }
@@ -204,6 +224,7 @@
     }
 
     function closeCashCut({ cutId, receivedAmount, reason } = {}) {
+      if (!requireConnection().ok) return null;
       const employee = cashCutMutationGuard();
       const cut = getCashCut(cutId);
       const receivedInputProvided = receivedAmount !== null
@@ -231,6 +252,8 @@
     }
 
     function fiscalMutationGuard() {
+      const connection = requireConnection();
+      if (!connection.ok) return connection;
       if (state.employee && state.employee.role === 'Contabilidad') return { ok: true, employee: state.employee };
       return fiscalFailure('Se requiere una sesión activa de Contabilidad.');
     }
@@ -421,7 +444,7 @@
 
     function connectionTool() {
       const label = state.connected ? 'Conectado' : 'Sin conexión';
-      return `<button type="button" class="connection-toggle" data-action="toggle-connection" aria-label="Cambiar estado de conexión. Estado actual: ${label}" aria-pressed="${state.connected}">${connectionIndicator()}</button>`;
+      return `<button type="button" class="connection-toggle" data-action="toggle-connection" aria-label="Cambiar estado de conexión. Estado actual: ${label}" aria-pressed="${state.connected}"><span>Simular conexión</span>${connectionIndicator()}</button>`;
     }
 
     function shell(content, activeScreen) {
@@ -462,13 +485,42 @@
 
     function homeScreen() {
       const name = state.employee ? state.employee.name : 'equipo de Contabilidad';
+      const cards = [
+        {
+          title: 'Pagos pendientes', screen: 'collections',
+          count: payments.filter((payment) => payment.status === 'Pendiente de validar').length,
+          pending: 'pagos pendientes de validar', empty: 'Sin pagos pendientes', tone: 'pending',
+        },
+        {
+          title: 'Documentos por timbrar', screen: 'documents',
+          count: documents.filter((document) => document.invoiceRequested === true && document.status !== 'Timbrado').length,
+          pending: 'documentos pendientes de timbrar', empty: 'Sin documentos pendientes de timbrar', tone: 'pending',
+        },
+        {
+          title: 'Cuentas vencidas', screen: 'accounts',
+          count: clients.filter((client) => getAccountStatus(client.id).color !== 'verde').length,
+          pending: 'cuentas requieren seguimiento', empty: 'Sin cuentas vencidas', tone: 'alert',
+        },
+        {
+          title: 'Excepciones fiscales', screen: 'documents',
+          count: documents.filter((document) => document.invoiceRequested === true && !resolveFiscalEntity(document.clientId, true)).length,
+          pending: 'excepciones fiscales pendientes', empty: 'Sin excepciones fiscales pendientes', tone: 'alert',
+        },
+        {
+          title: 'Cortes de caja pendientes', screen: 'more',
+          count: cashCuts.filter((cut) => cut.status !== 'Cerrado').length,
+          pending: 'cortes de caja pendientes', empty: 'Sin cortes de caja pendientes', tone: 'pending',
+        },
+      ];
+      const cardsMarkup = cards.map((card) => {
+        const status = card.count ? `${card.count} ${card.pending}` : card.empty;
+        const tone = card.count ? card.tone : 'clear';
+        return `<button type="button" class="home-card" data-nav="${escapeHtml(card.screen)}"><h2>${escapeHtml(card.title)}</h2><span class="home-card-status home-card-status--${tone}">${escapeHtml(status)}</span><p>${card.count ? 'Abrir detalle' : 'Sin pendientes por atender'}</p></button>`;
+      }).join('');
       return shell(`<p class="eyebrow">Espacio de trabajo</p>
         <h1>Vafri Contabilidad</h1>
         <section class="welcome-card" aria-labelledby="welcome-heading"><h2 id="welcome-heading">Bienvenida, ${escapeHtml(name)}</h2><p>Elige una sección para iniciar la consulta contable.</p></section>
-        <section class="workspace" aria-label="Módulos de Contabilidad">
-          ${placeholder('Cobros', 'La consulta de pagos estará disponible próximamente.', 'collections')}
-          ${placeholder('Documentos', 'La revisión de documentos estará disponible próximamente.', 'documents')}
-        </section>`, 'home');
+        <section class="home-dashboard" aria-label="Resumen operativo">${cardsMarkup}</section>`, 'home');
     }
 
     function placeholder(title, description, screen) {
@@ -560,6 +612,7 @@
         const error = state.cashCutErrors[cut.id] || '';
         const reasonInputId = `cash-cut-${cut.id}-reason`;
         const errorId = `cash-cut-${cut.id}-error`;
+        const reasonDescription = error ? ` aria-describedby="${escapeHtml(errorId)}"` : '';
         const linkedPayments = cut.paymentIds.map(getPayment).filter((payment) => (
           payment && payment.method === 'Efectivo' && payment.sellerId === cut.sellerId
         ));
@@ -570,7 +623,7 @@
         const difference = cut.difference === null ? 'Pendiente' : signedMoney(cut.difference);
         const closeForm = cut.status === 'Cerrado' ? '' : `<form class="payment-actions" data-form="close-cash-cut" data-cut-id="${escapeHtml(cut.id)}">
           <label class="field">Recibido<input name="receivedAmount" value="${escapeHtml(draft.receivedAmount)}" type="number" min="0" step="0.01" required></label>
-          <label class="field">Motivo de diferencia<input name="reason" value="${escapeHtml(draft.reason)}" id="${escapeHtml(reasonInputId)}" aria-describedby="${error ? escapeHtml(errorId) : ''}"></label>
+          <label class="field">Motivo de diferencia<input name="reason" value="${escapeHtml(draft.reason)}" id="${escapeHtml(reasonInputId)}"${reasonDescription}></label>
           ${error ? `<p id="${escapeHtml(errorId)}" class="form-error" role="alert">${escapeHtml(error)}</p>` : ''}
           <button type="submit">Cerrar corte</button>
         </form>`;
@@ -732,6 +785,12 @@
       const cashCutForm = event.target.matches('[data-form="close-cash-cut"]') ? event.target : null;
       if (cashCutForm) {
         event.preventDefault();
+        const connection = requireConnection();
+        if (!connection.ok) {
+          state.notice = connection.error;
+          renderScreen();
+          return;
+        }
         const elements = cashCutForm.elements || {};
         const receivedAmount = elements.receivedAmount ? elements.receivedAmount.value : undefined;
         const reason = elements.reason ? elements.reason.value : '';
