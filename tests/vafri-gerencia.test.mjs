@@ -247,3 +247,72 @@ test('authorization tray renders contextual details, escaped evidence and commen
   assert.match(runtime.app.innerHTML, /&lt;comentario de Gerencia&gt;/);
   assert.doesNotMatch(runtime.app.innerHTML, /<comentario de Gerencia>/);
 });
+
+test('offline blocks every Gerencia business action without mutation, persistence, queueing, or source execution', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('8101', '7314');
+  const request = runtime.authorizations[0];
+  const snapshot = JSON.stringify({ request, dashboard: runtime.getDashboard() });
+
+  runtime.state.connected = false;
+  for (const action of [
+    () => runtime.decideAuthorization({ id: request.id, decision: 'aprobar', comment: 'No debe guardar.' }),
+    () => runtime.exportReport(),
+    () => runtime.shareReport(),
+  ]) {
+    const result = action();
+    assert.deepEqual({ ...result }, { ok: false, error: 'Se requiere conexión a internet.' });
+    assert.equal(runtime.state.notice, 'Se requiere conexión a internet.');
+  }
+
+  assert.equal(JSON.stringify({ request, dashboard: runtime.getDashboard() }), snapshot);
+  for (const forbidden of ['queue', 'operationsQueue', 'localStorage', 'indexedDB', 'createSale', 'changePrice', 'adjustInventory', 'physicalLoad', 'stampInvoice', 'applyPayment', 'reconcileBank']) {
+    assert.equal(forbidden in runtime.state, false, `state must not expose ${forbidden}`);
+    assert.equal(forbidden in runtime, false, `Gerencia must not expose ${forbidden}`);
+  }
+});
+
+test('report export and sharing are connected-only demonstrations with an accessible connection toggle', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('8101', '7314');
+
+  assert.match(runtime.app.innerHTML, /Simular conexión/);
+  assert.match(runtime.app.innerHTML, /data-action="toggle-connection"[^>]*aria-pressed="true"/);
+  assert.equal(runtime.navigate('reports'), true);
+
+  const exported = runtime.exportReport();
+  assert.deepEqual({ ...exported }, {
+    ok: true,
+    message: 'Exportación preparada',
+    report: runtime.buildReport(),
+  });
+  assert.match(runtime.app.innerHTML, /Exportación preparada/);
+  const shared = runtime.shareReport();
+  assert.deepEqual({ ...shared }, {
+    ok: true,
+    message: 'Enlace demostrativo listo',
+    report: runtime.buildReport(),
+  });
+  assert.match(runtime.app.innerHTML, /Enlace demostrativo listo/);
+
+  runtime.listeners.click({ target: { closest: (selector) => (selector === '[data-action]' ? { dataset: { action: 'toggle-connection' } } : null) } });
+  assert.equal(runtime.state.connected, false);
+  assert.match(runtime.app.innerHTML, /data-action="toggle-connection"[^>]*aria-pressed="false"/);
+  assert.equal(runtime.focusedSelectors.at(-1), '#connection-toggle');
+});
+
+test('Más gives Gerencia an online-only explanation, profile and help, while the source stays free of persistence and operational handlers', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('8101', '7314');
+  runtime.navigate('more');
+
+  for (const label of ['Perfil de empleado', 'Mariana Vega', 'Rol: Gerencia', 'Conexión obligatoria', 'Ayuda']) {
+    assert.match(runtime.app.innerHTML, new RegExp(label));
+  }
+
+  const html = await readFile(mockupPath, 'utf8');
+  assert.doesNotMatch(html, /localStorage|indexedDB|operationsQueue/i);
+  assert.doesNotMatch(html, /createSale|changePrice|adjustInventory|physicalLoad|stampInvoice|applyPayment|reconcileBank/);
+  for (const breakpoint of ['min-width:600px', 'min-width:900px']) assert.match(html, new RegExp(breakpoint));
+  assert.match(html, /article class="(?:kpi|alert|tray|card)/);
+});
