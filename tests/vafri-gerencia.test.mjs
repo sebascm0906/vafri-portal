@@ -335,20 +335,51 @@ test('shared-filter reports retain four executive summaries and a visible, non-o
 
   const operationalSnapshot = JSON.stringify({ authorizations: runtime.authorizations, dashboard: runtime.getDashboard() });
   runtime.exportReport();
-  assert.deepEqual({ ...runtime.state.reportResult }, {
+  assert.deepEqual({
+    action: runtime.state.reportResult.action,
+    name: runtime.state.reportResult.name,
+    summary: runtime.state.reportResult.summary,
+  }, {
     action: 'export',
-    name: 'gerencia-mes-actual-cedis-uruapan.csv',
+    name: 'gerencia-mes-actual-cedis-uruapan-todas.csv',
     summary: 'Ventas $360,000 · Cobranza $280,000 · Crédito $430,000 · Cargas 14 de 14 · Rutas 7 de 8',
   });
   assert.equal(runtime.state.reportAudit.length, 1);
   assert.equal(runtime.state.reportAudit[0], runtime.state.reportResult);
-  assert.match(runtime.app.innerHTML, /gerencia-mes-actual-cedis-uruapan\.csv/);
+  assert.match(runtime.app.innerHTML, /gerencia-mes-actual-cedis-uruapan-todas\.csv/);
   assert.match(runtime.app.innerHTML, /Cargas 14 de 14/);
 
   runtime.shareReport();
   assert.equal(runtime.state.reportAudit.length, 2);
   assert.equal(runtime.state.reportAudit[1].action, 'share');
   assert.equal(JSON.stringify({ authorizations: runtime.authorizations, dashboard: runtime.getDashboard() }), operationalSnapshot);
+});
+
+test('report audit snapshots its actor, ISO time, structured filters, and normalized route-specific names', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('8101', '7314');
+  runtime.navigate('reports');
+
+  runtime.state.filters.route = 'Ruta Norte';
+  runtime.exportReport();
+  const exported = runtime.state.reportAudit[0];
+  runtime.state.filters.route = 'Ruta Poniente';
+  runtime.shareReport();
+  const shared = runtime.state.reportAudit[1];
+
+  assert.equal(exported.name, 'gerencia-mes-actual-todos-ruta-norte.csv');
+  assert.equal(shared.name, 'gerencia-mes-actual-todos-ruta-poniente.csv');
+  assert.notEqual(exported.name, shared.name);
+  for (const entry of [exported, shared]) {
+    assert.equal(entry.actor, 'Mariana Vega · Gerencia');
+    assert.match(entry.fechaHora, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+    assert.deepEqual({ ...entry.filters }, { period: 'Mes actual', cedis: 'Todos', route: entry === exported ? 'Ruta Norte' : 'Ruta Poniente' });
+  }
+  assert.notEqual(exported.filters, runtime.state.filters);
+  assert.match(runtime.app.innerHTML, /Historial demostrativo/);
+  assert.match(runtime.app.innerHTML, /Mariana Vega · Gerencia/);
+  assert.match(runtime.app.innerHTML, /Ruta Norte/);
+  assert.match(runtime.app.innerHTML, /Ruta Poniente/);
 });
 
 test('Gerencia keeps one page main landmark, an accessible login header, and the 1440px workspace ceiling', async () => {
