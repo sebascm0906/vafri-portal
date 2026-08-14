@@ -221,3 +221,87 @@ test('Subgerencia authorization tray, alert link, and source are read-only', asy
   assert.doesNotMatch(authorizationScreen, /<textarea|Aprobar|Rechazar|data-form="decision"/i);
   assert.doesNotMatch(html, /decideAuthorization|data-form="decision"|name="decision"/i);
 });
+
+test('Subgerencia creates visible, filter-scoped demonstration report audit records', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('7101', '4926');
+  runtime.setFilters({ cedis: 'CEDIS Morelia', route: 'Ruta Norte' });
+  runtime.navigate('reports');
+
+  for (const summary of ['Ventas y cobranza', 'Crédito vencido', 'Cargas e inventario', 'Progreso de rutas']) {
+    assert.match(runtime.app.innerHTML, new RegExp(summary));
+  }
+  assert.match(runtime.app.innerHTML, /Exportar demostración/);
+  assert.match(runtime.app.innerHTML, /Compartir demostración/);
+
+  const exportResult = runtime.exportReport();
+  assert.equal(exportResult.ok, true);
+  assert.equal(runtime.state.reportAudit.length, 1);
+  assert.equal(runtime.state.reportResult.action, 'Exportar demostración');
+  assert.equal(runtime.state.reportResult.actor, 'Elena Rojas · Subgerencia');
+  assert.match(runtime.state.reportResult.fechaHora, /^\d{4}-\d{2}-\d{2}T/);
+  assert.deepEqual(JSON.parse(JSON.stringify(runtime.state.reportResult.filters)), { period: 'Mes actual', cedis: 'CEDIS Morelia', route: 'Ruta Norte' });
+  assert.equal(runtime.state.reportResult.name, 'subgerencia-mes-actual-cedis-morelia-ruta-norte.csv');
+  assert.ok(runtime.state.reportResult.summary.includes('Ventas y cobranza'));
+
+  const shareResult = runtime.shareReport();
+  assert.equal(shareResult.ok, true);
+  assert.equal(runtime.state.reportAudit.length, 2);
+  for (const value of [
+    'Bitácora demostrativa', 'Exportar demostración', 'Compartir demostración', 'Elena Rojas · Subgerencia',
+    'Mes actual', 'CEDIS Morelia', 'Ruta Norte', 'subgerencia-mes-actual-cedis-morelia-ruta-norte.csv',
+    runtime.state.reportAudit[0].fechaHora, runtime.state.reportAudit[0].summary,
+  ]) assert.ok(runtime.app.innerHTML.includes(value), `expected visible audit value ${value}`);
+});
+
+test('Subgerencia report actions are online-only and preserve report state while offline', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('7101', '4926');
+  runtime.navigate('reports');
+  const before = JSON.stringify({ result: runtime.state.reportResult, audit: runtime.state.reportAudit });
+  runtime.state.connected = false;
+
+  assert.equal(JSON.stringify(runtime.exportReport()), JSON.stringify({ ok: false, error: 'Se requiere conexión a internet.' }));
+  assert.equal(JSON.stringify({ result: runtime.state.reportResult, audit: runtime.state.reportAudit }), before);
+  assert.match(runtime.app.innerHTML, /Se requiere conexión a internet\./);
+  assert.equal(runtime.focusedSelectors.at(-1), '#report-actions');
+});
+
+test('Subgerencia connection control is accessible and preserves focus when toggled', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('7101', '4926');
+  assert.match(runtime.app.innerHTML, /id="connection-toggle"[^>]*aria-pressed="true"/);
+
+  runtime.listeners.click({
+    target: { closest: (selector) => (selector === '[data-action]' ? { dataset: { action: 'toggle-connection' } } : null) },
+  });
+  assert.equal(runtime.state.connected, false);
+  assert.match(runtime.app.innerHTML, /id="connection-toggle"[^>]*aria-pressed="false"/);
+  assert.equal(runtime.focusedSelectors.at(-1), '#connection-toggle');
+});
+
+test('Subgerencia reports use no operational browser APIs and More states the read-only access safeguards', async () => {
+  const [runtime, html] = await Promise.all([createAppRuntime(), readFile(mockupPath, 'utf8')]);
+  runtime.login('7101', '4926');
+  runtime.navigate('more');
+
+  for (const content of [
+    'Elena Rojas', 'Subgerencia', 'Permisos de consulta', 'decisiones exclusivas de Gerencia',
+    'solo con conexión', 'No se crean colas ni se realizan cambios operativos', 'Ayuda',
+  ]) assert.match(runtime.app.innerHTML, new RegExp(content, 'i'));
+  assert.doesNotMatch(html, /\bURL(?:\.|\s*\()/, 'must not use URL APIs');
+  for (const forbidden of ['Blob', 'createObjectURL', 'fetch(', 'localStorage', 'sessionStorage', 'serviceWorker', 'navigator.share', 'queueMicrotask', 'setTimeout', 'setInterval']) {
+    assert.equal(html.includes(forbidden), false, `must not use ${forbidden}`);
+  }
+});
+
+test('Subgerencia maintains responsive, focused, single-main layout rules', async () => {
+  const html = await readFile(mockupPath, 'utf8');
+  assert.match(html, /button,input,select\{min-height:44px/);
+  assert.match(html, /:focus-visible\{outline:3px solid/);
+  assert.match(html, /width:min\(100%,1440px\)/);
+  assert.match(html, /@media\(min-width:600px\)/);
+  assert.match(html, /@media\(min-width:900px\)/);
+  assert.match(html, /@media\(max-width:599px\)/);
+  assert.equal((html.match(/<main\b/g) || []).length, 2, 'one main template is rendered for login or an authenticated screen');
+});
