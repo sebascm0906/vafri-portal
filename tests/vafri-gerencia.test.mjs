@@ -157,7 +157,7 @@ test('four pending authorization contexts include their mandatory operational in
   const byType = Object.fromEntries(runtime.authorizations.map((entry) => [entry.type, entry]));
 
   assert.deepEqual(Object.keys(byType).sort(), ['carga', 'credito', 'fiscal', 'ruta']);
-  assert.deepEqual(Object.keys(byType.credito.context).sort(), ['antiguedad', 'cliente', 'historialPago', 'limiteActual', 'limitePropuesto', 'motivo', 'saldo']);
+  assert.deepEqual(Object.keys(byType.credito.context).sort(), ['antiguedad', 'cliente', 'evidencia', 'historialPago', 'limiteActual', 'limitePropuesto', 'motivo', 'saldo']);
   assert.deepEqual(Object.keys(byType.ruta.context).sort(), ['clientesImpactados', 'diaActual', 'diaPropuesto', 'evidencia', 'motivo', 'ruta', 'secuenciaActual', 'secuenciaPropuesta']);
   assert.deepEqual(Object.keys(byType.carga.context).sort(), ['cantidades', 'destino', 'disponibilidadInformativa', 'evidencia', 'motivo', 'origen', 'productos', 'tipoSolicitudCarga']);
   assert.equal(byType.carga.context.tipoSolicitudCarga, 'Especial');
@@ -179,6 +179,32 @@ test('authorization detail renders the exact context field labels', async () => 
     runtime.renderScreen('authorizations');
     for (const label of labels) assert.match(runtime.app.innerHTML, new RegExp(label));
   }
+});
+
+test('all authorization origins retain real evidence in their detail and audit, including Crédito', async () => {
+  const runtime = await createAppRuntime();
+  const expectedEvidence = {
+    'AUT-CR-01': 'Estado de cuenta y solicitud firmada de ampliación de crédito.',
+    'AUT-RT-01': 'WhatsApp de confirmación de clientes.',
+    'AUT-CA-01': 'Pronóstico de ruta y fotografía de ubicación.',
+    'AUT-FI-01': 'Constancia de situación fiscal ficticia.',
+  };
+
+  runtime.login('8101', '7314');
+  for (const [id, evidence] of Object.entries(expectedEvidence)) {
+    const request = runtime.authorizations.find((entry) => entry.id === id);
+    assert.equal(request.context.evidencia, evidence);
+    runtime.openAuthorization(id);
+    assert.match(runtime.app.innerHTML, new RegExp(evidence));
+  }
+
+  const credit = runtime.authorizations.find((entry) => entry.id === 'AUT-CR-01');
+  runtime.decideAuthorization({ id: credit.id, decision: 'aprobar', comment: 'Se autoriza con seguimiento semanal.' });
+  assert.equal(credit.audit[0].evidencia, expectedEvidence[credit.id]);
+  assert.notEqual(credit.audit[0].evidencia, 'Sin evidencia adicional.');
+  runtime.openAuthorization(credit.id);
+  runtime.renderScreen('authorizations');
+  assert.match(runtime.app.innerHTML, /Estado de cuenta y solicitud firmada de ampliación de crédito\./);
 });
 
 test('only an active Gerencia session can decide an authorization with a valid decision and comment', async () => {
