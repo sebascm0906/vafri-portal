@@ -65,6 +65,9 @@
     .document-list, .audit-list { display: grid; gap: 10px; margin: 16px 0 0; padding: 0; list-style: none; }
     .document-list li, .audit-list li { padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: #fff; }
     .document-amount { color: var(--vafri-blue); font-weight: 900; }
+    .payment-actions { display: grid; gap: 10px; margin-top: 12px; }
+    .payment-actions button { width: 100%; }
+    .payment-status { display: inline-flex; width: fit-content; padding: 5px 8px; border-radius: 999px; color: var(--vafri-blue); background: #eaf0fb; font-size: .78rem; font-weight: 900; }
 
     @media (min-width: 900px) {
       body { padding: 28px; background: radial-gradient(circle at top right, #dce9fb 0, transparent 34%), var(--surface); }
@@ -117,10 +120,15 @@
     ];
 
     const documents = [
-      { id: 'DOC-391', clientId: 'CLI-REF-001', number: 'FAC-2026-00391', type: 'Factura', amount: 12480, daysOpen: 18, open: true },
-      { id: 'DOC-418', clientId: 'CLI-TAL-002', number: 'FAC-2026-00418', type: 'Factura', amount: 22100, daysOpen: 67, open: true },
-      { id: 'DOC-073', clientId: 'CLI-TAL-002', number: 'NTA-2026-00073', type: 'Nota de cargo', amount: 6350, daysOpen: 13, open: true },
-      { id: 'DOC-332', clientId: 'CLI-REF-001', number: 'FAC-2026-00332', type: 'Factura', amount: 6320, daysOpen: 0, open: false },
+      { id: 'DOC-391', clientId: 'CLI-REF-001', number: 'FAC-2026-00391', type: 'Factura', amount: 12480, balance: 12480, status: 'Abierto', daysOpen: 18, open: true },
+      { id: 'DOC-418', clientId: 'CLI-TAL-002', number: 'FAC-2026-00418', type: 'Factura', amount: 22100, balance: 22100, status: 'Abierto', daysOpen: 67, open: true },
+      { id: 'DOC-073', clientId: 'CLI-TAL-002', number: 'NTA-2026-00073', type: 'Nota de cargo', amount: 6350, balance: 6350, status: 'Abierto', daysOpen: 13, open: true },
+      { id: 'DOC-332', clientId: 'CLI-REF-001', number: 'FAC-2026-00332', type: 'Factura', amount: 6320, balance: 0, status: 'Aplicado', daysOpen: 0, open: false },
+    ];
+
+    const payments = [
+      { id: 'COB-301', clientId: 'CLI-TAL-002', amount: 6350, method: 'Transferencia', status: 'Pendiente', reference: '', proof: '', observation: '' },
+      { id: 'COB-302', clientId: 'CLI-REF-001', amount: 2000, method: 'Efectivo', status: 'Pendiente', reference: 'REC-302', proof: '', observation: '' },
     ];
 
     const auditTrail = [
@@ -158,6 +166,72 @@
 
     function getOpenDocuments(clientId) {
       return documents.filter((document) => document.clientId === clientId && document.open);
+    }
+
+    function getPayment(paymentId) {
+      return payments.find((payment) => payment.id === paymentId) || null;
+    }
+
+    function paymentFailure(error) {
+      return { ok: false, error };
+    }
+
+    function validatePayment(paymentId, evidence = {}) {
+      const payment = getPayment(paymentId);
+      if (!payment) return paymentFailure('No se encontró el pago.');
+      if (payment.status !== 'Pendiente') return paymentFailure('Solo se pueden validar pagos pendientes.');
+      const reference = String(evidence.reference ?? payment.reference ?? '').trim();
+      const proof = String(evidence.proof ?? payment.proof ?? '').trim();
+      if (payment.method === 'Transferencia' && (!reference || !proof)) {
+        return paymentFailure('La transferencia requiere referencia y comprobante.');
+      }
+      payment.reference = reference;
+      payment.proof = proof;
+      payment.status = 'Validado';
+      return { ok: true, payment };
+    }
+
+    function returnPayment(paymentId, observation) {
+      const payment = getPayment(paymentId);
+      if (!payment) return paymentFailure('No se encontró el pago.');
+      if (payment.status !== 'Pendiente') return paymentFailure('Solo se pueden devolver pagos pendientes.');
+      const normalizedObservation = String(observation ?? '').trim();
+      if (!normalizedObservation) return paymentFailure('Registra una observación para devolver el pago.');
+      payment.observation = normalizedObservation;
+      payment.status = 'Devuelto';
+      return { ok: true, payment };
+    }
+
+    function applyPayment(paymentId, documentId) {
+      const payment = getPayment(paymentId);
+      if (!payment) return paymentFailure('No se encontró el pago.');
+      if (payment.status !== 'Validado') return paymentFailure('Solo se pueden aplicar pagos validados.');
+      const document = documents.find((entry) => entry.id === documentId);
+      if (!document) return paymentFailure('No se encontró el documento.');
+      if (document.clientId !== payment.clientId) return paymentFailure('El documento no corresponde al cliente del pago.');
+      if (!document.open) return paymentFailure('Solo se pueden aplicar documentos abiertos.');
+      if (payment.amount > document.balance) return paymentFailure('El pago excede el saldo del documento.');
+      const client = clients.find((entry) => entry.id === payment.clientId);
+      if (!client) return paymentFailure('No se encontró el cliente del pago.');
+
+      const previousBalance = document.balance;
+      const nextBalance = previousBalance - payment.amount;
+      document.balance = nextBalance;
+      document.open = nextBalance > 0;
+      document.status = nextBalance === 0 ? 'Aplicado' : 'Parcial';
+      client.balance -= payment.amount;
+      payment.status = 'Aplicado';
+      payment.documentId = document.id;
+      auditTrail.push({
+        clientId: client.id,
+        employee: state.employee ? state.employee.number : '',
+        documentId: document.id,
+        previousBalance,
+        nextBalance,
+        amount: payment.amount,
+        motive: `Aplicación de ${payment.id} a ${document.number}`,
+      });
+      return { ok: true, payment, document };
     }
 
     function getAccountStatus(clientId) {
@@ -257,7 +331,11 @@
     function accountProfile(profile) {
       const documentsMarkup = profile.openDocuments.map((document) => `<li><p><strong>${escapeHtml(document.number)}</strong> · ${escapeHtml(document.type)}</p><p>${escapeHtml(document.daysOpen)} días abiertos · <span class="document-amount">${escapeHtml(money(document.amount))}</span></p></li>`).join('');
       const paymentsMarkup = profile.appliedPayments.map((payment) => `<li><p><strong>${escapeHtml(payment.reference)}</strong> · ${escapeHtml(payment.date)}</p><p class="document-amount">${escapeHtml(money(payment.amount))}</p></li>`).join('');
-      const auditMarkup = profile.auditTrail.map((entry) => `<li><p><strong>${escapeHtml(entry.date)}</strong></p><p>${escapeHtml(entry.detail)}</p></li>`).join('');
+      const auditMarkup = profile.auditTrail.map((entry) => {
+        const heading = entry.date || (entry.employee ? `Empleado ${entry.employee}` : 'Movimiento');
+        const detail = entry.detail || `${entry.motive} · ${money(entry.previousBalance)} → ${money(entry.nextBalance)} · ${money(entry.amount)}`;
+        return `<li><p><strong>${escapeHtml(heading)}</strong></p><p>${escapeHtml(detail)}</p></li>`;
+      }).join('');
       return `<section class="card" aria-labelledby="account-name">
         <div class="account-summary"><p class="eyebrow">Cuenta de cliente</p><h2 id="account-name">${escapeHtml(profile.name)}</h2><p>${escapeHtml(profile.code)} · ${escapeHtml(profile.phone)}</p></div>
         <dl class="account-meta">
@@ -286,6 +364,27 @@
       </section>`;
     }
 
+    function collectionActions(payment) {
+      if (payment.status === 'Pendiente') {
+        const transferEvidence = payment.method === 'Transferencia' ? `<label class="field">Referencia<input name="reference" value="${escapeHtml(payment.reference)}" required></label><label class="field">Comprobante<input name="proof" value="${escapeHtml(payment.proof)}" required></label>` : '';
+        return `<form class="payment-actions" data-form="validate-payment" data-payment-id="${escapeHtml(payment.id)}">${transferEvidence}<button type="submit">Validar</button></form>
+          <form class="payment-actions" data-form="return-payment" data-payment-id="${escapeHtml(payment.id)}"><label class="field">Observación<input name="observation" value="${escapeHtml(payment.observation)}" required></label><button type="submit">Devolver</button></form>`;
+      }
+      if (payment.status === 'Validado') {
+        const documentsForPayment = getOpenDocuments(payment.clientId).filter((document) => document.balance >= payment.amount);
+        return `<div class="payment-actions">${documentsForPayment.map((document) => `<button type="button" data-action="apply-payment" data-payment-id="${escapeHtml(payment.id)}" data-document-id="${escapeHtml(document.id)}">Aplicar a ${escapeHtml(document.number)}</button>`).join('') || '<p>Sin documentos abiertos con saldo suficiente.</p>'}</div>`;
+      }
+      return payment.observation ? `<p>Observación: ${escapeHtml(payment.observation)}</p>` : '';
+    }
+
+    function collectionsContent() {
+      const paymentCards = payments.map((payment) => {
+        const client = clients.find((entry) => entry.id === payment.clientId);
+        return `<li><p><strong>${escapeHtml(payment.id)}</strong> · ${escapeHtml(payment.method)}</p><p>${escapeHtml(client ? client.name : payment.clientId)} · <span class="document-amount">${escapeHtml(money(payment.amount))}</span></p><p class="payment-status">${escapeHtml(payment.status)}</p>${collectionActions(payment)}</li>`;
+      }).join('');
+      return `<section class="card" aria-labelledby="collections-heading"><h2 id="collections-heading">Cobros pendientes y validados</h2><ul class="document-list">${paymentCards}</ul></section>`;
+    }
+
     function focusClientSearch(start = state.accountSearch.length, end = start) {
       const searchInput = app.querySelector('#client-search');
       if (!searchInput) return;
@@ -305,7 +404,7 @@
 
     function workspaceScreen(screen) {
       const content = {
-        collections: placeholder('Cobros', 'Este módulo estará disponible próximamente.', 'collections'),
+        collections: collectionsContent(),
         documents: placeholder('Documentos', 'Este módulo estará disponible próximamente.', 'documents'),
         accounts: accountsContent(),
         more: placeholder('Más', 'Las opciones adicionales estarán disponibles próximamente.', 'more'),
@@ -342,9 +441,27 @@
     }
 
     app.addEventListener('submit', (event) => {
-      if (!event.target.matches('[data-form="login"]')) return;
-      event.preventDefault();
-      login(event.target.elements.employee.value.trim(), event.target.elements.pin.value);
+      if (event.target.matches('[data-form="login"]')) {
+        event.preventDefault();
+        login(event.target.elements.employee.value.trim(), event.target.elements.pin.value);
+      }
+      const validationForm = event.target.matches('[data-form="validate-payment"]') ? event.target : null;
+      if (validationForm) {
+        event.preventDefault();
+        const result = validatePayment(validationForm.dataset.paymentId, {
+          reference: validationForm.elements.reference ? validationForm.elements.reference.value : '',
+          proof: validationForm.elements.proof ? validationForm.elements.proof.value : '',
+        });
+        state.notice = result.ok ? `Pago ${validationForm.dataset.paymentId} validado.` : result.error;
+        renderScreen('collections');
+      }
+      const returnForm = event.target.matches('[data-form="return-payment"]') ? event.target : null;
+      if (returnForm) {
+        event.preventDefault();
+        const result = returnPayment(returnForm.dataset.paymentId, returnForm.elements.observation.value);
+        state.notice = result.ok ? `Pago ${returnForm.dataset.paymentId} devuelto.` : result.error;
+        renderScreen('collections');
+      }
     });
 
     app.addEventListener('input', (event) => {
@@ -372,6 +489,12 @@
         renderScreen('accounts');
         focusClientSearch();
       }
+      const applyPaymentAction = event.target.closest('[data-action="apply-payment"]');
+      if (applyPaymentAction && state.employee) {
+        const result = applyPayment(applyPaymentAction.dataset.paymentId, applyPaymentAction.dataset.documentId);
+        state.notice = result.ok ? `Pago ${applyPaymentAction.dataset.paymentId} aplicado.` : result.error;
+        renderScreen('collections');
+      }
       const action = event.target.closest('[data-action="toggle-connection"]');
       if (action) {
         state.connected = !state.connected;
@@ -383,8 +506,9 @@
 
     renderScreen();
     window.__contabilidadTestApi = {
-      state, clients, documents, auditTrail,
+      state, clients, documents, payments, auditTrail,
       login, navigate, renderScreen, searchClients, openClient, getAccountStatus, getOpenDocuments,
+      getPayment, validatePayment, returnPayment, applyPayment,
     };
   </script>
 </body>

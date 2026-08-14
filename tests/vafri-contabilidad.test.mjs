@@ -298,3 +298,155 @@ test('delegated connection toggle updates its pressed state, status label, and f
   assert.match(runtime.app.innerHTML, /aria-label="Cambiar estado de conexión\. Estado actual: Sin conexión"/);
   assert.deepEqual(runtime.focusedSelectors, ['[data-screen-focus]', '[data-action="toggle-connection"]']);
 });
+
+test('pending transfer COB-301 leaves its client and documents unchanged', async () => {
+  const runtime = await createAppRuntime();
+  const payment = runtime.getPayment('COB-301');
+  const client = runtime.clients.find((entry) => entry.id === payment.clientId);
+  const document = runtime.documents.find((entry) => entry.id === 'DOC-073');
+  const initialBalance = client.balance;
+  const initialDocumentBalance = document.balance;
+
+  assert.equal(payment.status, 'Pendiente');
+  assert.equal(client.balance, initialBalance);
+  assert.equal(document.balance, initialDocumentBalance);
+  assert.equal(document.open, true);
+});
+
+test('validating a transfer requires reference and proof but does not apply its balance', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('5204', '1947');
+  const payment = runtime.getPayment('COB-301');
+  const client = runtime.clients.find((entry) => entry.id === payment.clientId);
+  const document = runtime.documents.find((entry) => entry.id === 'DOC-073');
+  const initialBalance = client.balance;
+  const initialDocumentBalance = document.balance;
+
+  assert.deepEqual({ ...runtime.validatePayment('COB-301') }, {
+    ok: false, error: 'La transferencia requiere referencia y comprobante.',
+  });
+  assert.equal(payment.status, 'Pendiente');
+  assert.deepEqual({ ...runtime.validatePayment('COB-301', {
+    reference: 'SPEI-847291', proof: 'comprobante-cob-301.pdf',
+  }) }, { ok: true, payment });
+  assert.equal(payment.status, 'Validado');
+  assert.equal(client.balance, initialBalance);
+  assert.equal(document.balance, initialDocumentBalance);
+});
+
+test('returning a pending payment requires an observation and never changes balances', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('5204', '1947');
+  const payment = runtime.getPayment('COB-301');
+  const client = runtime.clients.find((entry) => entry.id === payment.clientId);
+  const document = runtime.documents.find((entry) => entry.id === 'DOC-073');
+  const initialBalance = client.balance;
+  const initialDocumentBalance = document.balance;
+
+  assert.deepEqual({ ...runtime.returnPayment('COB-301') }, {
+    ok: false, error: 'Registra una observación para devolver el pago.',
+  });
+  assert.deepEqual({ ...runtime.returnPayment('COB-301', 'Comprobante ilegible') }, { ok: true, payment });
+  assert.equal(payment.status, 'Devuelto');
+  assert.equal(payment.observation, 'Comprobante ilegible');
+  assert.equal(client.balance, initialBalance);
+  assert.equal(document.balance, initialDocumentBalance);
+});
+
+test('payment application rejects pending, cross-client, closed, and overpaid documents', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('5204', '1947');
+  const payment = runtime.getPayment('COB-301');
+  const document = runtime.documents.find((entry) => entry.id === 'DOC-073');
+  const initialBalance = document.balance;
+
+  assert.deepEqual({ ...runtime.applyPayment('COB-301', 'DOC-073') }, {
+    ok: false, error: 'Solo se pueden aplicar pagos validados.',
+  });
+  runtime.validatePayment('COB-301', { reference: 'SPEI-847291', proof: 'comprobante-cob-301.pdf' });
+  assert.deepEqual({ ...runtime.applyPayment('COB-301', 'DOC-391') }, {
+    ok: false, error: 'El documento no corresponde al cliente del pago.',
+  });
+  document.open = false;
+  assert.deepEqual({ ...runtime.applyPayment('COB-301', 'DOC-073') }, {
+    ok: false, error: 'Solo se pueden aplicar documentos abiertos.',
+  });
+  document.open = true;
+  payment.amount = initialBalance + 1;
+  assert.deepEqual({ ...runtime.applyPayment('COB-301', 'DOC-073') }, {
+    ok: false, error: 'El pago excede el saldo del documento.',
+  });
+  assert.equal(document.balance, initialBalance);
+  assert.equal(document.open, true);
+});
+
+test('a validated payment applies once, closes its document, and creates a complete audit entry', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('5204', '1947');
+  const payment = runtime.getPayment('COB-301');
+  const client = runtime.clients.find((entry) => entry.id === payment.clientId);
+  const document = runtime.documents.find((entry) => entry.id === 'DOC-073');
+  const previousClientBalance = client.balance;
+  const previousDocumentBalance = document.balance;
+  const previousAuditCount = runtime.auditTrail.length;
+
+  runtime.validatePayment('COB-301', { reference: 'SPEI-847291', proof: 'comprobante-cob-301.pdf' });
+  assert.deepEqual({ ...runtime.applyPayment('COB-301', 'DOC-073') }, { ok: true, payment, document });
+
+  assert.equal(payment.status, 'Aplicado');
+  assert.equal(document.balance, 0);
+  assert.equal(document.status, 'Aplicado');
+  assert.equal(document.open, false);
+  assert.equal(client.balance, previousClientBalance - previousDocumentBalance);
+  assert.deepEqual([...runtime.getOpenDocuments(client.id).map((entry) => entry.id)], ['DOC-418']);
+  assert.equal(runtime.auditTrail.length, previousAuditCount + 1);
+  assert.deepEqual({ ...runtime.auditTrail.at(-1) }, {
+    clientId: client.id,
+    employee: '5204',
+    documentId: document.id,
+    previousBalance: previousDocumentBalance,
+    nextBalance: 0,
+    amount: payment.amount,
+    motive: 'Aplicación de COB-301 a NTA-2026-00073',
+  });
+  runtime.openClient(client.id);
+  runtime.navigate('accounts');
+  assert.match(runtime.app.innerHTML, /Empleado 5204/);
+  assert.match(runtime.app.innerHTML, /Aplicación de COB-301 a NTA-2026-00073/);
+  assert.match(runtime.app.innerHTML, /NTA-2026-00073 · \$6,350\.00 → \$0\.00/);
+  assert.deepEqual({ ...runtime.applyPayment('COB-301', 'DOC-073') }, {
+    ok: false, error: 'Solo se pueden aplicar pagos validados.',
+  });
+  assert.equal(runtime.auditTrail.length, previousAuditCount + 1);
+});
+
+test('a validated payment preserves an open document with its remaining balance', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('5204', '1947');
+  const payment = runtime.getPayment('COB-301');
+  const client = runtime.clients.find((entry) => entry.id === payment.clientId);
+  const document = runtime.documents.find((entry) => entry.id === 'DOC-073');
+  payment.amount = 2500;
+
+  runtime.validatePayment('COB-301', { reference: 'SPEI-847291', proof: 'comprobante-cob-301.pdf' });
+  assert.equal(runtime.applyPayment('COB-301', 'DOC-073').ok, true);
+
+  assert.equal(payment.status, 'Aplicado');
+  assert.equal(document.balance, 3850);
+  assert.equal(document.status, 'Parcial');
+  assert.equal(document.open, true);
+  assert.equal(client.balance, 25950);
+});
+
+test('Cobros shows pending payment actions and the unclosed cash demo payment', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('5204', '1947');
+  runtime.navigate('collections');
+
+  assert.equal(runtime.getPayment('COB-302').method, 'Efectivo');
+  assert.equal(runtime.getPayment('COB-302').status, 'Pendiente');
+  assert.match(runtime.app.innerHTML, /COB-301/);
+  assert.match(runtime.app.innerHTML, /COB-302/);
+  assert.match(runtime.app.innerHTML, /Validar/);
+  assert.match(runtime.app.innerHTML, /Devolver/);
+});
