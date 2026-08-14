@@ -35,6 +35,15 @@ test('Gerencia offers a demo employee login and authorization navigation', async
   }
 });
 
+test('Gerencia uses the shared embedded Vafri logo image', async () => {
+  const [html, accountingHtml] = await Promise.all([
+    readFile(mockupPath, 'utf8'),
+    readFile(new URL('../mockups/vafri-contabilidad.html', import.meta.url), 'utf8'),
+  ]);
+  assert.equal(html.match(/const logo = '([^']+)';/)[1], accountingHtml.match(/const logo = '([^']+)';/)[1]);
+  assert.match(html, /<img class="brand-logo" src="\$\{logo\}" alt="Vafri Ceramic">/);
+});
+
 test('executive shell restores five destinations, connected state, and dashboard filters', async () => {
   const runtime = await createAppRuntime();
 
@@ -61,6 +70,22 @@ test('dashboard filters recalculate KPIs and alerts through their delegated hand
   assert.match(runtime.app.innerHTML, /Diferencia de carga/);
   assert.doesNotMatch(runtime.app.innerHTML, /Documento con antigüedad de 60\+ días/);
   assert.equal(runtime.focusedSelectors.at(-1), '#filter-cedis');
+});
+
+test('alert priorities retain explicit targets and select the linked authorization', async () => {
+  const runtime = await createAppRuntime();
+  const byTitle = Object.fromEntries(runtime.getFilteredAlerts().map((alert) => [alert.title, alert]));
+  assert.equal(byTitle['Documento con antigüedad de 60+ días'].priority, 'Crítica');
+  assert.equal(byTitle['Diferencia de carga'].priority, 'Alta');
+  assert.equal(byTitle['Ruta atrasada'].priority, 'Alta');
+  assert.equal(byTitle['Cobro pendiente'].priority, 'Media');
+  assert.deepEqual({ targetScreen: byTitle['Solicitud pendiente de autorización'].targetScreen, authorizationId: byTitle['Solicitud pendiente de autorización'].authorizationId }, { targetScreen: 'authorizations', authorizationId: 'AUT-CR-01' });
+
+  runtime.login('6101', '3814');
+  assert.equal(runtime.openAlert('ALT-AUTH'), true);
+  assert.equal(runtime.state.screen, 'authorizations');
+  assert.equal(runtime.state.selectedAuthorizationId, 'AUT-CR-01');
+  assert.equal(runtime.focusedSelectors.at(-1), '#authorization-selection');
 });
 
 test('offline connection guard blocks delegated and direct decisions without mutation or a queue', async () => {
