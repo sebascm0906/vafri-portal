@@ -70,3 +70,9 @@ test('Subgerencia rejects invalid credentials and directs focus to the login err
   assert.equal(runtime.state.screen, 'login');
   assert.equal(runtime.focusedSelectors.at(-1), '#login-error');
 });
+
+test('Subgerencia uses two workspace columns from 600px upward', async () => {
+  const html = await readFile(mockupPath, 'utf8');
+
+  assert.match(html, /@media\(min-width:600px\)\{\.workspace\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}\}/);
+});
