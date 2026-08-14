@@ -165,16 +165,16 @@ test('Subgerencia exposes the four Gerencia authorization contexts strictly for 
 
   const expectations = {
     'AUT-CR-01': {
-      solicitante: 'Daniel Salas · Ventas', motivo: 'Pedido preventivo para temporada alta.', evidencia: 'Estado de cuenta y solicitud firmada de ampliación de crédito.', labels: ['Cliente', 'Saldo', 'Antigüedad', 'Historial de pago', 'Límite actual', 'Límite propuesto'],
+      solicitante: 'Daniel Salas · Ventas', motivo: 'Pedido preventivo para temporada alta.', motivoLabel: 'Motivo:', evidencia: 'Estado de cuenta y solicitud firmada de ampliación de crédito.', labels: ['Cliente', 'Saldo', 'Antigüedad', 'Historial de pago', 'Límite actual', 'Límite propuesto'],
     },
     'AUT-RT-01': {
-      solicitante: 'Carmen Ríos · Ruta 12', motivo: 'Cita de recepción confirmada para viernes.', evidencia: 'WhatsApp de confirmación de clientes.', labels: ['Ruta', 'Día actual', 'Día propuesto', 'Secuencia actual', 'Secuencia propuesta', 'Clientes impactados'],
+      solicitante: 'Carmen Ríos · Ruta 12', motivo: 'Cita de recepción confirmada para viernes.', motivoLabel: 'Motivo:', evidencia: 'WhatsApp de confirmación de clientes.', labels: ['Ruta', 'Día actual', 'Día propuesto', 'Secuencia actual', 'Secuencia propuesta', 'Clientes impactados'],
     },
     'AUT-CA-01': {
-      solicitante: 'Iván Torres · Almacén', motivo: 'Reposición adicional por venta proyectada.', evidencia: 'Pronóstico de ruta y fotografía de ubicación.', labels: ['Origen', 'Destino', 'Productos', 'Cantidades', 'Disponibilidad informativa', 'Tipo de solicitud'],
+      solicitante: 'Iván Torres · Almacén', motivo: 'Reposición adicional por venta proyectada.', motivoLabel: 'Motivo:', evidencia: 'Pronóstico de ruta y fotografía de ubicación.', labels: ['Origen', 'Destino', 'Productos', 'Cantidades', 'Disponibilidad informativa', 'Tipo de solicitud'],
     },
     'AUT-FI-01': {
-      solicitante: 'Laura Méndez · Contabilidad', motivo: 'Actualización solicitada antes de la siguiente factura.', evidencia: 'Constancia de situación fiscal ficticia.', labels: ['Cliente', 'Asignación vigente', 'Razón social propuesta', 'Tipo fiscal', 'Motivo fiscal'],
+      solicitante: 'Laura Méndez · Contabilidad', motivo: 'Actualización solicitada antes de la siguiente factura.', motivoLabel: 'Motivo fiscal:', evidencia: 'Constancia de situación fiscal ficticia.', labels: ['Cliente', 'Asignación vigente', 'Razón social propuesta', 'Tipo fiscal', 'Motivo fiscal'],
     },
   };
 
@@ -184,7 +184,17 @@ test('Subgerencia exposes the four Gerencia authorization contexts strictly for 
     assert.equal(authorization.executed, false);
     assert.match(runtime.app.innerHTML, /id="authorization-selection"[^>]*tabindex="-1"/);
     assert.equal(runtime.focusedSelectors.at(-1), '#authorization-selection');
-    for (const value of [id, authorization.status, expected.solicitante, expected.motivo, expected.evidencia, 'Solicitante:', 'Evidencia:', 'Actor:', 'Fecha y hora:', 'Comentario:', 'Decisión exclusiva de Gerencia', ...expected.labels, ...Object.values(authorization.audit[0])]) {
+    const coreStart = runtime.app.innerHTML.indexOf('class="auth-core"');
+    const typeSpecificStart = runtime.app.innerHTML.indexOf('class="auth-context"');
+    const auditStart = runtime.app.innerHTML.indexOf('id="authorization-audit"');
+    assert.ok(coreStart >= 0, `${id} should have core authorization metadata`);
+    assert.ok(coreStart < typeSpecificStart && typeSpecificStart < auditStart, `${id} should place core metadata before type-specific fields and audit`);
+    const coreMetadata = runtime.app.innerHTML.slice(coreStart, typeSpecificStart);
+    assert.ok(coreMetadata.indexOf('Solicitante:') < coreMetadata.indexOf('Estatus:'));
+    assert.ok(coreMetadata.indexOf('Estatus:') < coreMetadata.indexOf(expected.motivoLabel));
+    assert.ok(coreMetadata.indexOf(expected.motivoLabel) < coreMetadata.indexOf('Evidencia:'));
+    assert.match(coreMetadata, /class="lock" aria-hidden="true">🔒<\/span>/);
+    for (const value of [id, authorization.status, expected.solicitante, expected.motivo, expected.evidencia, 'Solicitante:', 'Estatus:', expected.motivoLabel, 'Evidencia:', 'Actor:', 'Fecha y hora:', 'Comentario:', 'Decisión exclusiva de Gerencia', ...expected.labels, ...Object.values(authorization.audit[0])]) {
       assert.ok(runtime.app.innerHTML.includes(value), `${id} should render ${value}`);
     }
   }
