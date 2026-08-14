@@ -267,6 +267,25 @@ test('Subgerencia report actions are online-only and preserve report state while
   assert.equal(runtime.focusedSelectors.at(-1), '#report-actions');
 });
 
+test('Subgerencia routes delegated export and share report button clicks to their demonstration actions', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('7101', '4926');
+  runtime.navigate('reports');
+  const clickReportAction = (action) => runtime.listeners.click({
+    target: { closest: (selector) => (selector === '[data-action]' ? { dataset: { action } } : null) },
+  });
+
+  clickReportAction('export-report');
+  assert.equal(runtime.state.reportAudit.length, 1);
+  assert.equal(runtime.state.reportAudit[0].action, 'Exportar demostración');
+  assert.equal(runtime.state.reportResult, runtime.state.reportAudit[0]);
+
+  clickReportAction('share-report');
+  assert.equal(runtime.state.reportAudit.length, 2);
+  assert.equal(runtime.state.reportAudit[1].action, 'Compartir demostración');
+  assert.equal(runtime.state.reportResult, runtime.state.reportAudit[1]);
+});
+
 test('Subgerencia connection control is accessible and preserves focus when toggled', async () => {
   const runtime = await createAppRuntime();
   runtime.login('7101', '4926');
