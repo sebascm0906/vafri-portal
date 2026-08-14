@@ -129,6 +129,35 @@ test('accounts UI renders the selected account details and escapes dynamic clien
   assert.doesNotMatch(runtime.app.innerHTML, /<Ruta Poniente>/);
 });
 
+test('Cuentas search input filters result buttons and opens the selected account through delegated events', async () => {
+  const runtime = await createAppRuntime();
+
+  runtime.login('5204', '1947');
+  runtime.navigate('accounts');
+  runtime.listeners.input({
+    target: {
+      value: 'pistón',
+      matches: (selector) => selector === '[data-input="client-search"]',
+    },
+  });
+
+  assert.equal(runtime.state.accountSearch, 'pistón');
+  assert.match(runtime.app.innerHTML, /data-action="open-client" data-client-id="CLI-TAL-002"/);
+  assert.doesNotMatch(runtime.app.innerHTML, /CLI-REF-001/);
+
+  runtime.listeners.click({
+    target: {
+      closest: (selector) => (selector === '[data-action="open-client"]'
+        ? { dataset: { action: 'open-client', clientId: 'CLI-TAL-002' } }
+        : null),
+    },
+  });
+
+  assert.equal(runtime.state.selectedClientId, 'CLI-TAL-002');
+  assert.match(runtime.app.innerHTML, /Taller El Pistón, S\.A\. de C\.V\./);
+  assert.match(runtime.app.innerHTML, /Documentos abiertos/);
+});
+
 test('delegated login submission opens the home screen', async () => {
   const runtime = await createAppRuntime();
   let prevented = false;

@@ -88,6 +88,7 @@
       notice: '',
       selectedClientId: null,
       selectedDocumentId: null,
+      accountSearch: '',
     };
 
     const clients = [
@@ -265,6 +266,7 @@
           <div><dt>Saldo abierto</dt><dd>${escapeHtml(money(profile.balance))}</dd></div>
         </dl>
         <p class="account-status account-status--${escapeHtml(profile.accountStatus.color)}">${escapeHtml(profile.accountStatus.label)}</p>
+        <button type="button" data-action="show-client-search">Buscar otra cuenta</button>
         <h2>Documentos abiertos</h2><ul class="document-list">${documentsMarkup || '<li>Sin documentos abiertos.</li>'}</ul>
         <h2>Pagos aplicados</h2><ul class="document-list">${paymentsMarkup || '<li>Sin pagos aplicados.</li>'}</ul>
         <h2>Bitácora</h2><ul class="audit-list">${auditMarkup || '<li>Sin movimientos registrados.</li>'}</ul>
@@ -274,10 +276,12 @@
     function accountsContent() {
       const profile = state.selectedClientId ? openClient(state.selectedClientId) : null;
       if (profile) return accountProfile(profile);
-      const clientList = clients.map((client) => `<li><strong>${escapeHtml(client.name)}</strong><p>${escapeHtml(client.code)} · ${escapeHtml(client.phone)}</p></li>`).join('');
+      const matches = searchClients(state.accountSearch);
+      const clientList = matches.map((client) => `<li><button type="button" data-action="open-client" data-client-id="${escapeHtml(client.id)}"><strong>${escapeHtml(client.name)}</strong><span>${escapeHtml(client.code)} · ${escapeHtml(client.phone)}</span></button></li>`).join('');
+      const emptyState = state.accountSearch && !matches.length ? '<li>Sin cuentas que coincidan con la búsqueda.</li>' : '';
       return `<section class="card" aria-labelledby="accounts-search-heading"><h2 id="accounts-search-heading">Buscar cuenta</h2>
-        <label class="field account-search" for="client-search">Nombre, código o teléfono<input id="client-search" type="search" placeholder="Ej. Taller, CLI-TAL-002 o 55 5555 0147"></label>
-        <ul class="document-list">${clientList}</ul>
+        <div role="search"><label class="field account-search" for="client-search">Nombre, código o teléfono<input id="client-search" data-input="client-search" type="search" value="${escapeHtml(state.accountSearch)}" placeholder="Ej. Taller, CLI-TAL-002 o 55 5555 0147" aria-controls="client-results"></label></div>
+        <ul id="client-results" class="document-list" aria-live="polite">${clientList || emptyState}</ul>
       </section>`;
     }
 
@@ -325,9 +329,29 @@
       login(event.target.elements.employee.value.trim(), event.target.elements.pin.value);
     });
 
+    app.addEventListener('input', (event) => {
+      if (!event.target.matches('[data-input="client-search"]')) return;
+      state.accountSearch = event.target.value;
+      state.selectedClientId = null;
+      renderScreen('accounts');
+    });
+
     app.addEventListener('click', (event) => {
       const navigation = event.target.closest('[data-nav]');
       if (navigation) navigate(navigation.dataset.nav);
+      const clientResult = event.target.closest('[data-action="open-client"]');
+      if (clientResult && state.employee && openClient(clientResult.dataset.clientId)) {
+        state.accountSearch = '';
+        renderScreen('accounts');
+      }
+      const showSearch = event.target.closest('[data-action="show-client-search"]');
+      if (showSearch && state.employee) {
+        state.selectedClientId = null;
+        state.accountSearch = '';
+        renderScreen('accounts');
+        const searchInput = app.querySelector('#client-search');
+        if (searchInput) searchInput.focus();
+      }
       const action = event.target.closest('[data-action="toggle-connection"]');
       if (action) {
         state.connected = !state.connected;
