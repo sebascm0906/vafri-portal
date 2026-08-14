@@ -1236,3 +1236,30 @@ test('cash cut reason input only describes an error when one is rendered', async
   assert.doesNotMatch(runtime.app.innerHTML, /id="cash-cut-COR-401-reason" aria-describedby=""/);
   assert.doesNotMatch(runtime.app.innerHTML, /id="cash-cut-COR-401-reason"[^>]*aria-describedby=/);
 });
+
+test('Más combines cash cuts with the signed-in employee profile and accounting help', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('5204', '1947');
+  runtime.navigate('more');
+
+  for (const content of ['Perfil de empleado', 'María López', 'Número de empleado: 5204', 'Rol: Contabilidad', 'Conectado', 'Ayuda', 'Cortes de efectivo']) {
+    assert.match(runtime.app.innerHTML, new RegExp(content));
+  }
+  assert.match(runtime.app.innerHTML, /Consulta los cobros, documentos, cuentas y cortes de efectivo/);
+});
+
+test('home and operational screens render real primary trays with contextual desktop detail panels', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('5204', '1947');
+
+  for (const screen of ['home', 'collections', 'documents', 'accounts']) {
+    runtime.navigate(screen);
+    assert.match(runtime.app.innerHTML, /<section class="workspace workspace-grid">/);
+    assert.match(runtime.app.innerHTML, /<div class="workspace-primary">/);
+    assert.match(runtime.app.innerHTML, /<aside class="workspace-detail"/);
+  }
+
+  const html = await readFile(mockupPath, 'utf8');
+  assert.match(html, /\.workspace-grid \{ grid-template-columns: minmax\(0, 1fr\) minmax\(360px, \.8fr\);/);
+  assert.match(html, /@media \(min-width: 900px\)/);
+});

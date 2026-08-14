@@ -89,6 +89,7 @@
       .screen { min-height: calc(100vh - 56px); padding: 32px 40px 116px; }
       .brand-logo { width: 128px; }
       .workspace { grid-template-columns: minmax(0, 1fr) minmax(360px, .8fr); gap: 24px; max-width: 1120px; }
+      .workspace-grid { grid-template-columns: minmax(0, 1fr) minmax(360px, .8fr); }
       .home-dashboard { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 1120px; }
       .screen > .card { max-width: 560px; }
       .bottom-nav { width: min(calc(100% - 56px), 1440px); grid-template-columns: repeat(5, minmax(132px, 1fr)); padding: 8px 16px; border: 1px solid var(--border); border-bottom: 0; border-radius: 18px 18px 0 0; }
@@ -521,8 +522,7 @@
       }).join('');
       return shell(`<p class="eyebrow">Espacio de trabajo</p>
         <h1>Vafri Contabilidad</h1>
-        <section class="welcome-card" aria-labelledby="welcome-heading"><h2 id="welcome-heading">Bienvenida, ${escapeHtml(name)}</h2><p>Elige una sección para iniciar la consulta contable.</p></section>
-        <section class="home-dashboard" aria-label="Resumen operativo">${cardsMarkup}</section>`, 'home');
+        ${workspaceGrid(`<section class="home-dashboard" aria-label="Resumen operativo">${cardsMarkup}</section>`, `<section class="welcome-card" aria-labelledby="welcome-heading"><h2 id="welcome-heading">Bienvenida, ${escapeHtml(name)}</h2><p>Elige una sección para iniciar la consulta contable.</p></section>`)}`, 'home');
     }
 
     function placeholder(title, description, screen) {
@@ -608,6 +608,12 @@
       return `<section class="card" aria-labelledby="collections-heading"><h2 id="collections-heading">Cobros pendientes y validados</h2><ul class="document-list">${paymentCards}</ul></section>`;
     }
 
+    function collectionsDetail() {
+      const pending = payments.filter((payment) => payment.status === 'Pendiente de validar').length;
+      const validated = payments.filter((payment) => payment.status === 'Validado').length;
+      return `<section class="card" aria-labelledby="collections-detail-heading"><h2 id="collections-detail-heading">Contexto de cobros</h2><p>${escapeHtml(pending)} pendientes de validar · ${escapeHtml(validated)} validados para aplicación.</p><p>Abre un cobro para revisar evidencia, observaciones y su documento destino.</p></section>`;
+    }
+
     function cashCutsContent() {
       const cutCards = cashCuts.map((cut) => {
         const draft = state.cashCutDrafts[cut.id] || { receivedAmount: '', reason: '' };
@@ -671,6 +677,23 @@
       </section>`;
     }
 
+    function documentsDetail() {
+      const pending = documents.filter((document) => document.invoiceRequested === true && document.status !== 'Timbrado').length;
+      return `<section class="card" aria-labelledby="documents-detail-heading"><h2 id="documents-detail-heading">Contexto fiscal</h2><p>${escapeHtml(pending)} documentos con factura solicitada siguen pendientes de timbrar.</p><p>Las excepciones fiscales registradas se muestran junto a la bandeja de documentos.</p></section>`;
+    }
+
+    function accountsDetail() {
+      const context = selectionContext();
+      const overdue = clients.filter((client) => getAccountStatus(client.id).color !== 'verde').length;
+      return `${context}<section class="card" aria-labelledby="accounts-detail-heading"><h2 id="accounts-detail-heading">Contexto de cuentas</h2><p>${escapeHtml(overdue)} cuentas requieren seguimiento por antigüedad.</p><p>Selecciona una cuenta para consultar documentos abiertos, pagos y bitácora.</p></section>`;
+    }
+
+    function moreDetail() {
+      const employee = state.employee || { name: 'Sin sesión', number: '—', role: '—' };
+      return `<section class="card" aria-labelledby="employee-profile-heading"><h2 id="employee-profile-heading">Perfil de empleado</h2><p>${escapeHtml(employee.name)}</p><p>Número de empleado: ${escapeHtml(employee.number)}</p><p>Rol: ${escapeHtml(employee.role)}</p><p>Estado de conexión: ${connectionIndicator()}</p></section>
+        <section class="placeholder" aria-labelledby="help-heading"><h2 id="help-heading">Ayuda</h2><p>Consulta los cobros, documentos, cuentas y cortes de efectivo para mantener el seguimiento contable.</p></section>`;
+    }
+
     function focusClientSearch(start = state.accountSearch.length, end = start) {
       const searchInput = app.querySelector('#client-search');
       if (!searchInput) return;
@@ -708,15 +731,18 @@
       focusClientSearch(cursorStart, cursorEnd);
     }
 
+    function workspaceGrid(primary, detail) {
+      return `<section class="workspace workspace-grid"><div class="workspace-primary">${primary}</div><aside class="workspace-detail" aria-label="Contexto operativo">${detail}</aside></section>`;
+    }
+
     function workspaceScreen(screen) {
-      const content = {
-        collections: collectionsContent(),
-        documents: documentsContent(),
-        accounts: accountsContent(),
-        more: cashCutsContent(),
+      const layout = {
+        collections: { primary: collectionsContent(), detail: collectionsDetail() },
+        documents: { primary: documentsContent(), detail: documentsDetail() },
+        accounts: { primary: accountsContent(), detail: accountsDetail() },
+        more: { primary: cashCutsContent(), detail: moreDetail() },
       }[screen];
-      const context = screen === 'accounts' && !clients.some((client) => client.id === state.selectedClientId) ? selectionContext() : '';
-      return shell(`<p class="eyebrow">Contabilidad</p><h1>${escapeHtml({ collections: 'Cobros', documents: 'Documentos', accounts: 'Cuentas', more: 'Más' }[screen])}</h1><section class="workspace">${content}${context}</section>`, screen);
+      return shell(`<p class="eyebrow">Contabilidad</p><h1>${escapeHtml({ collections: 'Cobros', documents: 'Documentos', accounts: 'Cuentas', more: 'Más' }[screen])}</h1>${workspaceGrid(layout.primary, layout.detail)}`, screen);
     }
 
     function renderScreen(screen = state.screen) {
