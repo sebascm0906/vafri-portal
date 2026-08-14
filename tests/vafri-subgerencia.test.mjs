@@ -123,6 +123,23 @@ test('Subgerencia clears stale selected alerts and focuses the filtered alert de
   assert.doesNotMatch(runtime.app.innerHTML, /id="alert-details"/);
 });
 
+test('Subgerencia preserves focus on the filter changed through its delegated listener', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('7101', '4926');
+
+  runtime.listeners.change({
+    target: {
+      closest(selector) {
+        assert.equal(selector, '[data-filter]');
+        return { dataset: { filter: 'cedis' }, value: 'Puebla' };
+      },
+    },
+  });
+
+  assert.equal(runtime.state.filters.cedis, 'Puebla');
+  assert.equal(runtime.focusedSelectors.at(-1), '#filter-cedis');
+});
+
 test('Subgerencia renders the read-only band on Inicio and Alertas', async () => {
   const runtime = await createAppRuntime();
   runtime.login('7101', '4926');
