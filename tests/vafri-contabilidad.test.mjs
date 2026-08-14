@@ -804,3 +804,79 @@ test('fiscal document mutations require an active Contabilidad session', async (
     assert.equal(runtime.fiscalAuditTrail.length, 0);
   }
 });
+
+test('fiscal selects have the same 44px target and visible keyboard focus as other controls', async () => {
+  const html = await readFile(mockupPath, 'utf8');
+
+  assert.match(html, /button, input, select \{ min-height: 44px;/);
+  assert.match(html, /button:focus-visible, input:focus-visible, select:focus-visible \{/);
+});
+
+test('delegated fiscal form submit records the correction and delegated timbrar click updates only the demo status', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('5204', '1947');
+  runtime.navigate('documents');
+  let prevented = false;
+
+  runtime.listeners.submit({
+    target: {
+      matches: (selector) => selector === '[data-form="correct-fiscal"]',
+      elements: {
+        clientId: { value: 'CLI-TAL-002' }, entityType: { value: 'sociedad' },
+        entity: { value: 'Grupo Vafri, S.A. de C.V.' }, reason: { value: 'Constancia validada.' },
+      },
+    },
+    preventDefault() { prevented = true; },
+  });
+  assert.equal(prevented, true);
+  assert.equal(runtime.fiscalAuditTrail.length, 1);
+  assert.equal(runtime.fiscalOverrides.at(-1).sociedad, 'Grupo Vafri, S.A. de C.V.');
+  assert.equal(runtime.state.notice, 'Corrección fiscal registrada.');
+
+  runtime.listeners.click({
+    target: {
+      closest: (selector) => (selector === '[data-action="timbrar-document"]'
+        ? { dataset: { documentId: 'DOC-418' } } : null),
+    },
+  });
+  const document = runtime.documents.find((entry) => entry.id === 'DOC-418');
+  assert.equal(document.status, 'Timbrado');
+  assert.equal(runtime.state.notice, 'Documento DOC-418 marcado Timbrado.');
+  assert.equal('uuid' in document, false);
+  assert.equal('xml' in document, false);
+});
+
+test('delegated fiscal handlers reject malformed fields and unauthorised correction or timbrado', async () => {
+  const runtime = await createAppRuntime();
+
+  assert.doesNotThrow(() => runtime.listeners.submit({
+    target: {
+      matches: (selector) => selector === '[data-form="correct-fiscal"]',
+      elements: {},
+    },
+    preventDefault() {},
+  }));
+  assert.equal(runtime.state.notice, 'Se requiere una sesión activa de Contabilidad.');
+  assert.equal(runtime.fiscalAuditTrail.length, 0);
+
+  runtime.login('5204', '1947');
+  runtime.listeners.submit({
+    target: {
+      matches: (selector) => selector === '[data-form="correct-fiscal"]',
+      elements: {},
+    },
+    preventDefault() {},
+  });
+  assert.equal(runtime.state.notice, 'Registra el motivo de la corrección fiscal.');
+  assert.equal(runtime.fiscalAuditTrail.length, 0);
+
+  runtime.state.employee = null;
+  runtime.listeners.click({
+    target: {
+      closest: (selector) => (selector === '[data-action="timbrar-document"]'
+        ? { dataset: { documentId: 'DOC-418' } } : null),
+    },
+  });
+  assert.equal(runtime.state.notice, 'Se requiere una sesión activa de Contabilidad.');
+  assert.equal(runtime.documents.find((entry) => entry.id === 'DOC-418').status, 'Abierto');
+});
