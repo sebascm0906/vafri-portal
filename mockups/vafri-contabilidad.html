@@ -176,36 +176,82 @@
       return { ok: false, error };
     }
 
+    function paymentMutationGuard() {
+      if (state.employee && state.employee.role === 'Contabilidad') return { ok: true, employee: state.employee };
+      return paymentFailure('Se requiere una sesión activa de Contabilidad.');
+    }
+
+    function validPaymentAmount(payment) {
+      return Number.isFinite(payment.amount) && payment.amount > 0;
+    }
+
+    function recordPaymentAudit({ employee, payment, document = null, previousStatus, nextStatus, observation = '', motive, previousBalance, nextBalance }) {
+      auditTrail.push({
+        clientId: payment.clientId,
+        timestamp: new Date().toISOString(),
+        employeeId: employee.number,
+        employeeName: employee.name,
+        paymentId: payment.id,
+        documentId: document ? document.id : null,
+        previousStatus,
+        nextStatus,
+        ...(document ? { previousBalance, nextBalance } : {}),
+        amount: payment.amount,
+        reference: payment.method === 'Transferencia' ? payment.reference : '',
+        evidence: payment.method === 'Transferencia' ? payment.proof : '',
+        observation,
+        motive,
+      });
+    }
+
     function validatePayment(paymentId, evidence = {}) {
+      const authorization = paymentMutationGuard();
+      if (!authorization.ok) return authorization;
       const payment = getPayment(paymentId);
       if (!payment) return paymentFailure('No se encontró el pago.');
       if (payment.status !== 'Pendiente') return paymentFailure('Solo se pueden validar pagos pendientes.');
+      if (!validPaymentAmount(payment)) return paymentFailure('El monto del pago debe ser mayor a cero.');
       const reference = String(evidence.reference ?? payment.reference ?? '').trim();
       const proof = String(evidence.proof ?? payment.proof ?? '').trim();
       if (payment.method === 'Transferencia' && (!reference || !proof)) {
         return paymentFailure('La transferencia requiere referencia y comprobante.');
       }
+      const previousStatus = payment.status;
       payment.reference = reference;
       payment.proof = proof;
       payment.status = 'Validado';
+      recordPaymentAudit({
+        employee: authorization.employee, payment, previousStatus, nextStatus: payment.status,
+        motive: `Validación de ${payment.id}`,
+      });
       return { ok: true, payment };
     }
 
     function returnPayment(paymentId, observation) {
+      const authorization = paymentMutationGuard();
+      if (!authorization.ok) return authorization;
       const payment = getPayment(paymentId);
       if (!payment) return paymentFailure('No se encontró el pago.');
       if (payment.status !== 'Pendiente') return paymentFailure('Solo se pueden devolver pagos pendientes.');
       const normalizedObservation = String(observation ?? '').trim();
       if (!normalizedObservation) return paymentFailure('Registra una observación para devolver el pago.');
+      const previousStatus = payment.status;
       payment.observation = normalizedObservation;
       payment.status = 'Devuelto';
+      recordPaymentAudit({
+        employee: authorization.employee, payment, previousStatus, nextStatus: payment.status,
+        observation: normalizedObservation, motive: `Devolución de ${payment.id}`,
+      });
       return { ok: true, payment };
     }
 
     function applyPayment(paymentId, documentId) {
+      const authorization = paymentMutationGuard();
+      if (!authorization.ok) return authorization;
       const payment = getPayment(paymentId);
       if (!payment) return paymentFailure('No se encontró el pago.');
       if (payment.status !== 'Validado') return paymentFailure('Solo se pueden aplicar pagos validados.');
+      if (!validPaymentAmount(payment)) return paymentFailure('El monto del pago debe ser mayor a cero.');
       const document = documents.find((entry) => entry.id === documentId);
       if (!document) return paymentFailure('No se encontró el documento.');
       if (document.clientId !== payment.clientId) return paymentFailure('El documento no corresponde al cliente del pago.');
@@ -216,20 +262,17 @@
 
       const previousBalance = document.balance;
       const nextBalance = previousBalance - payment.amount;
+      const previousStatus = payment.status;
       document.balance = nextBalance;
       document.open = nextBalance > 0;
       document.status = nextBalance === 0 ? 'Aplicado' : 'Parcial';
       client.balance -= payment.amount;
       payment.status = 'Aplicado';
       payment.documentId = document.id;
-      auditTrail.push({
-        clientId: client.id,
-        employee: state.employee ? state.employee.number : '',
-        documentId: document.id,
-        previousBalance,
-        nextBalance,
-        amount: payment.amount,
-        motive: `Aplicación de ${payment.id} a ${document.number}`,
+      payment.appliedAt = new Date().toISOString();
+      recordPaymentAudit({
+        employee: authorization.employee, payment, document, previousStatus, nextStatus: payment.status,
+        previousBalance, nextBalance, motive: `Aplicación de ${payment.id} a ${document.number}`,
       });
       return { ok: true, payment, document };
     }
@@ -251,6 +294,14 @@
         ...client,
         openDocuments: getOpenDocuments(clientId),
         accountStatus: getAccountStatus(clientId),
+        appliedPayments: [
+          ...client.appliedPayments,
+          ...payments.filter((payment) => payment.clientId === clientId && payment.status === 'Aplicado').map((payment) => ({
+            date: payment.appliedAt ? payment.appliedAt.slice(0, 10) : '',
+            reference: payment.reference || payment.id,
+            amount: payment.amount,
+          })),
+        ],
         auditTrail: auditTrail.filter((entry) => entry.clientId === clientId),
       };
     }
@@ -329,10 +380,10 @@
     }
 
     function accountProfile(profile) {
-      const documentsMarkup = profile.openDocuments.map((document) => `<li><p><strong>${escapeHtml(document.number)}</strong> · ${escapeHtml(document.type)}</p><p>${escapeHtml(document.daysOpen)} días abiertos · <span class="document-amount">${escapeHtml(money(document.amount))}</span></p></li>`).join('');
+      const documentsMarkup = profile.openDocuments.map((document) => `<li><p><strong>${escapeHtml(document.number)}</strong> · ${escapeHtml(document.type)}</p><p>${escapeHtml(document.daysOpen)} días abiertos · Saldo pendiente · <span class="document-amount">${escapeHtml(money(document.balance))}</span></p></li>`).join('');
       const paymentsMarkup = profile.appliedPayments.map((payment) => `<li><p><strong>${escapeHtml(payment.reference)}</strong> · ${escapeHtml(payment.date)}</p><p class="document-amount">${escapeHtml(money(payment.amount))}</p></li>`).join('');
       const auditMarkup = profile.auditTrail.map((entry) => {
-        const heading = entry.date || (entry.employee ? `Empleado ${entry.employee}` : 'Movimiento');
+        const heading = entry.date || (entry.timestamp ? `${entry.timestamp} · Empleado ${entry.employeeId} · ${entry.employeeName}` : (entry.employeeName ? `Empleado ${entry.employeeName}` : 'Movimiento'));
         const detail = entry.detail || `${entry.motive} · ${money(entry.previousBalance)} → ${money(entry.nextBalance)} · ${money(entry.amount)}`;
         return `<li><p><strong>${escapeHtml(heading)}</strong></p><p>${escapeHtml(detail)}</p></li>`;
       }).join('');
@@ -448,19 +499,21 @@
       const validationForm = event.target.matches('[data-form="validate-payment"]') ? event.target : null;
       if (validationForm) {
         event.preventDefault();
-        const result = validatePayment(validationForm.dataset.paymentId, {
+        const authorization = paymentMutationGuard();
+        const result = authorization.ok ? validatePayment(validationForm.dataset.paymentId, {
           reference: validationForm.elements.reference ? validationForm.elements.reference.value : '',
           proof: validationForm.elements.proof ? validationForm.elements.proof.value : '',
-        });
+        }) : authorization;
         state.notice = result.ok ? `Pago ${validationForm.dataset.paymentId} validado.` : result.error;
-        renderScreen('collections');
+        renderScreen();
       }
       const returnForm = event.target.matches('[data-form="return-payment"]') ? event.target : null;
       if (returnForm) {
         event.preventDefault();
-        const result = returnPayment(returnForm.dataset.paymentId, returnForm.elements.observation.value);
+        const authorization = paymentMutationGuard();
+        const result = authorization.ok ? returnPayment(returnForm.dataset.paymentId, returnForm.elements.observation.value) : authorization;
         state.notice = result.ok ? `Pago ${returnForm.dataset.paymentId} devuelto.` : result.error;
-        renderScreen('collections');
+        renderScreen();
       }
     });
 
@@ -490,10 +543,11 @@
         focusClientSearch();
       }
       const applyPaymentAction = event.target.closest('[data-action="apply-payment"]');
-      if (applyPaymentAction && state.employee) {
-        const result = applyPayment(applyPaymentAction.dataset.paymentId, applyPaymentAction.dataset.documentId);
+      if (applyPaymentAction) {
+        const authorization = paymentMutationGuard();
+        const result = authorization.ok ? applyPayment(applyPaymentAction.dataset.paymentId, applyPaymentAction.dataset.documentId) : authorization;
         state.notice = result.ok ? `Pago ${applyPaymentAction.dataset.paymentId} aplicado.` : result.error;
-        renderScreen('collections');
+        renderScreen();
       }
       const action = event.target.closest('[data-action="toggle-connection"]');
       if (action) {
