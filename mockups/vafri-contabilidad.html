@@ -127,8 +127,8 @@
     ];
 
     const payments = [
-      { id: 'COB-301', clientId: 'CLI-TAL-002', amount: 6350, method: 'Transferencia', status: 'Pendiente', reference: '', proof: '', observation: '' },
-      { id: 'COB-302', clientId: 'CLI-REF-001', amount: 2000, method: 'Efectivo', status: 'Pendiente', reference: 'REC-302', proof: '', observation: '' },
+      { id: 'COB-301', clientId: 'CLI-TAL-002', amount: 6350, method: 'Transferencia', status: 'Pendiente de validar', reference: '', proof: '', observation: '' },
+      { id: 'COB-302', clientId: 'CLI-REF-001', amount: 2000, method: 'Efectivo', status: 'Pendiente de validar', reference: 'REC-302', proof: '', observation: '' },
     ];
 
     const auditTrail = [
@@ -209,7 +209,7 @@
       if (!authorization.ok) return authorization;
       const payment = getPayment(paymentId);
       if (!payment) return paymentFailure('No se encontró el pago.');
-      if (payment.status !== 'Pendiente') return paymentFailure('Solo se pueden validar pagos pendientes.');
+      if (payment.status !== 'Pendiente de validar') return paymentFailure('Solo se pueden validar pagos pendientes.');
       if (!validPaymentAmount(payment)) return paymentFailure('El monto del pago debe ser mayor a cero.');
       const reference = String(evidence.reference ?? payment.reference ?? '').trim();
       const proof = String(evidence.proof ?? payment.proof ?? '').trim();
@@ -232,12 +232,12 @@
       if (!authorization.ok) return authorization;
       const payment = getPayment(paymentId);
       if (!payment) return paymentFailure('No se encontró el pago.');
-      if (payment.status !== 'Pendiente') return paymentFailure('Solo se pueden devolver pagos pendientes.');
+      if (payment.status !== 'Pendiente de validar') return paymentFailure('Solo se pueden devolver pagos pendientes.');
       const normalizedObservation = String(observation ?? '').trim();
       if (!normalizedObservation) return paymentFailure('Registra una observación para devolver el pago.');
       const previousStatus = payment.status;
       payment.observation = normalizedObservation;
-      payment.status = 'Devuelto';
+      payment.status = 'Devuelto con observación';
       recordPaymentAudit({
         employee: authorization.employee, payment, previousStatus, nextStatus: payment.status,
         observation: normalizedObservation, motive: `Devolución de ${payment.id}`,
@@ -245,7 +245,7 @@
       return { ok: true, payment };
     }
 
-    function applyPayment(paymentId, documentId) {
+    function applyPayment({ paymentId, documentId } = {}) {
       const authorization = paymentMutationGuard();
       if (!authorization.ok) return authorization;
       const payment = getPayment(paymentId);
@@ -379,14 +379,26 @@
       return `<section class="placeholder" aria-label="Contexto de selección"><h2>Contexto actual</h2>${client}${document}</section>`;
     }
 
+    function auditEntryMarkup(entry) {
+      const heading = entry.date || (entry.timestamp ? `${entry.timestamp} · Empleado ${entry.employeeId} · ${entry.employeeName}` : (entry.employeeName ? `Empleado ${entry.employeeName}` : 'Movimiento'));
+      if (!entry.paymentId) return `<li><p><strong>${escapeHtml(heading)}</strong></p><p>${escapeHtml(entry.detail || entry.motive || '')}</p></li>`;
+      const transition = `<p><strong>Pago ${escapeHtml(entry.paymentId)}</strong> · ${escapeHtml(entry.previousStatus)} → ${escapeHtml(entry.nextStatus)}</p>`;
+      const evidence = (entry.nextStatus === 'Validado' || entry.nextStatus === 'Aplicado') && (entry.reference || entry.evidence)
+        ? `<p>Referencia: ${escapeHtml(entry.reference || 'Sin referencia')} · Comprobante: ${escapeHtml(entry.evidence || 'Sin comprobante')}</p>` : '';
+      const observation = entry.nextStatus === 'Devuelto con observación'
+        ? `<p>Observación: ${escapeHtml(entry.observation || 'Sin observación')}</p>` : '';
+      const document = entry.documentId ? documents.find((item) => item.id === entry.documentId) : null;
+      const balances = entry.nextStatus === 'Aplicado' && Number.isFinite(entry.previousBalance) && Number.isFinite(entry.nextBalance)
+        ? ` · ${escapeHtml(money(entry.previousBalance))} → ${escapeHtml(money(entry.nextBalance))}` : '';
+      const appliedDocument = entry.nextStatus === 'Aplicado' && document
+        ? `<p>Documento aplicado: ${escapeHtml(document.number)}${balances}</p>` : '';
+      return `<li><p><strong>${escapeHtml(heading)}</strong></p>${transition}<p>${escapeHtml(entry.motive || '')}</p>${evidence}${observation}${appliedDocument}</li>`;
+    }
+
     function accountProfile(profile) {
       const documentsMarkup = profile.openDocuments.map((document) => `<li><p><strong>${escapeHtml(document.number)}</strong> · ${escapeHtml(document.type)}</p><p>${escapeHtml(document.daysOpen)} días abiertos · Saldo pendiente · <span class="document-amount">${escapeHtml(money(document.balance))}</span></p></li>`).join('');
       const paymentsMarkup = profile.appliedPayments.map((payment) => `<li><p><strong>${escapeHtml(payment.reference)}</strong> · ${escapeHtml(payment.date)}</p><p class="document-amount">${escapeHtml(money(payment.amount))}</p></li>`).join('');
-      const auditMarkup = profile.auditTrail.map((entry) => {
-        const heading = entry.date || (entry.timestamp ? `${entry.timestamp} · Empleado ${entry.employeeId} · ${entry.employeeName}` : (entry.employeeName ? `Empleado ${entry.employeeName}` : 'Movimiento'));
-        const detail = entry.detail || `${entry.motive} · ${money(entry.previousBalance)} → ${money(entry.nextBalance)} · ${money(entry.amount)}`;
-        return `<li><p><strong>${escapeHtml(heading)}</strong></p><p>${escapeHtml(detail)}</p></li>`;
-      }).join('');
+      const auditMarkup = profile.auditTrail.map(auditEntryMarkup).join('');
       return `<section class="card" aria-labelledby="account-name">
         <div class="account-summary"><p class="eyebrow">Cuenta de cliente</p><h2 id="account-name">${escapeHtml(profile.name)}</h2><p>${escapeHtml(profile.code)} · ${escapeHtml(profile.phone)}</p></div>
         <dl class="account-meta">
@@ -416,16 +428,18 @@
     }
 
     function collectionActions(payment) {
-      if (payment.status === 'Pendiente') {
+      const appliedDocument = payment.documentId ? documents.find((document) => document.id === payment.documentId) : null;
+      const paymentContext = `${payment.method === 'Transferencia' ? `<p>Referencia: ${escapeHtml(payment.reference || 'Sin referencia')}</p><p>Comprobante: ${escapeHtml(payment.proof || 'Sin comprobante')}</p>` : ''}${appliedDocument ? `<p>Aplicado a: ${escapeHtml(appliedDocument.number)}</p>` : ''}${payment.observation ? `<p>Observación: ${escapeHtml(payment.observation)}</p>` : ''}`;
+      if (payment.status === 'Pendiente de validar') {
         const transferEvidence = payment.method === 'Transferencia' ? `<label class="field">Referencia<input name="reference" value="${escapeHtml(payment.reference)}" required></label><label class="field">Comprobante<input name="proof" value="${escapeHtml(payment.proof)}" required></label>` : '';
-        return `<form class="payment-actions" data-form="validate-payment" data-payment-id="${escapeHtml(payment.id)}">${transferEvidence}<button type="submit">Validar</button></form>
+        return `${paymentContext}<form class="payment-actions" data-form="validate-payment" data-payment-id="${escapeHtml(payment.id)}">${transferEvidence}<button type="submit">Validar</button></form>
           <form class="payment-actions" data-form="return-payment" data-payment-id="${escapeHtml(payment.id)}"><label class="field">Observación<input name="observation" value="${escapeHtml(payment.observation)}" required></label><button type="submit">Devolver</button></form>`;
       }
       if (payment.status === 'Validado') {
         const documentsForPayment = getOpenDocuments(payment.clientId).filter((document) => document.balance >= payment.amount);
-        return `<div class="payment-actions">${documentsForPayment.map((document) => `<button type="button" data-action="apply-payment" data-payment-id="${escapeHtml(payment.id)}" data-document-id="${escapeHtml(document.id)}">Aplicar a ${escapeHtml(document.number)}</button>`).join('') || '<p>Sin documentos abiertos con saldo suficiente.</p>'}</div>`;
+        return `${paymentContext}<div class="payment-actions">${documentsForPayment.map((document) => `<button type="button" data-action="apply-payment" data-payment-id="${escapeHtml(payment.id)}" data-document-id="${escapeHtml(document.id)}">Aplicar a ${escapeHtml(document.number)}</button>`).join('') || '<p>Sin documentos abiertos con saldo suficiente.</p>'}</div>`;
       }
-      return payment.observation ? `<p>Observación: ${escapeHtml(payment.observation)}</p>` : '';
+      return paymentContext;
     }
 
     function collectionsContent() {
@@ -511,7 +525,8 @@
       if (returnForm) {
         event.preventDefault();
         const authorization = paymentMutationGuard();
-        const result = authorization.ok ? returnPayment(returnForm.dataset.paymentId, returnForm.elements.observation.value) : authorization;
+        const observation = returnForm.elements && returnForm.elements.observation ? returnForm.elements.observation.value : '';
+        const result = authorization.ok ? returnPayment(returnForm.dataset.paymentId, observation) : authorization;
         state.notice = result.ok ? `Pago ${returnForm.dataset.paymentId} devuelto.` : result.error;
         renderScreen();
       }
@@ -545,7 +560,7 @@
       const applyPaymentAction = event.target.closest('[data-action="apply-payment"]');
       if (applyPaymentAction) {
         const authorization = paymentMutationGuard();
-        const result = authorization.ok ? applyPayment(applyPaymentAction.dataset.paymentId, applyPaymentAction.dataset.documentId) : authorization;
+        const result = authorization.ok ? applyPayment({ paymentId: applyPaymentAction.dataset.paymentId, documentId: applyPaymentAction.dataset.documentId }) : authorization;
         state.notice = result.ok ? `Pago ${applyPaymentAction.dataset.paymentId} aplicado.` : result.error;
         renderScreen();
       }

@@ -307,7 +307,7 @@ test('pending transfer COB-301 leaves its client and documents unchanged', async
   const initialBalance = client.balance;
   const initialDocumentBalance = document.balance;
 
-  assert.equal(payment.status, 'Pendiente');
+  assert.equal(payment.status, 'Pendiente de validar');
   assert.equal(client.balance, initialBalance);
   assert.equal(document.balance, initialDocumentBalance);
   assert.equal(document.open, true);
@@ -326,7 +326,7 @@ test('validating a transfer requires reference and proof but does not apply its 
   assert.deepEqual({ ...runtime.validatePayment('COB-301') }, {
     ok: false, error: 'La transferencia requiere referencia y comprobante.',
   });
-  assert.equal(payment.status, 'Pendiente');
+  assert.equal(payment.status, 'Pendiente de validar');
   assert.deepEqual({ ...runtime.validatePayment('COB-301', {
     reference: 'SPEI-847291', proof: 'comprobante-cob-301.pdf',
   }) }, { ok: true, payment });
@@ -342,7 +342,7 @@ test('validating a transfer requires reference and proof but does not apply its 
     employeeName: 'María López',
     paymentId: 'COB-301',
     documentId: null,
-    previousStatus: 'Pendiente',
+    previousStatus: 'Pendiente de validar',
     nextStatus: 'Validado',
     amount: 6350,
     reference: 'SPEI-847291',
@@ -366,7 +366,7 @@ test('returning a pending payment requires an observation and never changes bala
     ok: false, error: 'Registra una observación para devolver el pago.',
   });
   assert.deepEqual({ ...runtime.returnPayment('COB-301', 'Comprobante ilegible') }, { ok: true, payment });
-  assert.equal(payment.status, 'Devuelto');
+  assert.equal(payment.status, 'Devuelto con observación');
   assert.equal(payment.observation, 'Comprobante ilegible');
   assert.equal(client.balance, initialBalance);
   assert.equal(document.balance, initialDocumentBalance);
@@ -379,8 +379,8 @@ test('returning a pending payment requires an observation and never changes bala
     employeeName: 'María López',
     paymentId: 'COB-301',
     documentId: null,
-    previousStatus: 'Pendiente',
-    nextStatus: 'Devuelto',
+    previousStatus: 'Pendiente de validar',
+    nextStatus: 'Devuelto con observación',
     amount: 6350,
     reference: '',
     evidence: '',
@@ -396,20 +396,20 @@ test('payment application rejects pending, cross-client, closed, and overpaid do
   const document = runtime.documents.find((entry) => entry.id === 'DOC-073');
   const initialBalance = document.balance;
 
-  assert.deepEqual({ ...runtime.applyPayment('COB-301', 'DOC-073') }, {
+  assert.deepEqual({ ...runtime.applyPayment({ paymentId: 'COB-301', documentId: 'DOC-073' }) }, {
     ok: false, error: 'Solo se pueden aplicar pagos validados.',
   });
   runtime.validatePayment('COB-301', { reference: 'SPEI-847291', proof: 'comprobante-cob-301.pdf' });
-  assert.deepEqual({ ...runtime.applyPayment('COB-301', 'DOC-391') }, {
+  assert.deepEqual({ ...runtime.applyPayment({ paymentId: 'COB-301', documentId: 'DOC-391' }) }, {
     ok: false, error: 'El documento no corresponde al cliente del pago.',
   });
   document.open = false;
-  assert.deepEqual({ ...runtime.applyPayment('COB-301', 'DOC-073') }, {
+  assert.deepEqual({ ...runtime.applyPayment({ paymentId: 'COB-301', documentId: 'DOC-073' }) }, {
     ok: false, error: 'Solo se pueden aplicar documentos abiertos.',
   });
   document.open = true;
   payment.amount = initialBalance + 1;
-  assert.deepEqual({ ...runtime.applyPayment('COB-301', 'DOC-073') }, {
+  assert.deepEqual({ ...runtime.applyPayment({ paymentId: 'COB-301', documentId: 'DOC-073' }) }, {
     ok: false, error: 'El pago excede el saldo del documento.',
   });
   assert.equal(document.balance, initialBalance);
@@ -427,7 +427,7 @@ test('a validated payment applies once, closes its document, and creates a compl
   const previousAuditCount = runtime.auditTrail.length;
 
   runtime.validatePayment('COB-301', { reference: 'SPEI-847291', proof: 'comprobante-cob-301.pdf' });
-  assert.deepEqual({ ...runtime.applyPayment('COB-301', 'DOC-073') }, { ok: true, payment, document });
+  assert.deepEqual({ ...runtime.applyPayment({ paymentId: 'COB-301', documentId: 'DOC-073' }) }, { ok: true, payment, document });
 
   assert.equal(payment.status, 'Aplicado');
   assert.equal(document.balance, 0);
@@ -457,9 +457,13 @@ test('a validated payment applies once, closes its document, and creates a compl
   runtime.openClient(client.id);
   runtime.navigate('accounts');
   assert.match(runtime.app.innerHTML, /Empleado 5204/);
+  assert.match(runtime.app.innerHTML, /Pago COB-301<\/strong> · Pendiente de validar → Validado/);
+  assert.match(runtime.app.innerHTML, /Referencia: SPEI-847291 · Comprobante: comprobante-cob-301\.pdf/);
+  assert.match(runtime.app.innerHTML, /Pago COB-301<\/strong> · Validado → Aplicado/);
+  assert.match(runtime.app.innerHTML, /Documento aplicado: NTA-2026-00073/);
   assert.match(runtime.app.innerHTML, /Aplicación de COB-301 a NTA-2026-00073/);
   assert.match(runtime.app.innerHTML, /NTA-2026-00073 · \$6,350\.00 → \$0\.00/);
-  assert.deepEqual({ ...runtime.applyPayment('COB-301', 'DOC-073') }, {
+  assert.deepEqual({ ...runtime.applyPayment({ paymentId: 'COB-301', documentId: 'DOC-073' }) }, {
     ok: false, error: 'Solo se pueden aplicar pagos validados.',
   });
   assert.equal(runtime.auditTrail.length, previousAuditCount + 2);
@@ -474,7 +478,7 @@ test('a validated payment preserves an open document with its remaining balance'
   payment.amount = 2500;
 
   runtime.validatePayment('COB-301', { reference: 'SPEI-847291', proof: 'comprobante-cob-301.pdf' });
-  assert.equal(runtime.applyPayment('COB-301', 'DOC-073').ok, true);
+  assert.equal(runtime.applyPayment({ paymentId: 'COB-301', documentId: 'DOC-073' }).ok, true);
 
   assert.equal(payment.status, 'Aplicado');
   assert.equal(document.balance, 3850);
@@ -507,7 +511,7 @@ test('payment mutations reject unauthenticated or non-Contabilidad callers witho
     assert.deepEqual({ ...runtime.returnPayment('COB-301', 'Sin autorización') }, {
       ok: false, error: 'Se requiere una sesión activa de Contabilidad.',
     });
-    assert.deepEqual({ ...runtime.applyPayment('COB-301', 'DOC-073') }, {
+    assert.deepEqual({ ...runtime.applyPayment({ paymentId: 'COB-301', documentId: 'DOC-073' }) }, {
       ok: false, error: 'Se requiere una sesión activa de Contabilidad.',
     });
     assert.deepEqual(snapshot(), initial);
@@ -528,7 +532,7 @@ test('zero, negative, and non-finite payment amounts cannot validate or apply', 
       ok: false, error: 'El monto del pago debe ser mayor a cero.',
     });
     payment.status = 'Validado';
-    assert.deepEqual({ ...runtime.applyPayment('COB-301', 'DOC-073') }, {
+    assert.deepEqual({ ...runtime.applyPayment({ paymentId: 'COB-301', documentId: 'DOC-073' }) }, {
       ok: false, error: 'El monto del pago debe ser mayor a cero.',
     });
     assert.equal(payment.status, 'Validado');
@@ -550,7 +554,7 @@ test('delegated Cobros handlers enforce the session guard and create audited tra
 
   runtime.listeners.submit({ target: validationForm, preventDefault() { prevented = true; } });
   assert.equal(prevented, true);
-  assert.equal(payment.status, 'Pendiente');
+  assert.equal(payment.status, 'Pendiente de validar');
   assert.equal(runtime.auditTrail.length, 3);
   assert.match(runtime.state.notice, /sesión activa de Contabilidad/);
 
@@ -577,7 +581,7 @@ test('delegated Cobros handlers enforce the session guard and create audited tra
     },
     preventDefault() {},
   });
-  assert.equal(returnRuntime.getPayment('COB-301').status, 'Devuelto');
+  assert.equal(returnRuntime.getPayment('COB-301').status, 'Devuelto con observación');
   assert.equal(returnRuntime.auditTrail.length, 4);
 });
 
@@ -587,9 +591,60 @@ test('Cobros shows pending payment actions and the unclosed cash demo payment', 
   runtime.navigate('collections');
 
   assert.equal(runtime.getPayment('COB-302').method, 'Efectivo');
-  assert.equal(runtime.getPayment('COB-302').status, 'Pendiente');
+  assert.equal(runtime.getPayment('COB-302').status, 'Pendiente de validar');
   assert.match(runtime.app.innerHTML, /COB-301/);
   assert.match(runtime.app.innerHTML, /COB-302/);
   assert.match(runtime.app.innerHTML, /Validar/);
   assert.match(runtime.app.innerHTML, /Devolver/);
+});
+
+test('Cobros retains transfer evidence and its applied document target', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('5204', '1947');
+  runtime.validatePayment('COB-301', { reference: 'SPEI-847291', proof: 'comprobante-cob-301.pdf' });
+  runtime.navigate('collections');
+
+  assert.match(runtime.app.innerHTML, /Referencia: SPEI-847291/);
+  assert.match(runtime.app.innerHTML, /Comprobante: comprobante-cob-301\.pdf/);
+
+  runtime.applyPayment({ paymentId: 'COB-301', documentId: 'DOC-073' });
+  runtime.renderScreen('collections');
+  assert.match(runtime.app.innerHTML, /Aplicado a: NTA-2026-00073/);
+});
+
+test('audit rendering branches by transition and never formats missing balances as NaN', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('5204', '1947');
+  runtime.validatePayment('COB-301', { reference: 'SPEI-847291', proof: 'comprobante-cob-301.pdf' });
+  runtime.applyPayment({ paymentId: 'COB-301', documentId: 'DOC-073' });
+  runtime.auditTrail.push({
+    clientId: 'CLI-TAL-002', timestamp: '2026-08-14T12:00:00.000Z', employeeId: '5204', employeeName: 'María López',
+    paymentId: 'COB-MAL', documentId: null, previousStatus: 'Pendiente de validar', nextStatus: 'Devuelto con observación',
+    previousBalance: Number.NaN, nextBalance: undefined, amount: 500, reference: '', evidence: '', observation: 'Información pendiente', motive: 'Prueba incompleta',
+  });
+
+  runtime.openClient('CLI-TAL-002');
+  runtime.navigate('accounts');
+  assert.match(runtime.app.innerHTML, /Pago COB-301<\/strong> · Pendiente de validar → Validado/);
+  assert.match(runtime.app.innerHTML, /Pago COB-301<\/strong> · Validado → Aplicado/);
+  assert.match(runtime.app.innerHTML, /Referencia: SPEI-847291 · Comprobante: comprobante-cob-301\.pdf/);
+  assert.match(runtime.app.innerHTML, /Documento aplicado: NTA-2026-00073/);
+  assert.match(runtime.app.innerHTML, /Observación: Información pendiente/);
+  assert.doesNotMatch(runtime.app.innerHTML, /NaN/);
+});
+
+test('a malformed delegated return form reports the required observation without throwing', async () => {
+  const runtime = await createAppRuntime();
+  runtime.login('5204', '1947');
+  runtime.navigate('collections');
+
+  assert.doesNotThrow(() => runtime.listeners.submit({
+    target: {
+      matches: (selector) => selector === '[data-form="return-payment"]',
+      dataset: { paymentId: 'COB-301' }, elements: {},
+    },
+    preventDefault() {},
+  }));
+  assert.equal(runtime.getPayment('COB-301').status, 'Pendiente de validar');
+  assert.match(runtime.state.notice, /Registra una observación/);
 });
