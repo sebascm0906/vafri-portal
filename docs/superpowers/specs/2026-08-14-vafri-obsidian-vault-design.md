@@ -35,6 +35,7 @@ docs/obsidian/
 │   ├── Contabilidad.md
 │   ├── Gerencia.md
 │   └── Subgerencia.md
+│   └── Distribuidores.md
 ├── 04 Flujos y reglas/
 │   ├── Ventas, crédito y cobranza.md
 │   ├── Inventario, almacenes y cargas.md
@@ -74,7 +75,7 @@ Sus enlaces llevarán al detalle de cotización, fases, riesgos, decisiones, flu
 Incluirá estos principios explícitos:
 
 - Odoo.sh y módulos personalizados son la fuente de verdad; las PWA consultan en línea.
-- Los almacenes son company-less a nivel de infraestructura, sin sustituir la asignación fiscal/documental requerida.
+- Los almacenes usan una entidad operativa técnica neutral (company-less) para la infraestructura de control; la implementación debe conservar el modelo estándar de Odoo y no eliminar la compañía de `stock.warehouse`. La asignación fiscal/documental se mantiene separada.
 - 3 S.A. de C.V. y 6 RESICO permanecen como alcance a confirmar/configurar.
 - Portal Ruta/Chofer puede utilizar cola local ante desconexión; los portales internos PWA documentados son en línea y sin cola local.
 - Los reportes/exportaciones de Gerencia y Subgerencia son demostrativos en los mockups, no integración de archivos/red.
@@ -87,12 +88,12 @@ Estado actual esperado:
 
 | Portal | Estado |
 | --- | --- |
-| Ruta y vendedor | Mockup navegable aprobado |
-| Almacén | Mockup navegable aprobado |
-| Atención a clientes | Mockup navegable aprobado |
-| Contabilidad | Mockup navegable aprobado |
-| Gerencia | Mockup navegable aprobado |
-| Subgerencia | Mockup navegable aprobado, solo lectura |
+| Ruta y vendedor | Mockup implementado; diseño aprobado por el usuario |
+| Almacén | Mockup implementado; diseño aprobado por el usuario |
+| Atención a clientes | Mockup implementado; diseño aprobado por el usuario |
+| Contabilidad | Mockup implementado; diseño pendiente de revisión documental |
+| Gerencia | Mockup implementado; diseño pendiente de revisión documental |
+| Subgerencia | Mockup implementado; diseño aprobado para implementación, solo lectura |
 | Distribuidores | Alcance comercial definido; mockup pendiente |
 
 ## Registro de decisiones
@@ -100,11 +101,11 @@ Estado actual esperado:
 La única nota de decisiones mantendrá una tabla con fecha, decisión, impacto, estado y enlaces. Debe registrar, al menos:
 
 - arquitectura Odoo.sh y módulos personalizados;
-- almacenes company-less;
-- cliente/ruta define S.A. de C.V. o RESICO por defecto; Contabilidad corrige excepciones con motivo y bitácora;
+- entidad operativa de almacén neutral, sin alterar el modelo estándar de `stock.warehouse`;
+- si el cliente solicita factura, usa la S.A. de C.V. asignada; si no, registra bajo la RESICO asignada por ruta. Contabilidad corrige excepciones con motivo y bitácora;
 - doble 10% equivale a 19% y lo determina el vendedor;
 - crédito bloqueado hasta la tercera compra y calculado por promedio si el cliente está al corriente;
-- semáforo 0–30 verde, 30–60 amarillo, 60+ rojo/bloqueo;
+- semáforo 0–29 verde, 30–59 amarillo, 60+ rojo/bloqueo;
 - flujo de carga con aceptación/rechazo del chofer y reconteo de almacén;
 - Subgerencia tiene visibilidad de Gerencia sin escritura, pero puede exportar/compartir demostraciones;
 - reglas de conectividad por portal.
