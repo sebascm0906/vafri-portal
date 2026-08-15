@@ -20,7 +20,7 @@
 - Create: `docs/obsidian/99 Fuentes/propuesta_vafri_odoo.tex`
 - Create: `tests/vafri-obsidian-vault.test.mjs`
 - Reference: `docs/superpowers/specs/2026-08-14-vafri-obsidian-vault-design.md`
-- Reference: `propuesta_vafri_odoo.tex:158-604`
+- Reference: `/Users/sebis/Documents/vafri/propuesta_vafri_odoo.tex:158-604` (untracked local quote source to preserve verbatim)
 
 - [ ] **Step 1: Write failing vault-entry tests**
 
@@ -46,7 +46,7 @@ Expected: FAIL because `docs/obsidian/` and its entry notes do not exist.
 
 - [ ] **Step 3: Create entry notes and source index**
 
-Build a plugin-free vault shell. Use `apply_patch` to add `99 Fuentes/propuesta_vafri_odoo.tex` as a verbatim versioned copy of the local quote source; it becomes the canonical preserved commercial source for the vault. `Inicio.md` should explain that the vault summarizes and links to sources rather than replacing them. The two map notes should have a short status line, a Mermaid graph with wikilink names in node labels, a “Cómo navegar” section, and links to their detail notes.
+Build a plugin-free vault shell. Use `apply_patch` to add `99 Fuentes/propuesta_vafri_odoo.tex` as a verbatim versioned copy of `/Users/sebis/Documents/vafri/propuesta_vafri_odoo.tex`; it becomes the canonical preserved commercial source for the vault. `Inicio.md` should explain that the vault summarizes and links to sources rather than replacing them. The two map notes should have a short status line, a Mermaid graph with wikilink names in node labels, a “Cómo navegar” section, and links to their detail notes.
 
 Use these map boundaries:
 
@@ -60,13 +60,13 @@ flowchart TD
   T --> F[Flujos y reglas]
 ```
 
-The source index must state that its versioned `propuesta_vafri_odoo.tex` is the commercial source, specs are UX/rules sources, plans are implementation breakdowns, and mockups are interactive references. Link every source with repository-relative Markdown links and explicitly list only the currently existing six portal source sets plus the vault source set.
+The source index must state that its versioned `propuesta_vafri_odoo.tex` is the commercial source, specs are UX/rules sources, plans are implementation breakdowns, and mockups are interactive references. Link every source with repository-relative Markdown links and explicitly list only the currently existing six portal source sets plus the vault source set. Add `Última revisión: 2026-08-14`; assert it in the test.
 
-The executive map must visibly state $178,000 MXN / 190 hours / 90 days; 40% / 30% / 30% payment split; Odoo.sh and Finkok as external costs; portal/mockup status; phases/priorities; risks/assumptions; and pending decisions. It should link only its future detail destinations as visually marked `Próximamente documentado` stubs in Task 1, then Task 3 makes them actual resolved links. The technical map must state: Odoo Enterprise/Odoo.sh; standard vs custom modules; neutral technical warehouse preserving `stock.warehouse`; multiempresa; online PWA vs Android route queue; and demo-only management report actions.
+The executive map must visibly state $178,000 MXN / 190 hours / 90 days; 40% / 30% / 30% payment split; Odoo.sh and Finkok as external costs; portal/mockup status; phases/priorities; risks/assumptions; and pending decisions. It should link only its future detail destinations as visually marked `Próximamente documentado` stubs in Task 1, then Task 3 makes them actual resolved links. The technical map Mermaid itself—not only prose—must connect `Odoo Enterprise / Odoo.sh` to standard/custom modules, multiempresa, warehouses, sales/cobranza, fiscal, PWA internal portals, Distribuidores, and Android Ruta. The test must assert those node labels are present inside its Mermaid block. The technical prose must also state neutral technical warehouse preserving `stock.warehouse`, online PWA vs Android route queue, and demo-only management report actions.
 
 - [ ] **Step 4: Run the entry test to verify it passes**
 
-Run: `cmp propuesta_vafri_odoo.tex "docs/obsidian/99 Fuentes/propuesta_vafri_odoo.tex" && node --test tests/vafri-obsidian-vault.test.mjs`
+Run: `cmp /Users/sebis/Documents/vafri/propuesta_vafri_odoo.tex "docs/obsidian/99 Fuentes/propuesta_vafri_odoo.tex" && node --test tests/vafri-obsidian-vault.test.mjs`
 
 Expected: the comparison prints nothing and tests PASS for entry notes/maps/index.
 
@@ -202,7 +202,7 @@ Summarize the proposal faithfully and link the detail source instead of copying 
 
 Update the executive map and source index links to these notes.
 
-Extend the vault test so that, after all notes exist, it resolves every non-HTTP Markdown link and every Obsidian wikilink across `docs/obsidian/`. Assert the executive map links to Cotización y pagos, Fases y entregables, all seven portal notes, Riesgos y pendientes, and Registro de decisiones; assert the technical map links to all five flow notes and the portal group.
+Extend the vault test so that, after all notes exist, it resolves every non-HTTP Markdown link and every Obsidian wikilink across `docs/obsidian/`. Assert the executive map links to Cotización y pagos, Fases y entregables, all seven portal notes, all five flow notes, Riesgos y pendientes, and Registro de decisiones; assert the technical map links to all five flow notes and the portal group.
 
 - [ ] **Step 4: Run complete documentation and project verification**
 
