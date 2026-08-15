@@ -36,7 +36,7 @@ test('Obsidian vault has executable entry maps and source references', async () 
 });
 ```
 
-Implement a resolver in the test file for each Markdown link and Obsidian wikilink. Markdown targets resolve relative to the note; wikilinks resolve within `docs/obsidian/` by exact `note.md` name. The test must fail for unresolved non-HTTP targets and assert the executive and technical maps each link to their required detail-note sets.
+Implement a resolver in the test file for each Markdown link and Obsidian wikilink. Markdown targets resolve relative to the note; wikilinks resolve within `docs/obsidian/` by exact `note.md` name. In Task 1, resolve only links whose targets exist in the entry-source set. Defer complete map-to-detail link assertions until Tasks 2–3 create the targets.
 
 - [ ] **Step 2: Run the test to verify it fails**
 
@@ -62,13 +62,13 @@ flowchart TD
 
 The source index must state that its versioned `propuesta_vafri_odoo.tex` is the commercial source, specs are UX/rules sources, plans are implementation breakdowns, and mockups are interactive references. Link every source with repository-relative Markdown links and explicitly list only the currently existing six portal source sets plus the vault source set.
 
-The executive map must visibly link to Cotización y pagos, Fases y entregables, all Portal notes, Riesgos y pendientes, and Registro de decisiones. The technical map must visibly link to all five flow notes and the portal group and state: Odoo Enterprise/Odoo.sh; standard vs custom modules; neutral technical warehouse preserving `stock.warehouse`; multiempresa; online PWA vs Android route queue; and demo-only management report actions.
+The executive map must visibly state $178,000 MXN / 190 hours / 90 days; 40% / 30% / 30% payment split; Odoo.sh and Finkok as external costs; portal/mockup status; phases/priorities; risks/assumptions; and pending decisions. It should link only its future detail destinations as visually marked `Próximamente documentado` stubs in Task 1, then Task 3 makes them actual resolved links. The technical map must state: Odoo Enterprise/Odoo.sh; standard vs custom modules; neutral technical warehouse preserving `stock.warehouse`; multiempresa; online PWA vs Android route queue; and demo-only management report actions.
 
 - [ ] **Step 4: Run the entry test to verify it passes**
 
-Run: `node --test tests/vafri-obsidian-vault.test.mjs`
+Run: `cmp propuesta_vafri_odoo.tex "docs/obsidian/99 Fuentes/propuesta_vafri_odoo.tex" && node --test tests/vafri-obsidian-vault.test.mjs`
 
-Expected: PASS for entry notes/maps/index.
+Expected: the comparison prints nothing and tests PASS for entry notes/maps/index.
 
 - [ ] **Step 5: Commit**
 
@@ -104,7 +104,7 @@ git commit -m "docs: add vafri obsidian vault maps"
 
 - [ ] **Step 1: Write failing portal/flow coverage tests**
 
-Require the seven portal notes and five flow notes. Assert every portal includes headings `Propósito`, `Usuario`, `Acciones permitidas`, `Permisos y límites`, `Reglas relevantes`, `Conectividad`, `Estado y mockup`, `Especificación fuente`, `Dependencias` and `Referencia`. Assert the required operational rules are unambiguous: double 10% = 19%, green 0–29/yellow 30–59/red 60+, three-purchase credit gate, neutral technical warehouse without removing `stock.warehouse` company, and invoice-requested fiscal selection.
+Require the seven portal notes and five flow notes. Assert every portal includes headings `Propósito`, `Usuario`, `Acciones permitidas`, `Permisos y límites`, `Reglas relevantes`, `Conectividad`, `Estado y mockup`, `Especificación fuente`, `Dependencias` and `Referencia`. Assert each of the six implemented portals has its accurate design-source status and valid relative links to its specification, plan and mockup; assert Distribuidores says mockup pending and links to the versioned commercial quote without inventing a portal spec/plan/mockup. Assert the required operational rules are unambiguous: double 10% = 19%, green 0–29/yellow 30–59/red 60+, three-purchase credit gate, neutral technical warehouse without removing `stock.warehouse` company, and invoice-requested fiscal selection.
 
 ```js
 const credit = await readVault('04 Flujos y reglas/Ventas, crédito y cobranza.md');
@@ -141,7 +141,7 @@ Each portal note must use the same stable template:
 
 Use actual agreed boundaries: route/driver Android has a local queue; the internal PWA portals require online connection and do not queue work. Almacén prepares suggested and extra product loads based on availability; driver accepts/rejects, rejection triggers recount. Atención captures presales and activates approved customer applications but credit stays blocked until eligibility. Contabilidad fixes fiscal exception with motive/audit but no approval, and does not perform bank reconciliation. Gerencia decides authorized exceptions; Subgerencia has equal visibility without writing; Distribuidores own fiscal-queue selection/FIFO context but no mockup exists.
 
-The five flow notes must cross-link portals and distinguish confirmed rules from `Pendiente de confirmar` items in the commercial proposal. Update the two maps with links to every added domain note.
+The five flow notes must cross-link portals and distinguish confirmed rules from `Pendiente de confirmar` items in the commercial proposal. Update the technical map with actual resolved links to every added domain note. Do not yet create unresolved commercial/detail links in the executive map; Task 3 adds them after targets exist.
 
 - [ ] **Step 4: Run the coverage tests to verify they pass**
 
@@ -201,6 +201,8 @@ Summarize the proposal faithfully and link the detail source instead of copying 
 ```
 
 Update the executive map and source index links to these notes.
+
+Extend the vault test so that, after all notes exist, it resolves every non-HTTP Markdown link and every Obsidian wikilink across `docs/obsidian/`. Assert the executive map links to Cotización y pagos, Fases y entregables, all seven portal notes, Riesgos y pendientes, and Registro de decisiones; assert the technical map links to all five flow notes and the portal group.
 
 - [ ] **Step 4: Run complete documentation and project verification**
 
