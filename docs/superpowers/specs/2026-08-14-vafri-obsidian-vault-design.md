@@ -14,12 +14,12 @@ La bóveda se abrirá directamente como vault en Obsidian y vivirá dentro del r
 
 ## Fuentes de verdad
 
-- `propuesta_vafri_odoo.tex`: cotización y alcance comercial/técnico vigente.
+- `99 Fuentes/propuesta_vafri_odoo.tex`: copia versionada de la cotización y alcance comercial/técnico vigente, preservada desde el archivo fuente local.
 - `docs/superpowers/specs/*`: decisiones UX y reglas aprobadas por portal.
 - `docs/superpowers/plans/*`: desglose técnico de cada mockup.
 - `mockups/*.html`: referencia navegable de los portales diseñados.
 
-Las notas de la bóveda resumen y enlazan; no sustituyen ni copian de forma exhaustiva las fuentes.
+Las notas de la bóveda resumen y enlazan; no sustituyen ni copian de forma exhaustiva las fuentes. La excepción es la cotización original, que se preserva como copia canónica versionada dentro de `99 Fuentes/` para evitar enlaces rotos al compartir el repositorio.
 
 ## Estructura
 
@@ -34,7 +34,7 @@ docs/obsidian/
 │   ├── Atención a clientes.md
 │   ├── Contabilidad.md
 │   ├── Gerencia.md
-│   └── Subgerencia.md
+│   ├── Subgerencia.md
 │   └── Distribuidores.md
 ├── 04 Flujos y reglas/
 │   ├── Ventas, crédito y cobranza.md
@@ -50,7 +50,8 @@ docs/obsidian/
 ├── 06 Decisiones/
 │   └── Registro de decisiones.md
 └── 99 Fuentes/
-    └── Índice de fuentes.md
+    ├── Índice de fuentes.md
+    └── propuesta_vafri_odoo.tex
 ```
 
 Los nombres llevan prefijos numéricos sólo para ordenar la barra lateral; los enlaces internos usan nombres legibles. Las carpetas y notas no requieren plugin de Obsidian.
