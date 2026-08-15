@@ -1,0 +1,43 @@
+# Mapa ejecutivo
+
+**Estado:** mapa inicial de contexto; los destinos marcados como `Próximamente documentado` son stubs de navegación para las siguientes notas de la bóveda.
+
+```mermaid
+flowchart TD
+  V[Vafri] --> E[Mapa ejecutivo]
+  V --> T[Mapa técnico]
+  E --> C[Cotización y pagos]
+  E --> P[Portales]
+  E --> F[Fases y prioridades]
+  E --> R[Riesgos, supuestos y decisiones]
+  T --> O[Odoo.sh y módulos]
+  T --> G[Flujos y reglas]
+```
+
+## Panorama comercial
+
+- Honorarios de implementación: **$178,000 MXN**, hasta **190 horas** en **90 días**.
+- Esquema de pago: **40% / 30% / 30%**.
+- **Odoo.sh** y el timbrado **Finkok** son costos externos al honorario de implementación.
+
+## Portales y estado
+
+Los mockups de Ruta y vendedor, Almacén, Atención a clientes, Contabilidad, Gerencia y Subgerencia existen como referencias interactivas. El portal de Distribuidores tiene alcance comercial definido, pero su mockup sigue pendiente.
+
+## Fases y prioridades
+
+La prioridad es liberar operación funcional y productiva dentro de 90 días, con entregables por fase y control formal de alcance. El desglose por fases y prioridades queda `Próximamente documentado`: [[05 Proyecto comercial/Fases y entregables]].
+
+## Riesgos, supuestos y decisiones pendientes
+
+Riesgos principales: crecimiento no controlado de alcance, calidad de datos fuente, confirmación fiscal/Finkok y configuraciones de almacén. Supuestos y decisiones pendientes incluyen la confirmación de proveedores externos, configuración multiempresa y reportes finales. Detalle `Próximamente documentado`: [[05 Proyecto comercial/Riesgos y pendientes]] y [[06 Decisiones/Registro de decisiones]].
+
+## Destinos de detalle
+
+- Cotización y pagos — `Próximamente documentado`: [[05 Proyecto comercial/Cotización y pagos]]
+- Alcance y supuestos — `Próximamente documentado`: [[05 Proyecto comercial/Alcance, supuestos y exclusiones]]
+- Portales — `Próximamente documentado`: [[03 Portales/Ruta y vendedor]], [[03 Portales/Almacén]], [[03 Portales/Atención a clientes]], [[03 Portales/Contabilidad]], [[03 Portales/Gerencia]], [[03 Portales/Subgerencia]], [[03 Portales/Distribuidores]]
+
+## Cómo navegar
+
+Use los enlaces de detalle sólo como rutas previstas hasta que las notas indicadas dejen de ser stubs. Para cifras, condiciones y alcance comercial, consulte [[99 Fuentes/Índice de fuentes]].

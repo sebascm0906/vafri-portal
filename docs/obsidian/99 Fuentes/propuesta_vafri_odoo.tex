@@ -1,0 +1,613 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish, es-tabla]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=2.1cm, top=2.3cm, bottom=2.4cm]{geometry}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage[most]{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{hyperref}
+
+\definecolor{VafriWine}{HTML}{7A2432}
+\definecolor{VafriWineDark}{HTML}{4B1720}
+\definecolor{Charcoal}{HTML}{20242C}
+\definecolor{Slate}{HTML}{4B5563}
+\definecolor{LineGray}{HTML}{D8DDE6}
+\definecolor{SoftGray}{HTML}{F5F6F8}
+\definecolor{SoftWine}{HTML}{F5EAED}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=VafriWine,
+  urlcolor=VafriWine
+}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{7pt}
+\renewcommand{\arraystretch}{1.22}
+\setlist[itemize]{leftmargin=1.2em, itemsep=2pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small\textcolor{Slate}{Implementación Odoo · Vafri}}
+\rhead{\small\textcolor{Slate}{Proyecto}}
+\cfoot{\small\textcolor{Slate}{Página \thepage\ de \pageref{LastPage}}}
+\renewcommand{\headrulewidth}{0.3pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{LineGray}\leaders\hrule height \headrulewidth\hfill}}
+
+\titleformat{\section}
+  {\Large\bfseries\color{Charcoal}}
+  {\thesection}{0.8em}{}
+  [\vspace{-2pt}{\color{VafriWine}\titlerule[0.8pt]}]
+
+\titleformat{\subsection}
+  {\large\bfseries\color{Charcoal}}
+  {\thesubsection}{0.7em}{}
+
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\newtcolorbox{summarybox}{
+  enhanced,
+  colback=SoftGray,
+  colframe=LineGray,
+  boxrule=0.5pt,
+  arc=2mm,
+  left=4mm,
+  right=4mm,
+  top=3mm,
+  bottom=3mm
+}
+
+\newtcolorbox{accentbox}{
+  enhanced,
+  colback=SoftWine,
+  colframe=VafriWine,
+  boxrule=0.6pt,
+  arc=2mm,
+  left=4mm,
+  right=4mm,
+  top=3mm,
+  bottom=3mm
+}
+
+\newcommand{\metric}[2]{
+  \begin{tcolorbox}[
+    enhanced,
+    colback=white,
+    colframe=LineGray,
+    boxrule=0.5pt,
+    arc=2mm,
+    width=\linewidth,
+    left=3mm,
+    right=3mm,
+    top=2.5mm,
+    bottom=2.5mm
+  ]
+    {\Large\bfseries\textcolor{VafriWine}{#1}}\\[-1pt]
+    {\small\textcolor{Slate}{#2}}
+  \end{tcolorbox}
+}
+
+\begin{document}
+
+\begin{titlepage}
+  \begin{tikzpicture}[remember picture, overlay]
+    \fill[Charcoal] (current page.north west) rectangle ([yshift=-8.0cm]current page.north east);
+    \fill[VafriWine] ([yshift=-8.0cm]current page.north west) rectangle ([yshift=-8.22cm]current page.north east);
+    \fill[SoftGray] ([yshift=-8.22cm]current page.north west) rectangle (current page.south east);
+  \end{tikzpicture}
+
+  \vspace*{0.8cm}
+  {\small\bfseries\textcolor{white}{PROPUESTA EJECUTIVA Y TÉCNICA}}\\[1.2cm]
+  {\Huge\bfseries\textcolor{white}{Implementación Odoo}}\\[0.25cm]
+  {\Huge\bfseries\textcolor{white}{Vafri Componentes de Fricción}}\\[0.55cm]
+  {\Large\textcolor{white}{Proyecto funcional para operación productiva}}\\[1.0cm]
+  {\color{white}\rule{9.5cm}{0.6pt}}
+
+  \vfill
+  \begin{tcolorbox}[
+    enhanced,
+    colback=white,
+    colframe=LineGray,
+    boxrule=0.5pt,
+    arc=2mm,
+    width=\textwidth,
+    left=5mm,
+    right=5mm,
+    top=5mm,
+    bottom=5mm
+  ]
+    \begin{minipage}[t]{0.31\textwidth}
+      \metric{90 días}{Duración comprometida}
+    \end{minipage}
+    \hfill
+    \begin{minipage}[t]{0.31\textwidth}
+      \metric{\$178,000}{Honorarios sin licencias}
+    \end{minipage}
+    \hfill
+    \begin{minipage}[t]{0.31\textwidth}
+      \metric{190 horas}{Servicios profesionales}
+    \end{minipage}
+  \end{tcolorbox}
+
+  \vspace{0.8cm}
+  \begin{summarybox}
+    \textbf{Objetivo del documento.} Definir el alcance, arquitectura, decisiones pendientes y criterios de aceptación para implementar una solución Odoo personalizada para Vafri, priorizando operación real, control de inventario, ventas, cobranza, facturación CFDI, vistas de los portales web progresivos por rol, portal básico de distribuidores, app Android instalada mediante archivo instalable para choferes e inventario móvil dentro de un proyecto de 90 días.
+  \end{summarybox}
+
+  \vspace{0.7cm}
+  {\small\textcolor{Slate}{Documento preparado para revisión ejecutiva, validación de alcance y planeación de implementación.}}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{Resumen ejecutivo}
+
+Vafri Componentes de Fricción requiere una implementación de Odoo que permita operar con mayor control comercial, fiscal y logístico. La solución deberá cubrir multiempresa, inventario central, inventario móvil, ventas, cuentas por cobrar, cobranza, listas de precios, descuentos, facturación CFDI, compras, cuentas por pagar, tableros de control operativos, vistas de los portales web progresivos por rol, portal básico de distribuidores y app Android para choferes instalada mediante archivo instalable.
+
+\begin{accentbox}
+La prioridad del proyecto no es construir un ERP sobrediseñado. La prioridad es liberar una operación funcional y productiva en 90 días, con alcance controlado, flujos probados y capacidad de crecimiento posterior.
+\end{accentbox}
+
+La operación se plantea sobre \textbf{Odoo.sh} como plataforma de alojamiento, desarrollo y despliegue. Se considera contratación anual del plan Odoo.sh propuesto; también puede contratarse de manera mensual, tomando en cuenta que cualquier descuento promocional aplicaría únicamente al primer mes.
+
+\subsection{Definiciones para lectura ejecutiva}
+
+\begin{description}[style=nextline,leftmargin=0pt,labelsep=0pt,itemsep=4pt,parsep=1pt,font=\bfseries\color{Charcoal}]
+\item[Portal Web Progresivo]
+Aplicación web que se abre desde navegador y puede comportarse como herramienta de trabajo por rol, sin instalarse desde una tienda de aplicaciones. En esta propuesta se usará para gerencia, subgerencia, atención a clientes y almacenistas.
+
+\item[Archivo instalable de Android]
+Archivo que permite instalar directamente una aplicación Android en un teléfono autorizado. Técnicamente se conoce como APK, pero en el documento se usará el término archivo instalable de Android.
+
+\item[Indicadores (KPI)]
+Mediciones clave para dirigir la operación, como ventas, cobranza, inventario, compras, entregas o desempeño por ruta. KPI se usa como referencia a indicadores clave de desempeño.
+
+\item[Documento de Requerimientos del Sistema (SRS)]
+Documento que deja por escrito el alcance aprobado, reglas de negocio, preguntas resueltas, entregables y criterios de aceptación antes de iniciar o cerrar una cotización definitiva.
+
+\item[Software como un Servicio]
+Modelo donde el software se consume como servicio alojado y administrado por un proveedor, en lugar de operarse completamente en infraestructura propia.
+
+\item[RESICO]
+Régimen fiscal simplificado utilizado por algunas razones fiscales vinculadas a la operación comercial. En esta propuesta se contempla como parte de la lógica multiempresa y de asignación fiscal.
+\end{description}
+
+\section{Condiciones comerciales y marco de trabajo}
+
+\begin{tabularx}{\textwidth}{L{4.2cm}Y}
+\toprule
+\textbf{Concepto} & \textbf{Condición} \\
+\midrule
+Inversión del proyecto & \$178,000 MXN por honorarios de implementación. No incluye licencias Odoo, Odoo.sh, timbres Finkok ni otros costos de proveedores externos. \\
+IVA & No se cobrará IVA. \\
+Duración comprometida & 90 días naturales. \\
+Bolsa de servicios & Hasta 190 horas para implementación, configuración, personalización, pruebas y capacitación. \\
+Condición de arranque & Anticipo para arranque formal, asignación de equipo y planeación de trabajo. \\
+Alojamiento & Se usará Odoo.sh. Según la cotización revisada, el plan anual visible asciende a \$32,600.64 MXN con IVA incluido. También puede contratarse de manera mensual, considerando que el descuento promocional aplicaría únicamente al primer mes. \\
+Timbrado CFDI & Configuración del microservicio de Finkok para facturar desde Odoo. Para 6,000 CFDI al año, con una distribución de hasta 500 mensuales, los timbres Finkok se estiman en aproximadamente \$2,088 MXN anuales con IVA incluido, por confirmar con proveedor. \\
+Alcance móvil & Vistas de los portales web progresivos por rol para gerencia, subgerencia, atención a clientes y almacenistas; portal básico de distribuidores para solicitudes y definición fiscal; app Android para choferes instalada mediante archivo instalable. \\
+Subdominios & Se crearán subdominios para los portales web progresivos y portales operativos requeridos. \\
+Vigencia comercial & 15 días naturales, salvo actualización expresa de alcance o condiciones. \\
+Enfoque de ejecución & Priorización por entregables funcionales y control estricto de alcance. \\
+\bottomrule
+\end{tabularx}
+
+\begin{summarybox}
+La inversión de honorarios del proyecto queda en \$178,000 MXN sin licencias ni timbres Finkok. El proyecto deberá administrarse por prioridades, entregables funcionales y control formal de cambios, evitando desarrollos innecesarios o sobreingeniería.
+\end{summarybox}
+
+\subsection{Propuesta de pago}
+
+\begin{tabularx}{\textwidth}{L{4.2cm}Y}
+\toprule
+\textbf{Hito} & \textbf{Monto y distribución} \\
+\midrule
+Arranque & \$71,200 MXN, correspondiente al 40\% de anticipo para iniciar formalmente el proyecto, asignar equipo, preparar Odoo.sh y comenzar el Documento de Requerimientos del Sistema (SRS). \\
+Medio proyecto & \$53,400 MXN, correspondiente al 30\% a medio proyecto, contra avance funcional validado y entregables intermedios acordados. \\
+Cierre del proyecto & \$53,400 MXN, correspondiente al 30\% contra liquidación, cierre del proyecto, pruebas finales, capacitación y salida productiva. \\
+\bottomrule
+\end{tabularx}
+
+\begin{summarybox}
+Los montos anteriores corresponden únicamente a honorarios de implementación por \$178,000 MXN. Licencias Odoo, Odoo.sh, timbres Finkok, impuestos de proveedores externos y cualquier servicio externo no forman parte de estos honorarios.
+\end{summarybox}
+
+\subsection{Alineación competitiva}
+
+\begin{tabularx}{\textwidth}{L{4.2cm}Y}
+\toprule
+\textbf{Condición requerida} & \textbf{Respuesta de la propuesta} \\
+\midrule
+Presupuesto máximo & Los honorarios de implementación se fijan en \$178,000 MXN para el proyecto. No se cobrará IVA sobre nuestros honorarios. \\
+Plazo de ejecución & El proyecto se estructura en 90 días naturales, con entregables por periodo y validación semanal. \\
+Bolsa de trabajo & La propuesta contempla hasta 190 horas de servicios profesionales, administradas por prioridad y entregables. \\
+Operación móvil & Se incluyen vistas de los portales web progresivos por rol para gerencia, subgerencia, atención a clientes y almacenistas; portal básico de distribuidores para solicitudes; choferes operarán mediante app Android instalada por archivo instalable. \\
+Alcance técnico & A diferencia de una configuración de Software como un Servicio estándar, la propuesta contempla Odoo.sh, configuración de timbrado CFDI mediante Finkok, módulos personalizados y capacidad de adaptar flujos reales de Vafri. \\
+Subdominios operativos & Se crearán subdominios para portales web progresivos y portales operativos. \\
+Control de alcance & Cualquier requerimiento adicional o cambio no previsto deberá documentarse, estimarse y aprobarse antes de ejecutarse. \\
+\bottomrule
+\end{tabularx}
+
+\section{Prospección económica por bloques}
+
+La siguiente matriz es una base de prospección para cotizar el proyecto por bloques. Los montos no sustituyen la cotización final; deberán ajustarse después de responder las preguntas de levantamiento, confirmar consumo de timbres, cerrar prioridades y aprobar el Documento de Requerimientos del Sistema (SRS).
+
+\begin{tabularx}{\textwidth}{L{4.0cm}L{3.2cm}Y}
+\toprule
+\textbf{Bloque} & \textbf{Precio mínimo} & \textbf{Incluye} \\
+\midrule
+Levantamiento y requerimientos & \$8,000 & Entrevistas, validación de procesos, matriz de alcance, decisiones pendientes, criterios de aceptación y Documento de Requerimientos del Sistema formal. \\
+Arquitectura y base técnica & \$8,000 & Repositorio, estructura de módulos, ambiente base, configuración inicial y preparación sobre Odoo.sh. \\
+Multiempresa y seguridad & \$16,000 & Configuración de 3 S.A. de C.V. y 6 RESICO, permisos, grupos, reglas de acceso y separación operativa por razón fiscal. \\
+Catálogos y migración base & \$8,000 & Catálogos de clientes, proveedores, tipos de crédito, tipos de pago, listas de precios e históricos a partir de enero de 2026. \\
+Ventas, cuentas por cobrar y cobranza & \$24,000 & Cotizaciones, pedidos, listas de precios, descuentos, cartera, saldos vencidos, registro de cobranza, reglas de crédito y cola fiscal de distribuidores. \\
+Inventario, almacenes e importaciones estándar & \$15,000 & Almacenes, ubicaciones, reglas, transferencias, inventario móvil e importaciones estándar según reglas confirmadas. \\
+Compras y cuentas por pagar & \$8,000 & Compras operativas, proveedores, vencimientos básicos y cuentas por pagar. \\
+Facturación CFDI con microservicio Finkok & \$10,000 & Configuración fiscal, certificados, conexión con microservicio Finkok, timbrado desde Odoo, XML/PDF y manejo de errores. \\
+Portales web progresivos y portal de distribuidores & \$43,000 & Cuatro puestos internos propuestos: gerencia, subgerencia, atención a clientes y almacenistas; más portal básico de distribuidores para solicitudes y definición fiscal. \\
+App Android para choferes & \$20,000 & App Android para choferes instalada mediante archivo instalable, conectada a rutas, ventas, cobros, entregas e inventario móvil. \\
+Tableros de control y reportes gerenciales & \$8,000 & Reportes de ventas, cobranza, inventario, compras, móviles e indicadores (KPI) definidos con gerencia. \\
+Pruebas, capacitación y salida productiva & \$10,000 & Pruebas integrales, correcciones, capacitación por rol, salida productiva y soporte inicial. \\
+\midrule
+\textbf{Total honorarios del proyecto} & \textbf{\$178,000} & \textbf{No incluye licencias Odoo, Odoo.sh, timbres Finkok ni costos de proveedores externos.} \\
+\bottomrule
+\end{tabularx}
+
+\subsection{Alojamiento Odoo.sh}
+
+\begin{tabularx}{\textwidth}{L{4.2cm}Y}
+\toprule
+\textbf{Concepto} & \textbf{Condición} \\
+\midrule
+Plataforma & Se usará Odoo.sh como plataforma de alojamiento, desarrollo, pruebas y despliegue. \\
+Contratación & Se considera contratación anual del plan Odoo.sh propuesto. Según la cotización revisada, el total anual visible es de \$32,600.64 MXN con IVA incluido. También puede contratarse de manera mensual, tomando en cuenta que cualquier descuento promocional aplicaría únicamente al primer mes. \\
+Impacto técnico & Odoo.sh favorece ambientes controlados, despliegues trazables, integración con repositorio, respaldos, instancia de pruebas y mantenimiento ordenado de módulos Odoo. \\
+\bottomrule
+\end{tabularx}
+
+\begin{summarybox}
+Los costos de Odoo.sh, licenciamiento Odoo, timbres Finkok, PAC o servicios de terceros son externos a los honorarios de implementación. Nuestros honorarios se cotizan sin IVA; proveedores externos pueden manejar sus propias condiciones fiscales.
+\end{summarybox}
+
+\subsection{Resumen económico referencial}
+
+\begin{tabularx}{\textwidth}{L{5.2cm}Y}
+\toprule
+\textbf{Concepto} & \textbf{Monto estimado} \\
+\midrule
+Honorarios de implementación & \$178,000.00 MXN \\
+Odoo.sh anual visible en cotización revisada & \$32,600.64 MXN con IVA incluido \\
+\textbf{Total honorarios + Odoo.sh} & \textbf{\$210,600.64 MXN, aproximadamente \$210,000 MXN} \\
+Timbres Finkok aproximados & \$2,088.00 MXN anuales con IVA incluido, por confirmar \\
+\textbf{Total referencial con Finkok} & \textbf{\$212,688.64 MXN, aproximadamente \$213,000 MXN} \\
+\bottomrule
+\end{tabularx}
+
+\begin{summarybox}
+Nota sobre excedentes Finkok: el esquema revisado considera \$150 MXN más IVA hasta 500 timbres mensuales. A partir del timbre 501, cada timbre adicional se cobra a \$0.30 MXN más IVA. Como referencia, si el consumo sube a 600 timbres mensuales, el costo mensual sería de \$180 MXN más IVA y el costo anual aproximado sería de \$2,505.60 MXN con IVA incluido.
+\end{summarybox}
+
+\section{Objetivo del proyecto}
+
+Implementar una solución Odoo personalizada que permita controlar los procesos principales de Vafri:
+
+\begin{tabularx}{\textwidth}{YYY}
+\textbullet\ Facturación CFDI & \textbullet\ Inventario central & \textbullet\ Inventario móvil \\
+\textbullet\ Ventas y cobranza & \textbullet\ Compras y cuentas por pagar & \textbullet\ Crédito comercial \\
+\textbullet\ Rutas y choferes & \textbullet\ Portales web progresivos + portal distribuidores + app Android & \textbullet\ Operación multiempresa \\
+\end{tabularx}
+
+El resultado esperado es un proyecto funcional y productivo, con operación validada por usuarios, capacitación por rol y salida controlada a producción.
+
+\section{Alcance funcional del proyecto}
+
+\subsection{Multiempresa}
+
+Se contempla operación multiempresa con \textbf{3 S.A. de C.V.} y \textbf{6 RESICO}, cruciales para la operación comercial de Vafri. La configuración deberá contemplar separación de documentos por razón fiscal, facturación por razón social, permisos por empresa y validación de si clientes, productos, listas de precios e inventario serán compartidos o separados.
+
+La lógica comercial deberá permitir asignar operaciones facturadas a la comercializadora correspondiente y operaciones no facturadas a la razón fiscal RESICO que aplique según semana y ruta en ejecución. Este punto es central para controlar inventario, documentación fiscal y continuidad de la operación por rutas.
+
+\subsection{Almacenes, inventario e importaciones estándar}
+
+La operación deberá contemplar almacenes centrales y almacenes móviles. La cantidad final de almacenes, ubicaciones y reglas deberá confirmarse con Vafri durante el levantamiento. Los almacenes móviles representan unidades, rutas o inventario asignado a choferes/vendedores.
+
+\begin{tabularx}{\textwidth}{L{4.2cm}Y}
+\toprule
+\textbf{Flujo} & \textbf{Uso esperado} \\
+\midrule
+Central a móvil a cliente & Se carga producto desde almacén central, el chofer recibe producto en su móvil y el inventario se descuenta desde la unidad al vender o entregar. \\
+Central a cliente & Venta directa, entrega directa o envío por paquetería. \\
+Central a distribuidor & Venta o transferencia a distribuidor con descuento desde almacén central. \\
+\bottomrule
+\end{tabularx}
+
+Para el proyecto se propone confirmar el proceso de entrada de inventario en tres momentos: recepción física del producto, validación o conteo y disponibilidad para venta. Las salidas de inventario se proponen en un flujo simple para mantener velocidad operativa. Las importaciones estándar dentro de Odoo quedan sujetas a confirmar pedimentos, tipo de cambio, reglas de costeo, gastos asociados y nivel de prorrateo requerido.
+
+\subsection{Ventas, cuentas por cobrar y cobranza}
+
+La solución deberá permitir cotizaciones, pedidos, confirmación de pedidos, generación de entregas y generación de facturas. También deberá soportar listas de precios por región, descuentos individuales por cliente, cuentas por cobrar, saldos vencidos, seguimiento de cobranza y registro de cobros.
+
+\subsubsection*{Cola fiscal para distribuidores}
+
+Los distribuidores que son clientes de Vafri deberán contar con un minialmacén o almacén lógico temporal en donde se acumulará el material de sus solicitudes generadas al almacén general. Este almacén funcionará como una cola fiscal de productos pendientes de documentar y cobrar.
+
+Cada distribuidor deberá confirmar a cuál de sus registros fiscales desea que le sea documentado el material de sus órdenes de compra. Dicho material permanecerá dentro de un almacén lógico temporal por región de distribución hasta que sea documentado. El inventario no se descontará de forma definitiva hasta que se confirme a qué razón social será asignado.
+
+Las solicitudes de almacén pendientes deberán procesarse bajo una regla FIFO: primero se resolverán las órdenes acumuladas de semanas anteriores y después las órdenes nuevas. Los distribuidores podrán cambiar la razón social de destino hasta el horario límite definido por Vafri, a más tardar los días viernes de cada semana. Después del corte, la asignación quedará bloqueada para efectos de operación, inventario, cobranza y timbrado.
+
+Si un distribuidor no selecciona razón social o no confirma si requiere factura, sus notas permanecerán en cola hasta que el equipo de Vafri resuelva la confirmación por teléfono con el distribuidor.
+
+\begin{summarybox}
+Dentro del proyecto se contempla un portal para distribuidores enfocado en solicitudes y definición fiscal: cada distribuidor podrá revisar sus solicitudes pendientes y seleccionar la razón social a la que desea asignarlas. En este flujo, ``segmento'' se entenderá como la razón social de destino para la operación.
+
+Como etapa posterior, se podrá desarrollar una plataforma de distribuidores más amplia, equivalente al sistema operativo planteado para Vafri, pero adaptada para que cada distribuidor gestione sus propias rutas, clientes individuales, inventario, solicitudes y documentación.
+\end{summarybox}
+
+\subsubsection*{Reglas comerciales revisadas}
+
+\begin{itemize}
+  \item La operación iniciará con las primeras 3 rutas propias; posteriormente podrán desarrollarse rutas de distribuidores.
+  \item El crédito comercial normalmente será de 30 días calendario, sujeto a un mínimo de 3 compras previas.
+  \item La línea de crédito se calculará con base en el promedio de las primeras 3 compras.
+  \item La lista de precios será por región y cada cliente podrá tener un descuento individual.
+  \item Si un cliente se atrasa, se le retira el descuento y no se le podrá vender si mantiene un adeudo mayor al 60\% del documento correspondiente.
+  \item El semáforo de cobranza será: 0--30 días verde, 30--60 días amarillo y más de 60 días rojo con bloqueo de venta.
+  \item El vendedor tendrá un descuento máximo autorizado de doble 10\%.
+  \item El vendedor solicitará el alta o apertura del cliente y será responsable de llenar la información requerida.
+  \item Corporativo podrá habilitar 30 días adicionales de crédito; los días de crédito se contarán como días calendario.
+\end{itemize}
+
+\subsection{Compras y cuentas por pagar}
+
+El proyecto deberá contemplar compras operativas, proveedores, cuentas por pagar y vencimientos básicos. Se deberá confirmar si las condiciones de pago son siempre a 30 días o si existen reglas por proveedor, tipo de compra, importación, crédito o negociación específica.
+
+\subsection{Facturación CFDI}
+
+La facturación electrónica se realizará desde Odoo utilizando el microservicio de Finkok para timbrado CFDI. Para efectos de estimación se contemplan 6,000 CFDI durante el primer año, distribuidos en hasta 500 CFDI mensuales. Bajo ese supuesto, el costo aproximado de timbres es de \$2,088 MXN anuales con IVA incluido, por confirmar con proveedor. Si se exceden los 500 timbres mensuales, Finkok cobra \$0.30 MXN más IVA por cada timbre adicional. Se deberán configurar datos fiscales de empresas y clientes, certificados, régimen fiscal, uso CFDI, método de pago, forma de pago, descarga de XML/PDF y manejo de errores de timbrado.
+
+Los documentos fiscales y operativos considerados para el proyecto son facturas a clientes, notas de crédito, complementos de pago y carta porte cuando aplique. Para importaciones, las listas de empaque (packing lists) y facturas comerciales (invoice) serán documentos importantes por su relación con pedimentos y validación de costos.
+
+\subsection{Atención a clientes, almacenistas y choferes}
+
+\begin{tabularx}{\textwidth}{L{3.6cm}Y}
+\toprule
+\textbf{Rol} & \textbf{Capacidades esperadas} \\
+\midrule
+Atención a clientes & Buscar cliente, consultar historial, precios, inventario disponible, estado de pedidos, entregas y datos fiscales. \\
+Almacenista & Procesar recepciones, salidas, transferencias, consultas de inventario y movimientos por almacén. \\
+Chofer / vendedor móvil & Ver ruta, clientes asignados, inventario móvil, confirmar recepción, registrar venta, registrar cobros y confirmar entrega desde app Android instalada mediante archivo instalable. \\
+\bottomrule
+\end{tabularx}
+
+El alcance móvil se divide en tres frentes: vistas de los portales web progresivos para gerencia, subgerencia, atención a clientes y almacenistas; portal básico de distribuidores para solicitudes y definición fiscal; y app Android para choferes, instalada mediante archivo instalable. Se deberá confirmar si el sistema de servicio actual es de código abierto, si puede integrarse o si solo debe considerarse como referencia funcional.
+
+\subsection{Tableros de control}
+
+Gerencia y subgerencia deberán contar con indicadores (KPI) básicos para operación diaria: ventas, cobranza, cuentas por cobrar, facturación, pedidos pendientes, entregas pendientes, inventario valorizado, existencias bajas, productos más vendidos, ventas por móvil y cuentas por pagar. La propuesta final de reportes deberá definirse con base en los datos importantes que Vafri necesita revisar para dirigir la operación.
+
+\section{Arquitectura técnica propuesta}
+
+\subsection{Plataforma}
+
+La solución deberá desarrollarse sobre \textbf{Odoo Enterprise} y alojarse en \textbf{Odoo.sh}. Esta decisión permite operar con ambientes controlados, despliegues trazables, integración con repositorio, respaldos y mantenimiento más ordenado de módulos personalizados.
+
+\subsection{Alojamiento Odoo.sh}
+
+\begin{tabularx}{\textwidth}{L{4.2cm}Y}
+\toprule
+\textbf{Concepto} & \textbf{Descripción} \\
+\midrule
+Plan propuesto & Se considera contratación anual del plan Odoo.sh propuesto. También puede contratarse de manera mensual; en ese caso, cualquier descuento promocional aplicaría únicamente al primer mes. \\
+Alcance técnico & Odoo.sh será la base para desarrollo, instancia de pruebas, producción, respaldos, despliegues y administración técnica de módulos personalizados. \\
+\bottomrule
+\end{tabularx}
+
+\begin{summarybox}
+El alojamiento en Odoo.sh queda como decisión del proyecto. La cotización visible revisada muestra subtotal de \$28,104.00 MXN, IVA de \$4,496.64 MXN y total anual de \$32,600.64 MXN. Este importe no forma parte de los \$178,000 MXN de honorarios de implementación.
+\end{summarybox}
+
+\subsection{Servicios anuales considerados}
+
+\begin{tabularx}{\textwidth}{L{4.2cm}Y}
+\toprule
+\textbf{Servicio} & \textbf{Condición considerada} \\
+\midrule
+Timbrado CFDI & Uso del microservicio de Finkok para facturar desde Odoo. Para 6,000 CFDI al año, con una distribución de hasta 500 mensuales, los timbres se estiman en aproximadamente \$2,088 MXN anuales con IVA incluido, por confirmar con proveedor. Los timbres adicionales a partir del 501 mensual se cotizan a \$0.30 MXN más IVA por timbre. \\
+Subdominios operativos & Creación de subdominios para portales web progresivos y portales operativos requeridos en el proyecto. \\
+\bottomrule
+\end{tabularx}
+
+\subsection{Ambientes}
+
+\begin{tabularx}{\textwidth}{L{3.6cm}Y}
+\toprule
+\textbf{Ambiente} & \textbf{Propósito} \\
+\midrule
+Desarrollo & Construcción y pruebas técnicas de módulos y configuración. \\
+Instancia de pruebas & Validación funcional con usuarios y datos de prueba. \\
+Producción & Operación productiva validada. No se deberán hacer cambios directos sin pruebas previas. \\
+\bottomrule
+\end{tabularx}
+
+\subsection{Módulos personalizados probables}
+
+\begin{summarybox}
+\texttt{/custom\_addons}\\
+\hspace*{0.6cm}\texttt{/vafri\_base}\\
+\hspace*{0.6cm}\texttt{/vafri\_inventory\_mobile}\\
+\hspace*{0.6cm}\texttt{/vafri\_sales\_flow}\\
+\hspace*{0.6cm}\texttt{/vafri\_tableros\_control}\\
+\hspace*{0.6cm}\texttt{/vafri\_driver\_portal}\\
+\hspace*{0.6cm}\texttt{/vafri\_security}
+\end{summarybox}
+
+La estructura final podrá ajustarse después de revisar el alcance confirmado, módulos requeridos, versión objetivo de Odoo y dependencias instaladas.
+
+\subsection{Portales web progresivos, portal de distribuidores y app Android}
+
+El proyecto considera vistas de los portales web progresivos por rol para gerencia, subgerencia, atención a clientes y almacenistas. Estas vistas deberán cubrir consulta operativa, captura controlada, tableros de control, flujo de almacén y atención de clientes según permisos. También se contempla un portal básico de distribuidores para consultar solicitudes pendientes y definir la razón social de destino dentro del flujo de cola fiscal.
+
+Para choferes se contempla una app Android nativa instalada mediante archivo instalable. El alcance deberá especificarse durante el levantamiento: roles, pantallas, acciones permitidas, operación en línea, comportamiento esperado ante mala conexión, datos visibles por usuario, registro de cobros, firma electrónica y evaluación de impresión térmica para ruta.
+
+\subsection{Principios de desarrollo}
+
+\begin{itemize}
+  \item No modificar el código base de Odoo.
+  \item Priorizar configuración estándar antes que desarrollo personalizado.
+  \item Crear módulos personalizados solo cuando exista una necesidad clara.
+  \item Mantener herencias limpias, vistas XML simples y seguridad por grupos.
+  \item Evitar duplicar funcionalidad estándar de Odoo.
+  \item Mantener compatibilidad con la arquitectura de alojamiento seleccionada y facilitar actualizaciones futuras.
+\end{itemize}
+
+\section{Cronograma de implementación}
+
+El siguiente cronograma es preliminar. La secuencia final deberá confirmarse después de responder las preguntas de levantamiento y cerrar formalmente el Documento de Requerimientos del Sistema (SRS) del proyecto.
+
+\begin{tabularx}{\textwidth}{L{2.5cm}L{4.2cm}Y}
+\toprule
+\textbf{Periodo} & \textbf{Bloque de trabajo} & \textbf{Entregables principales} \\
+\midrule
+Días 1--10 & Análisis y preparación & Alcance validado, backlog inicial, plan de implementación y riesgos identificados. \\
+Días 11--25 & Alojamiento, base técnica y multiempresa & Decisión de alojamiento ejecutada, ambiente base listo, empresas configuradas, repositorio funcional y primer módulo base instalado. \\
+Días 26--40 & Inventario, almacenes y catálogo & Inventario base funcional, almacenes centrales y móviles configurados, catálogo base depurado. \\
+Días 41--55 & Ventas, compras y facturación & Flujo de venta funcional, cuentas por cobrar, compras básicas, cuentas por pagar, timbrado CFDI y listas de precios. \\
+Días 56--70 & Inventario móvil, rutas, portales web progresivos, portal de distribuidores y Android & Flujo móvil funcional, inventario asignado por chofer, vistas de los portales web progresivos por rol, portal básico de distribuidores, app Android mediante archivo instalable, venta y entrega desde móvil. \\
+Días 71--80 & Pantallas operativas y tableros de control & Tablero gerencial, tablero subgerencial, pantallas operativas principales y reportes de seguimiento. \\
+Días 81--90 & Pruebas, capacitación y salida & Pruebas integrales, usuarios capacitados, validación de portales web progresivos y app Android, salida productiva y soporte inicial. \\
+\bottomrule
+\end{tabularx}
+
+\section{Mantenimiento posterior a los 90 días}
+
+Al finalizar el proyecto deberá definirse un esquema de mantenimiento para soporte, mejoras menores, estabilización operativa y evolución controlada del ERP. Este mantenimiento no forma parte de la implementación inicial de 90 días; se propone como decisión comercial y operativa posterior a la salida productiva.
+
+\begin{tabularx}{\textwidth}{L{4.2cm}Y}
+\toprule
+\textbf{Modelo} & \textbf{Decisión pendiente} \\
+\midrule
+Bolsa de horas mensual & Definir una bolsa mensual para soporte, ajustes menores, mejoras, acompañamiento operativo, revisión de incidencias y evolución funcional. Deberá acordarse número de horas, vigencia, prioridad de atención y reglas para horas no utilizadas. \\
+Días HO / Office & Definir si el soporte posterior se realizará remoto, presencial o mixto. También deberá acordarse cuántos días al mes serán Home Office, cuántos días serán en oficina y qué tipo de actividades justifican presencia física. \\
+Soporte correctivo & Definir tiempos de respuesta, canal de atención, clasificación de incidencias y responsabilidades entre usuario funcional, administrador interno y equipo técnico. \\
+Mejoras evolutivas & Definir si nuevas funcionalidades, reportes, integraciones o cambios de proceso se atenderán con la bolsa mensual o mediante cotizaciones separadas. \\
+\bottomrule
+\end{tabularx}
+
+\section{Prioridades}
+
+\begin{tabularx}{\textwidth}{L{3.2cm}Y}
+\toprule
+\textbf{Nivel} & \textbf{Elementos} \\
+\midrule
+Alta & Odoo.sh, multiempresa, facturación CFDI mediante microservicio Finkok, inventario, almacenes centrales, almacenes móviles, ventas, cuentas por cobrar, cobranza, compras básicas, cuentas por pagar, listas de precios, descuentos, cola fiscal de distribuidores, portal básico de distribuidores, flujo chofer básico, vistas de los portales web progresivos por rol, app Android para choferes mediante archivo instalable, tablero gerencial, pantalla almacenista, capacitación y salida productiva. \\
+Media & Tablero subgerencial, pantalla de atención a clientes, reportes adicionales, mejoras visuales, filtros avanzados y control más detallado de inventario móvil. \\
+\bottomrule
+\end{tabularx}
+
+\section{Puntos por confirmar en levantamiento}
+
+Antes de cerrar el plan detallado de implementación se deberán confirmar los siguientes puntos funcionales y técnicos. Estas respuestas permitirán ajustar prioridades, validar reglas de negocio y evitar asumir procesos que no correspondan a la operación real de Vafri.
+
+\begin{tabularx}{\textwidth}{L{3.8cm}Y}
+\toprule
+\textbf{Área} & \textbf{Preguntas clave} \\
+\midrule
+Ventas, cuentas por cobrar y cobranza & ¿Cómo registran cobranza actualmente? ¿Qué estados de cartera necesitan? ¿Qué reglas aplican para crédito, vencimientos, pagos parciales, descuentos y cobranza en ruta? ¿Cómo se validará el semáforo 0--30, 30--60 y más de 60 días? \\
+Cola fiscal de distribuidores & ¿Qué regiones de distribución requieren almacén lógico temporal? ¿Cuál será el horario límite del viernes para cambiar razón social? ¿Quién resuelve por teléfono las notas que queden sin razón social o sin confirmación de factura? \\
+Inventarios e importaciones estándar & ¿Cuántos almacenes operan realmente? ¿Qué reglas de almacén aplican? ¿Cómo se manejan importaciones, pedimentos, tipo de cambio, gastos y prorrateo de costos? \\
+Rutas y operación móvil & ¿El sistema de servicio actual es de código abierto o integrable? ¿Debe agregarse algo de ese sistema al alcance? ¿Qué procesos deben resolverse en los portales web progresivos para roles internos, cuáles en el portal básico de distribuidores y cuáles en la app Android mediante archivo instalable para choferes? \\
+Compras y cuentas por pagar & ¿Las condiciones de pago son siempre a 30 días? ¿Existen reglas distintas por proveedor, tipo de compra, importación o negociación? \\
+Contabilidad y timbrado & ¿Cuál será la modalidad de consumo del microservicio de Finkok? ¿Se confirma el consumo estimado de 6,000 CFDI al año, con hasta 500 mensuales? ¿Qué certificados y datos fiscales deben configurarse? ¿Qué pólizas o reportes contables son indispensables para el proyecto? \\
+Comisiones & ¿Cómo funcionan las reglas de comisiones? ¿Aplican por vendedor, ruta, producto, margen, cobranza, meta o factura pagada? \\
+Reportes gerenciales & ¿Qué necesita saber gerencia cada día, semana y mes? ¿Cuáles son los datos importantes para dirigir ventas, rutas, cobranza, inventario, compras y rentabilidad? \\
+Alojamiento & ¿Qué plan Odoo.sh se contratará de forma anual? Si se decide contratar mensual, ¿quién validará que el descuento promocional solo aplica el primer mes? \\
+Mantenimiento posterior & ¿Qué bolsa de horas mensual se contratará después de los 90 días? ¿Cuántos días serán remotos y cuántos presenciales? ¿Qué tiempos de respuesta y canal de soporte se esperan? \\
+Multiempresa & Confirmar las 3 S.A. de C.V. y 6 RESICO que operarán en el ERP, qué documentos, usuarios, almacenes, facturas y reportes se separan por razón fiscal. \\
+\bottomrule
+\end{tabularx}
+
+\section{Supuestos del proyecto}
+
+\begin{itemize}
+  \item El cliente entregará accesos necesarios para Odoo y repositorio.
+  \item El uso del microservicio de Finkok se configurará dentro del proyecto; los timbres se estiman en aproximadamente \$2,088 MXN anuales con IVA incluido para 6,000 CFDI al año, con hasta 500 mensuales, por confirmar con proveedor. El cliente entregará la información fiscal y certificados requeridos.
+  \item La migración histórica considerada inicia a partir de enero de 2026.
+  \item El cliente entregará catálogo de productos e inventario inicial.
+  \item El cliente validará flujos de almacén, listas de precios, zonas y descuentos.
+  \item El cliente definirá usuarios responsables por rol.
+  \item El cliente estará disponible para pruebas semanales.
+  \item El proyecto se ejecutará con alcance controlado y validación semanal.
+\end{itemize}
+
+\section{Criterios de aceptación}
+
+\begin{tabularx}{\textwidth}{L{2.2cm}Y}
+\toprule
+\textbf{Código} & \textbf{Criterio} \\
+\midrule
+CA-01 & El sistema permite operar con las razones sociales confirmadas para el proyecto. \\
+CA-02 & El sistema tiene configurados los almacenes centrales, móviles y reglas de almacén validados durante levantamiento. \\
+CA-03 & El sistema permite recepciones, salidas, transferencias y consulta de existencias. \\
+CA-04 & El chofer puede consultar inventario asignado a su móvil. \\
+CA-05 & El sistema permite crear pedidos de venta y descontar inventario correspondiente. \\
+CA-06 & El sistema respeta listas de precios por cliente o zona. \\
+CA-07 & El sistema permite aplicar descuentos por cliente según configuración. \\
+CA-08 & El sistema permite emitir CFDI desde Odoo mediante el microservicio de Finkok. \\
+CA-09 & Gerencia puede consultar indicadores básicos de ventas, cobranza, inventario, compras y facturación. \\
+CA-10 & El almacenista puede procesar entradas, salidas y transferencias. \\
+CA-11 & El chofer puede registrar venta o entrega desde la app Android instalada mediante archivo instalable. \\
+CA-12 & Los usuarios solo ven y operan lo que corresponde a su rol. \\
+CA-13 & El sistema permite registrar compras básicas y cuentas por pagar según alcance validado. \\
+CA-14 & El sistema queda listo para operación productiva al final de los 90 días. \\
+\bottomrule
+\end{tabularx}
+
+\section{Definición de terminado}
+
+Una tarea se considerará terminada cuando cumpla las siguientes condiciones:
+
+\begin{itemize}
+  \item El código instala y actualiza sin errores.
+  \item Las vistas cargan sin errores XML.
+  \item Los permisos funcionan de acuerdo con el rol.
+  \item El flujo fue probado con datos de ejemplo.
+  \item No rompe funcionalidades estándar.
+  \item No modifica el código base de Odoo.
+  \item Está documentado lo mínimo necesario.
+  \item Está listo para validarse en la instancia de pruebas.
+  \item El usuario funcional puede validar el caso.
+\end{itemize}
+
+\section{Riesgos y control de alcance}
+
+\begin{accentbox}
+El principal riesgo del proyecto es expandir el alcance con funcionalidades avanzadas antes de estabilizar la operación base. Cualquier desviación deberá documentarse como cambio de alcance, evaluando impacto en tiempo, costo y fecha de salida.
+\end{accentbox}
+
+Las decisiones técnicas deberán favorecer estabilidad, mantenibilidad y operación real. Los módulos personalizados deberán usarse para resolver necesidades específicas de Vafri, no para reemplazar capacidades estándar de Odoo que ya cubren el proceso.
+
+\section{Cierre}
+
+Esta propuesta define un proyecto orientado a productividad: multiempresa, inventario, ventas, cobranza, compras, facturación, operación móvil mediante portales web progresivos por rol, portal básico de distribuidores y app Android instalada mediante archivo instalable para choferes. El éxito del proyecto dependerá de mantener prioridades claras, validar semanalmente con usuarios y evitar construir funcionalidades fuera del alcance aprobado.
+
+\vspace{0.5cm}
+\begin{summarybox}
+\textbf{Resultado esperado:} Vafri operando en Odoo con flujos centrales funcionales, usuarios capacitados, facturación CFDI mediante microservicio Finkok, inventario central/móvil bajo control, cuentas por cobrar y cuentas por pagar configuradas, vistas de los portales web progresivos por rol, portal básico de distribuidores y app Android para choferes instalada mediante archivo instalable dentro del periodo comprometido de 90 días.
+\end{summarybox}
+
+\end{document}
