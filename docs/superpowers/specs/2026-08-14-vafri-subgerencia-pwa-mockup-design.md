@@ -1,6 +1,6 @@
 # Vafri Subgerencia — Diseño del mockup navegable PWA
 
-**Fecha:** 2026-08-14  
+**Fecha:** 2026-08-14
 **Estado:** Aprobado para implementación
 
 ## Objetivo
