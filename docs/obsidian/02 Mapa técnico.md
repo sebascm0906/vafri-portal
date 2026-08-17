@@ -24,6 +24,7 @@ flowchart TD
 
 - Odoo Enterprise / Odoo.sh y sus módulos son la fuente de verdad para la operación.
 - La entidad operativa técnica neutral de almacén conserva el modelo estándar: no se elimina la compañía de `stock.warehouse`.
+- El alcance de **3 S.A. de C.V. y 6 RESICO** queda **a confirmar/configurar** dentro de la configuración multiempresa.
 - Los PWA internos operan **en línea** y no usan cola local; Android Ruta puede usar una **cola local** ante desconexión.
 - Las acciones de reportes y exportación de Gerencia y Subgerencia son **demostrativas** en los mockups; no integran archivos ni red productiva.
 

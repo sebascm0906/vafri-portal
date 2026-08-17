@@ -14,6 +14,20 @@ const entryNotes = [
   '99 Fuentes/Índice de fuentes.md',
 ];
 const entryNoteNames = new Set(entryNotes.map((note) => note.replace(/\.md$/, '')));
+const futureExecutiveTargets = [
+  '05 Proyecto comercial/Fases y entregables',
+  '05 Proyecto comercial/Riesgos y pendientes',
+  '06 Decisiones/Registro de decisiones',
+  '05 Proyecto comercial/Cotización y pagos',
+  '05 Proyecto comercial/Alcance, supuestos y exclusiones',
+  '03 Portales/Ruta y vendedor',
+  '03 Portales/Almacén',
+  '03 Portales/Atención a clientes',
+  '03 Portales/Contabilidad',
+  '03 Portales/Gerencia',
+  '03 Portales/Subgerencia',
+  '03 Portales/Distribuidores',
+];
 
 const sourceInventory = [
   'propuesta_vafri_odoo.tex',
@@ -112,6 +126,27 @@ test('maps preserve required executive and technical context', async () => {
   assert.match(technical, /neutral.*stock\.warehouse|stock\.warehouse.*neutral/i);
   assert.match(technical, /PWA.*en línea.*Android.*cola local|Android.*cola local.*PWA.*en línea/i);
   assert.match(technical, /acciones.*reporte.*demostrativas|reporte.*solo.*demostraci[oó]n/i);
+  assert.match(technical, /3 S\.A\. de C\.V\. y 6 RESICO.*a confirmar\/configurar/i);
+});
+
+test('executive map lists only labeled future destinations and approved portal statuses', async () => {
+  const executive = await readVault('01 Mapa ejecutivo.md');
+  const futureTargets = wikiTargets(executive)
+    .filter((target) => target !== '99 Fuentes/Índice de fuentes');
+
+  assert.deepEqual(futureTargets, futureExecutiveTargets);
+  for (const target of futureExecutiveTargets) {
+    const escapedTarget = target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    assert.match(executive, new RegExp(`Próximamente documentado[^\\n]*\\[\\[${escapedTarget}(?:\\]\\]|\\|)`));
+  }
+
+  assert.match(executive, /Ruta y vendedor.*Mockup implementado.*diseño aprobado/i);
+  assert.match(executive, /Almacén.*Mockup implementado.*diseño aprobado/i);
+  assert.match(executive, /Atención a clientes.*Mockup implementado.*diseño aprobado/i);
+  assert.match(executive, /Contabilidad.*Mockup implementado.*pendiente de revisión documental/i);
+  assert.match(executive, /Gerencia.*Mockup implementado.*pendiente de revisión documental/i);
+  assert.match(executive, /Subgerencia.*Mockup implementado.*diseño aprobado para implementación.*solo lectura/i);
+  assert.match(executive, /Distribuidores.*alcance comercial definido.*mockup pendiente/i);
 });
 
 test('source index lists the exact current source inventory', async () => {

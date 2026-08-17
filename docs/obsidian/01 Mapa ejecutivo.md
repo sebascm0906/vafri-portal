@@ -22,7 +22,15 @@ flowchart TD
 
 ## Portales y estado
 
-Los mockups de Ruta y vendedor, Almacén, Atención a clientes, Contabilidad, Gerencia y Subgerencia existen como referencias interactivas. El portal de Distribuidores tiene alcance comercial definido, pero su mockup sigue pendiente.
+| Portal | Estado actual |
+| --- | --- |
+| Ruta y vendedor | Mockup implementado; diseño aprobado por el usuario. |
+| Almacén | Mockup implementado; diseño aprobado por el usuario. |
+| Atención a clientes | Mockup implementado; diseño aprobado por el usuario. |
+| Contabilidad | Mockup implementado; pendiente de revisión documental. |
+| Gerencia | Mockup implementado; pendiente de revisión documental. |
+| Subgerencia | Mockup implementado; diseño aprobado para implementación, solo lectura. |
+| Distribuidores | Alcance comercial definido; mockup pendiente. |
 
 ## Fases y prioridades
 
