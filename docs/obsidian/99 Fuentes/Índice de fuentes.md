@@ -37,3 +37,11 @@ La copia versionada [propuesta_vafri_odoo.tex](propuesta_vafri_odoo.tex) es la *
 - [Plan de la bóveda](../../superpowers/plans/2026-08-14-vafri-obsidian-vault.md)
 
 No se inventan activos de Distribuidores: actualmente no existe especificación, plan ni mockup de Distribuidores. Su contexto comercial se conserva en la propuesta versionada.
+
+## Notas de contexto de la bóveda
+
+- [[05 Proyecto comercial/Cotización y pagos]]
+- [[05 Proyecto comercial/Fases y entregables]]
+- [[05 Proyecto comercial/Alcance, supuestos y exclusiones]]
+- [[05 Proyecto comercial/Riesgos y pendientes]]
+- [[06 Decisiones/Registro de decisiones]]

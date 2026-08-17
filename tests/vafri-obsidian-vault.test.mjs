@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { access, readFile } from 'node:fs/promises';
+import { access, readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -13,13 +13,17 @@ const entryNotes = [
   '02 Mapa técnico.md',
   '99 Fuentes/Índice de fuentes.md',
 ];
-const entryNoteNames = new Set(entryNotes.map((note) => note.replace(/\.md$/, '')));
-const futureExecutiveTargets = [
-  '05 Proyecto comercial/Fases y entregables',
-  '05 Proyecto comercial/Riesgos y pendientes',
-  '06 Decisiones/Registro de decisiones',
-  '05 Proyecto comercial/Cotización y pagos',
-  '05 Proyecto comercial/Alcance, supuestos y exclusiones',
+const commercialNotes = [
+  '05 Proyecto comercial/Cotización y pagos.md',
+  '05 Proyecto comercial/Fases y entregables.md',
+  '05 Proyecto comercial/Alcance, supuestos y exclusiones.md',
+  '05 Proyecto comercial/Riesgos y pendientes.md',
+];
+const decisionNotes = [
+  '06 Decisiones/Registro de decisiones.md',
+];
+const decisionColumns = [
+  'Fecha', 'Decisión', 'Estado', 'Impacto', 'Fuente',
 ];
 const portalNotes = [
   '03 Portales/Ruta y vendedor.md',
@@ -37,6 +41,15 @@ const flowNotes = [
   '04 Flujos y reglas/Autorizaciones y auditoría.md',
   '04 Flujos y reglas/Conectividad y aplicaciones.md',
 ];
+const executiveTargets = [
+  '05 Proyecto comercial/Cotización y pagos',
+  '05 Proyecto comercial/Fases y entregables',
+  '05 Proyecto comercial/Alcance, supuestos y exclusiones',
+  ...portalNotes,
+  ...flowNotes,
+  '05 Proyecto comercial/Riesgos y pendientes',
+  '06 Decisiones/Registro de decisiones',
+].map((note) => note.replace(/\.md$/, ''));
 const technicalDomainTargets = [...flowNotes, ...portalNotes]
   .map((note) => note.replace(/\.md$/, ''));
 const portalHeadings = [
@@ -117,6 +130,17 @@ async function readVault(note) {
   return readFile(path.join(vaultRoot, note), 'utf8');
 }
 
+async function vaultMarkdownNotes(directory = vaultRoot, prefix = '') {
+  const entries = await readdir(directory, { withFileTypes: true });
+  const notes = [];
+  for (const entry of entries) {
+    const relative = path.join(prefix, entry.name);
+    if (entry.isDirectory()) notes.push(...await vaultMarkdownNotes(path.join(directory, entry.name), relative));
+    else if (entry.isFile() && entry.name.endsWith('.md')) notes.push(relative);
+  }
+  return notes;
+}
+
 function markdownTargets(content) {
   return [...content.matchAll(/(?<!!)\[[^\]]*\]\(([^)]+)\)/g)]
     .map((match) => match[1].trim().replace(/^<|>$/g, ''))
@@ -147,8 +171,9 @@ test('Obsidian vault has executable entry maps and source references', async () 
   assert.match(sourceIndex, /Última revisión: 2026-08-14/);
 });
 
-test('entry-source notes resolve their existing Markdown and wikilinks', async () => {
-  for (const note of entryNotes) {
+test('every Markdown and wikilink in the vault resolves', async () => {
+  const notes = await vaultMarkdownNotes();
+  for (const note of notes) {
     const content = await readVault(note);
     const noteDirectory = path.dirname(path.join(vaultRoot, note));
 
@@ -159,9 +184,8 @@ test('entry-source notes resolve their existing Markdown and wikilinks', async (
     }
 
     for (const target of wikiTargets(content)) {
-      if (!entryNoteNames.has(target)) continue;
       const candidate = path.join(vaultRoot, `${target}.md`);
-      await assert.doesNotReject(access(candidate), `${note} has broken entry-source wikilink: ${target}`);
+      await assert.doesNotReject(access(candidate), `${note} has broken wikilink: ${target}`);
     }
   }
 });
@@ -174,7 +198,7 @@ test('maps preserve required executive and technical context', async () => {
   for (const required of [
     '$178,000 MXN', '190 horas', '90 días', '40% / 30% / 30%',
     'Odoo.sh', 'Finkok', 'mockup', 'Fases', 'Prioridades',
-    'Riesgos', 'Supuestos', 'Pendiente', 'Próximamente documentado',
+    'Riesgos', 'Supuestos', 'Pendiente',
   ]) assert.match(executive, new RegExp(required.replace(/[.$]/g, '\\$&'), 'i'));
 
   for (const required of [
@@ -189,18 +213,11 @@ test('maps preserve required executive and technical context', async () => {
   assert.match(technical, /3 S\.A\. de C\.V\. y 6 RESICO.*a confirmar\/configurar/i);
 });
 
-test('executive map lists only labeled future destinations and approved portal statuses', async () => {
+test('executive map links to commercial details, every portal, every flow, risks, and decisions', async () => {
   const executive = await readVault('01 Mapa ejecutivo.md');
-  const futureTargets = wikiTargets(executive).filter((target) => {
-    const escapedTarget = target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    return new RegExp(`Próximamente documentado[^\\n]*\\[\\[${escapedTarget}(?:\\]\\]|\\|)`).test(executive);
-  });
-
-  assert.deepEqual(futureTargets, futureExecutiveTargets);
-  for (const target of futureExecutiveTargets) {
-    const escapedTarget = target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    assert.match(executive, new RegExp(`Próximamente documentado[^\\n]*\\[\\[${escapedTarget}(?:\\]\\]|\\|)`));
-  }
+  assert.deepEqual(wikiTargets(executive)
+    .filter((target) => executiveTargets.includes(target)).sort(), [...executiveTargets].sort());
+  assert.doesNotMatch(executive, /Próximamente documentado/);
 
   assert.match(executive, /Ruta y vendedor.*Mockup implementado.*diseño aprobado/i);
   assert.match(executive, /Almacén.*Mockup implementado.*diseño aprobado/i);
@@ -209,7 +226,46 @@ test('executive map lists only labeled future destinations and approved portal s
   assert.match(executive, /Gerencia.*Mockup implementado.*pendiente de revisión documental/i);
   assert.match(executive, /Subgerencia.*Mockup implementado.*diseño aprobado para implementación.*solo lectura/i);
   assert.match(executive, /Distribuidores.*alcance comercial definido.*mockup pendiente/i);
-  assert.doesNotMatch(executive, /Portales — `Próximamente documentado`/);
+});
+
+test('commercial notes preserve proposal values, scope boundaries, phases, and open items', async () => {
+  const [quote, phases, scope, risks] = await Promise.all(commercialNotes.map(readVault));
+
+  for (const required of [
+    '$178,000 MXN', '190 horas', '90 días', '40% / 30% / 30%',
+    '$32,600.64 MXN', 'IVA incluido', '$2,088 MXN', 'aproximad', 'confirm',
+  ]) assert.match(quote, new RegExp(required.replace(/[.$]/g, '\\$&'), 'i'));
+  assert.match(quote, /no incluye licencias Odoo.*Odoo\.sh.*timbres Finkok.*proveedores externos/i);
+
+  for (const range of ['Días 1–10', 'Días 11–25', 'Días 26–40', 'Días 41–55', 'Días 56–70', 'Días 71–80', 'Días 81–90']) {
+    assert.match(phases, new RegExp(range));
+  }
+  assert.match(scope, /Incluye/i);
+  assert.match(scope, /Excluye/i);
+  assert.match(scope, /Pendiente de confirmar/i);
+  for (const risk of ['alcance', 'datos fuente', 'fiscal', 'configur', 'report', 'mantenimiento']) {
+    assert.match(risks, new RegExp(risk, 'i'));
+  }
+});
+
+test('decision register records every confirmed design rule and preserves open questions', async () => {
+  const decisions = await readVault('06 Decisiones/Registro de decisiones.md');
+  assert.match(decisions, /^\| Fecha \| Decisión \| Estado \| Impacto \| Fuente \|$/m);
+  assert.match(decisions, /^\| --- \| --- \| --- \| --- \| --- \|$/m);
+  assert.deepEqual(decisionColumns, ['Fecha', 'Decisión', 'Estado', 'Impacto', 'Fuente']);
+  assert.match(decisions, /Odoo\.sh.*módulos personalizados/i);
+  assert.match(decisions, /entidad operativa.*neutral.*stock\.warehouse/i);
+  assert.match(decisions, /solicita factura.*Sociedad.*sin factura.*RESICO/i);
+  assert.match(decisions, /corrección.*motivo.*bitácora.*sin aprobación/i);
+  assert.match(decisions, /doble 10%.*19%.*vendedor/i);
+  assert.match(decisions, /tercera compra.*promedio/i);
+  assert.match(decisions, /0–29.*verde.*30–59.*amarillo.*60\+.*rojo.*bloquea/i);
+  assert.match(decisions, /acepta.*rechaza.*reconteo/i);
+  assert.match(decisions, /Subgerencia.*solo lectura.*demostrativ/i);
+  assert.match(decisions, /Android Ruta.*cola local.*PWA internos.*en línea.*sin cola local/i);
+  assert.match(decisions, /decisión.*implementación.*19%.*supersede.*propuesta/i);
+  assert.match(decisions, /decisiones.*implementación.*0–29.*30–59.*60\+.*supersede.*propuesta/i);
+  assert.match(decisions, /## Pendiente de confirmar/);
 });
 
 test('technical map links to every resolved portal and operational-flow note', async () => {
@@ -294,4 +350,7 @@ test('source index lists the exact current source inventory', async () => {
   assert.match(sourceIndex, /seis planes de portal/i);
   assert.match(sourceIndex, /seis mockups de portal/i);
   assert.match(sourceIndex, /Distribuidores.*no.*(especificación|plan|mockup)/i);
+  for (const target of [...commercialNotes, ...decisionNotes].map((note) => note.replace(/\.md$/, ''))) {
+    assert.ok(wikiTargets(sourceIndex).includes(target), `source index lacks ${target}`);
+  }
 });

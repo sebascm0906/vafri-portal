@@ -1,6 +1,6 @@
 # Mapa ejecutivo
 
-**Estado:** mapa de contexto; los portales ya tienen notas de detalle. Los destinos comerciales y de decisiones marcados como `Próximamente documentado` aún son stubs de navegación.
+**Estado:** mapa de contexto con enlaces resueltos a portales, flujos, contexto comercial y decisiones.
 
 ```mermaid
 flowchart TD
@@ -34,18 +34,19 @@ flowchart TD
 
 ## Fases y prioridades
 
-La prioridad es liberar operación funcional y productiva dentro de 90 días, con entregables por fase y control formal de alcance. El desglose por fases y prioridades queda `Próximamente documentado`: [[05 Proyecto comercial/Fases y entregables]].
+La prioridad es liberar operación funcional y productiva dentro de 90 días, con entregables por fase y control formal de alcance. Consulte [[05 Proyecto comercial/Fases y entregables]].
 
 ## Riesgos, supuestos y decisiones pendientes
 
-Riesgos principales: crecimiento no controlado de alcance, calidad de datos fuente, confirmación fiscal/Finkok y configuraciones de almacén. Supuestos y decisiones pendientes incluyen la confirmación de proveedores externos, configuración multiempresa y reportes finales. Detalle `Próximamente documentado`: [[05 Proyecto comercial/Riesgos y pendientes]] y [[06 Decisiones/Registro de decisiones]].
+Riesgos principales: crecimiento no controlado de alcance, calidad de datos fuente, confirmación fiscal/Finkok y configuraciones de almacén. Supuestos y decisiones pendientes incluyen la confirmación de proveedores externos, configuración multiempresa y reportes finales. Detalle: [[05 Proyecto comercial/Riesgos y pendientes]] y [[06 Decisiones/Registro de decisiones]].
 
 ## Destinos de detalle
 
-- Cotización y pagos — `Próximamente documentado`: [[05 Proyecto comercial/Cotización y pagos]]
-- Alcance y supuestos — `Próximamente documentado`: [[05 Proyecto comercial/Alcance, supuestos y exclusiones]]
+- Cotización y pagos — [[05 Proyecto comercial/Cotización y pagos]]
+- Alcance y supuestos — [[05 Proyecto comercial/Alcance, supuestos y exclusiones]]
 - Portales — [[03 Portales/Ruta y vendedor]], [[03 Portales/Almacén]], [[03 Portales/Atención a clientes]], [[03 Portales/Contabilidad]], [[03 Portales/Gerencia]], [[03 Portales/Subgerencia]], [[03 Portales/Distribuidores]]
+- Flujos y reglas — [[04 Flujos y reglas/Ventas, crédito y cobranza]], [[04 Flujos y reglas/Inventario, almacenes y cargas]], [[04 Flujos y reglas/Fiscal y multiempresa]], [[04 Flujos y reglas/Autorizaciones y auditoría]], [[04 Flujos y reglas/Conectividad y aplicaciones]]
 
 ## Cómo navegar
 
-Los portales enlazan a sus notas vigentes; los enlaces comerciales y de decisiones siguen siendo rutas previstas. Para cifras, condiciones y alcance comercial, consulte [[99 Fuentes/Índice de fuentes]].
+Los enlaces del mapa están resueltos a sus notas vigentes. Para cifras, condiciones y alcance comercial, consulte [[99 Fuentes/Índice de fuentes]].
