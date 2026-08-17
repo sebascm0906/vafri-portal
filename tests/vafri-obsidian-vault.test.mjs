@@ -28,6 +28,20 @@ const futureExecutiveTargets = [
   '03 Portales/Subgerencia',
   '03 Portales/Distribuidores',
 ];
+const futureTechnicalTargets = [
+  '04 Flujos y reglas/Ventas, crédito y cobranza',
+  '04 Flujos y reglas/Inventario, almacenes y cargas',
+  '04 Flujos y reglas/Fiscal y multiempresa',
+  '04 Flujos y reglas/Autorizaciones y auditoría',
+  '04 Flujos y reglas/Conectividad y aplicaciones',
+  '03 Portales/Ruta y vendedor',
+  '03 Portales/Almacén',
+  '03 Portales/Atención a clientes',
+  '03 Portales/Contabilidad',
+  '03 Portales/Gerencia',
+  '03 Portales/Subgerencia',
+  '03 Portales/Distribuidores',
+];
 
 const sourceInventory = [
   'propuesta_vafri_odoo.tex',
@@ -147,6 +161,18 @@ test('executive map lists only labeled future destinations and approved portal s
   assert.match(executive, /Gerencia.*Mockup implementado.*pendiente de revisión documental/i);
   assert.match(executive, /Subgerencia.*Mockup implementado.*diseño aprobado para implementación.*solo lectura/i);
   assert.match(executive, /Distribuidores.*alcance comercial definido.*mockup pendiente/i);
+});
+
+test('technical map lists only labeled future domain destinations', async () => {
+  const technical = await readVault('02 Mapa técnico.md');
+  const futureTargets = wikiTargets(technical)
+    .filter((target) => target !== '99 Fuentes/Índice de fuentes');
+
+  assert.deepEqual(futureTargets, futureTechnicalTargets);
+  for (const target of futureTechnicalTargets) {
+    const escapedTarget = target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    assert.match(technical, new RegExp(`Próximamente documentado[^\\n]*\\[\\[${escapedTarget}(?:\\]\\]|\\|)`));
+  }
 });
 
 test('source index lists the exact current source inventory', async () => {
