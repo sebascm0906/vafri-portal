@@ -236,7 +236,7 @@ Extend the vault test to parse both `.obsidian` JSON files and assert a plugin-f
 
 - [ ] **Step 2: Run the configuration test to verify it fails**
 
-Run: `node --test tests/vafri-obsidian-vault.test.mjs --test-name-pattern="configuración|Codex"`
+Run: `node --test --test-name-pattern="configuración|Codex" tests/vafri-obsidian-vault.test.mjs`
 
 Expected: FAIL because configuration, templates and guide do not exist.
 
@@ -260,6 +260,16 @@ Use only stable, shared configuration. Do not add `workspace.json`, themes, Sync
 ```
 
 `Decisión.md` must include Fecha/Decisión/Estado/Impacto/Fuente; `Sesión.md` must capture source, confirmed findings, pending items and follow-up. `Guía Codex.md` must provide concise, safe prompts plus the update protocol: update the affected domain first, then the decision register; preserve confirmed/pending distinction; link sources; run `node --test tests/vafri-obsidian-vault.test.mjs`.
+
+Write this exact vault `.gitignore` content and assert the three entries plus non-ignored shared assets in the test:
+
+```gitignore
+.obsidian/workspace*.json
+.obsidian/.trash/
+.DS_Store
+```
+
+`Guía Codex.md` must additionally state its edit boundary: for this workflow Codex edits only `docs/obsidian/`; the versioned proposal, portal specs/plans and mockups are read-only sources. It must require `git diff` plus vault tests before proposing completion.
 
 - [ ] **Step 4: Run configuration and full vault verification**
 
