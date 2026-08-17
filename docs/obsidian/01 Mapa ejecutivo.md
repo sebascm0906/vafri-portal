@@ -1,6 +1,6 @@
 # Mapa ejecutivo
 
-**Estado:** mapa inicial de contexto; los destinos marcados como `Próximamente documentado` son stubs de navegación para las siguientes notas de la bóveda.
+**Estado:** mapa de contexto; los portales ya tienen notas de detalle. Los destinos comerciales y de decisiones marcados como `Próximamente documentado` aún son stubs de navegación.
 
 ```mermaid
 flowchart TD
@@ -44,8 +44,8 @@ Riesgos principales: crecimiento no controlado de alcance, calidad de datos fuen
 
 - Cotización y pagos — `Próximamente documentado`: [[05 Proyecto comercial/Cotización y pagos]]
 - Alcance y supuestos — `Próximamente documentado`: [[05 Proyecto comercial/Alcance, supuestos y exclusiones]]
-- Portales — `Próximamente documentado`: [[03 Portales/Ruta y vendedor]], [[03 Portales/Almacén]], [[03 Portales/Atención a clientes]], [[03 Portales/Contabilidad]], [[03 Portales/Gerencia]], [[03 Portales/Subgerencia]], [[03 Portales/Distribuidores]]
+- Portales — [[03 Portales/Ruta y vendedor]], [[03 Portales/Almacén]], [[03 Portales/Atención a clientes]], [[03 Portales/Contabilidad]], [[03 Portales/Gerencia]], [[03 Portales/Subgerencia]], [[03 Portales/Distribuidores]]
 
 ## Cómo navegar
 
-Use los enlaces de detalle sólo como rutas previstas hasta que las notas indicadas dejen de ser stubs. Para cifras, condiciones y alcance comercial, consulte [[99 Fuentes/Índice de fuentes]].
+Los portales enlazan a sus notas vigentes; los enlaces comerciales y de decisiones siguen siendo rutas previstas. Para cifras, condiciones y alcance comercial, consulte [[99 Fuentes/Índice de fuentes]].

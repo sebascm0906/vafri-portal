@@ -20,27 +20,73 @@ const futureExecutiveTargets = [
   '06 Decisiones/Registro de decisiones',
   '05 Proyecto comercial/Cotización y pagos',
   '05 Proyecto comercial/Alcance, supuestos y exclusiones',
-  '03 Portales/Ruta y vendedor',
-  '03 Portales/Almacén',
-  '03 Portales/Atención a clientes',
-  '03 Portales/Contabilidad',
-  '03 Portales/Gerencia',
-  '03 Portales/Subgerencia',
-  '03 Portales/Distribuidores',
 ];
-const futureTechnicalTargets = [
-  '04 Flujos y reglas/Ventas, crédito y cobranza',
-  '04 Flujos y reglas/Inventario, almacenes y cargas',
-  '04 Flujos y reglas/Fiscal y multiempresa',
-  '04 Flujos y reglas/Autorizaciones y auditoría',
-  '04 Flujos y reglas/Conectividad y aplicaciones',
-  '03 Portales/Ruta y vendedor',
-  '03 Portales/Almacén',
-  '03 Portales/Atención a clientes',
-  '03 Portales/Contabilidad',
-  '03 Portales/Gerencia',
-  '03 Portales/Subgerencia',
-  '03 Portales/Distribuidores',
+const portalNotes = [
+  '03 Portales/Ruta y vendedor.md',
+  '03 Portales/Almacén.md',
+  '03 Portales/Atención a clientes.md',
+  '03 Portales/Contabilidad.md',
+  '03 Portales/Gerencia.md',
+  '03 Portales/Subgerencia.md',
+  '03 Portales/Distribuidores.md',
+];
+const flowNotes = [
+  '04 Flujos y reglas/Ventas, crédito y cobranza.md',
+  '04 Flujos y reglas/Inventario, almacenes y cargas.md',
+  '04 Flujos y reglas/Fiscal y multiempresa.md',
+  '04 Flujos y reglas/Autorizaciones y auditoría.md',
+  '04 Flujos y reglas/Conectividad y aplicaciones.md',
+];
+const technicalDomainTargets = [...flowNotes, ...portalNotes]
+  .map((note) => note.replace(/\.md$/, ''));
+const portalHeadings = [
+  'Propósito', 'Usuario', 'Acciones permitidas', 'Permisos y límites',
+  'Reglas relevantes', 'Conectividad', 'Estado y mockup',
+  'Especificación fuente', 'Dependencias', 'Referencia',
+];
+const implementedPortals = [
+  {
+    note: '03 Portales/Ruta y vendedor.md',
+    status: /Mockup implementado.*diseño aprobado/i,
+    spec: '../../superpowers/specs/2026-08-11-vafri-ruta-mockup-design.md',
+    plan: '../../superpowers/plans/2026-08-11-vafri-ruta-mockup.md',
+    mockup: '../../../mockups/vafri-ruta.html',
+  },
+  {
+    note: '03 Portales/Almacén.md',
+    status: /Mockup implementado.*diseño aprobado/i,
+    spec: '../../superpowers/specs/2026-08-12-vafri-almacenista-pwa-mockup-design.md',
+    plan: '../../superpowers/plans/2026-08-12-vafri-almacenista-pwa-mockup.md',
+    mockup: '../../../mockups/vafri-almacen.html',
+  },
+  {
+    note: '03 Portales/Atención a clientes.md',
+    status: /Mockup implementado.*diseño aprobado/i,
+    spec: '../../superpowers/specs/2026-08-12-vafri-atencion-clientes-pwa-mockup-design.md',
+    plan: '../../superpowers/plans/2026-08-12-vafri-atencion-clientes-pwa-mockup.md',
+    mockup: '../../../mockups/vafri-atencion-clientes.html',
+  },
+  {
+    note: '03 Portales/Contabilidad.md',
+    status: /Mockup implementado.*pendiente de revisión documental/i,
+    spec: '../../superpowers/specs/2026-08-14-vafri-contabilidad-pwa-mockup-design.md',
+    plan: '../../superpowers/plans/2026-08-14-vafri-contabilidad-pwa-mockup.md',
+    mockup: '../../../mockups/vafri-contabilidad.html',
+  },
+  {
+    note: '03 Portales/Gerencia.md',
+    status: /Mockup implementado.*pendiente de revisión documental/i,
+    spec: '../../superpowers/specs/2026-08-14-vafri-gerencia-pwa-mockup-design.md',
+    plan: '../../superpowers/plans/2026-08-14-vafri-gerencia-pwa-mockup.md',
+    mockup: '../../../mockups/vafri-gerencia.html',
+  },
+  {
+    note: '03 Portales/Subgerencia.md',
+    status: /Mockup implementado.*diseño aprobado para implementación.*solo lectura/i,
+    spec: '../../superpowers/specs/2026-08-14-vafri-subgerencia-pwa-mockup-design.md',
+    plan: '../../superpowers/plans/2026-08-14-vafri-subgerencia-pwa-mockup.md',
+    mockup: '../../../mockups/vafri-subgerencia.html',
+  },
 ];
 
 const sourceInventory = [
@@ -145,8 +191,10 @@ test('maps preserve required executive and technical context', async () => {
 
 test('executive map lists only labeled future destinations and approved portal statuses', async () => {
   const executive = await readVault('01 Mapa ejecutivo.md');
-  const futureTargets = wikiTargets(executive)
-    .filter((target) => target !== '99 Fuentes/Índice de fuentes');
+  const futureTargets = wikiTargets(executive).filter((target) => {
+    const escapedTarget = target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`Próximamente documentado[^\\n]*\\[\\[${escapedTarget}(?:\\]\\]|\\|)`).test(executive);
+  });
 
   assert.deepEqual(futureTargets, futureExecutiveTargets);
   for (const target of futureExecutiveTargets) {
@@ -161,18 +209,77 @@ test('executive map lists only labeled future destinations and approved portal s
   assert.match(executive, /Gerencia.*Mockup implementado.*pendiente de revisión documental/i);
   assert.match(executive, /Subgerencia.*Mockup implementado.*diseño aprobado para implementación.*solo lectura/i);
   assert.match(executive, /Distribuidores.*alcance comercial definido.*mockup pendiente/i);
+  assert.doesNotMatch(executive, /Portales — `Próximamente documentado`/);
 });
 
-test('technical map lists only labeled future domain destinations', async () => {
+test('technical map links to every resolved portal and operational-flow note', async () => {
   const technical = await readVault('02 Mapa técnico.md');
-  const futureTargets = wikiTargets(technical)
-    .filter((target) => target !== '99 Fuentes/Índice de fuentes');
-
-  assert.deepEqual(futureTargets, futureTechnicalTargets);
-  for (const target of futureTechnicalTargets) {
-    const escapedTarget = target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    assert.match(technical, new RegExp(`Próximamente documentado[^\\n]*\\[\\[${escapedTarget}(?:\\]\\]|\\|)`));
+  assert.deepEqual(wikiTargets(technical)
+    .filter((target) => target !== '99 Fuentes/Índice de fuentes'), technicalDomainTargets);
+  assert.doesNotMatch(technical, /Próximamente documentado/);
+  for (const target of technicalDomainTargets) {
+    await assert.doesNotReject(access(path.join(vaultRoot, `${target}.md`)));
   }
+});
+
+test('portal notes use the standard template and trace implemented references', async () => {
+  for (const note of portalNotes) {
+    const content = await readVault(note);
+    for (const heading of portalHeadings) {
+      assert.match(content, new RegExp(`^## ${heading}$`, 'm'), `${note} lacks ${heading}`);
+    }
+  }
+
+  for (const portal of implementedPortals) {
+    const content = await readVault(portal.note);
+    assert.match(content, portal.status);
+    for (const target of [portal.spec, portal.plan, portal.mockup]) {
+      assert.ok(markdownTargets(content).includes(target), `${portal.note} lacks ${target}`);
+      await assert.doesNotReject(access(path.resolve(path.dirname(path.join(vaultRoot, portal.note)), target)));
+    }
+  }
+
+  const distributors = await readVault('03 Portales/Distribuidores.md');
+  assert.match(distributors, /mockup pendiente/i);
+  assert.ok(markdownTargets(distributors).includes('../99 Fuentes/propuesta_vafri_odoo.tex'));
+  assert.doesNotMatch(distributors, /distribuidores-(?:pwa-)?mockup|distribuidores.*design/i);
+});
+
+test('flow notes crosslink portals and record agreed rules separately from proposal open items', async () => {
+  for (const note of flowNotes) {
+    const content = await readVault(note);
+    assert.match(content, /Confirmad[oa]/i, `${note} must name confirmed rules`);
+    assert.match(content, /Pendiente de confirmar/i, `${note} must preserve open questions`);
+    assert.ok(wikiTargets(content).some((target) => target.startsWith('03 Portales/')),
+      `${note} must crosslink a portal`);
+  }
+
+  const sales = await readVault('04 Flujos y reglas/Ventas, crédito y cobranza.md');
+  assert.match(sales, /doble 10%.*19%/i);
+  assert.match(sales, /0–29.*verde/i);
+  assert.match(sales, /30–59.*amarillo/i);
+  assert.match(sales, /60\+.*rojo.*bloquea/i);
+  assert.match(sales, /tercera compra.*promedio.*cuenta/i);
+
+  const inventory = await readVault('04 Flujos y reglas/Inventario, almacenes y cargas.md');
+  assert.match(inventory, /neutral.*stock\.warehouse.*compañía|stock\.warehouse.*compañía.*neutral/i);
+  assert.match(inventory, /carga sugerida.*producto adicional.*disponib/i);
+  assert.match(inventory, /acepta.*rechaza.*reconteo/i);
+
+  const fiscal = await readVault('04 Flujos y reglas/Fiscal y multiempresa.md');
+  assert.match(fiscal, /solicita factura.*Sociedad/i);
+  assert.match(fiscal, /sin factura.*RESICO/i);
+
+  const authorization = await readVault('04 Flujos y reglas/Autorizaciones y auditoría.md');
+  assert.match(authorization, /corrección.*motivo.*bitácora.*sin aprobación/i);
+  assert.match(authorization, /no.*conciliación bancaria/i);
+  assert.match(authorization, /Gerencia.*decide.*excepci/i);
+  assert.match(authorization, /Subgerencia.*solo lectura.*reporte.*demostrativ/i);
+
+  const connectivity = await readVault('04 Flujos y reglas/Conectividad y aplicaciones.md');
+  assert.match(connectivity, /Android Ruta.*cola local/i);
+  assert.match(connectivity, /PWA internos.*en línea.*sin cola local/i);
+  assert.match(connectivity, /Distribuidores.*cola fiscal.*FIFO/i);
 });
 
 test('source index lists the exact current source inventory', async () => {

@@ -1,6 +1,6 @@
 # Mapa técnico
 
-**Estado:** mapa inicial de arquitectura; los enlaces de dominio aún son `Próximamente documentado` hasta que existan sus notas de detalle.
+**Estado:** mapa de arquitectura con enlaces resueltos a portales y reglas operativas documentadas.
 
 ```mermaid
 flowchart TD
@@ -28,10 +28,10 @@ flowchart TD
 - Los PWA internos operan **en línea** y no usan cola local; Android Ruta puede usar una **cola local** ante desconexión.
 - Las acciones de reportes y exportación de Gerencia y Subgerencia son **demostrativas** en los mockups; no integran archivos ni red productiva.
 
-## Dominios por documentar
+## Dominios documentados
 
-- Flujos y reglas — `Próximamente documentado`: [[04 Flujos y reglas/Ventas, crédito y cobranza]], [[04 Flujos y reglas/Inventario, almacenes y cargas]], [[04 Flujos y reglas/Fiscal y multiempresa]], [[04 Flujos y reglas/Autorizaciones y auditoría]], [[04 Flujos y reglas/Conectividad y aplicaciones]]
-- Portales — `Próximamente documentado`: [[03 Portales/Ruta y vendedor]], [[03 Portales/Almacén]], [[03 Portales/Atención a clientes]], [[03 Portales/Contabilidad]], [[03 Portales/Gerencia]], [[03 Portales/Subgerencia]], [[03 Portales/Distribuidores]]
+- Flujos y reglas — [[04 Flujos y reglas/Ventas, crédito y cobranza]], [[04 Flujos y reglas/Inventario, almacenes y cargas]], [[04 Flujos y reglas/Fiscal y multiempresa]], [[04 Flujos y reglas/Autorizaciones y auditoría]], [[04 Flujos y reglas/Conectividad y aplicaciones]]
+- Portales — [[03 Portales/Ruta y vendedor]], [[03 Portales/Almacén]], [[03 Portales/Atención a clientes]], [[03 Portales/Contabilidad]], [[03 Portales/Gerencia]], [[03 Portales/Subgerencia]], [[03 Portales/Distribuidores]]
 
 ## Cómo navegar
 
