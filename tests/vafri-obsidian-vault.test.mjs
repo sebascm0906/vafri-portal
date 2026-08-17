@@ -356,3 +356,48 @@ test('source index lists the exact current source inventory', async () => {
     assert.ok(wikiTargets(sourceIndex).includes(target), `source index lacks ${target}`);
   }
 });
+
+test('configuración compartida y Guía Codex mantienen la bóveda portable', async () => {
+  const obsidianRoot = path.join(vaultRoot, '.obsidian');
+  const [app, templates, gitignore, decisionTemplate, sessionTemplate, guide, configEntries] = await Promise.all([
+    readFile(path.join(obsidianRoot, 'app.json'), 'utf8'),
+    readFile(path.join(obsidianRoot, 'templates.json'), 'utf8'),
+    readFile(path.join(vaultRoot, '.gitignore'), 'utf8'),
+    readVault('98 Plantillas/Decisión.md'),
+    readVault('98 Plantillas/Sesión.md'),
+    readVault('Guía Codex.md'),
+    readdir(obsidianRoot),
+  ]);
+
+  assert.deepEqual(JSON.parse(app), {
+    newFileLocation: 'folder',
+    newFileFolderPath: '00 Inbox',
+    attachmentFolderPath: '99 Fuentes/Adjuntos',
+    useMarkdownLinks: false,
+  });
+  assert.deepEqual(JSON.parse(templates), { folder: '98 Plantillas' });
+  assert.deepEqual(configEntries.sort(), ['app.json', 'templates.json']);
+  assert.equal(gitignore, '.obsidian/workspace*.json\n.obsidian/.trash/\n.DS_Store\n');
+
+  for (const sharedAsset of ['.obsidian/app.json', '.obsidian/templates.json', '98 Plantillas/Decisión.md', '98 Plantillas/Sesión.md']) {
+    assert.doesNotMatch(gitignore, new RegExp(sharedAsset.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  }
+  for (const folder of ['00 Inbox/.gitkeep', '99 Fuentes/Adjuntos/.gitkeep']) {
+    await assert.doesNotReject(access(path.join(vaultRoot, folder)));
+  }
+
+  for (const field of ['Fecha', 'Decisión', 'Estado', 'Impacto', 'Fuente']) {
+    assert.match(decisionTemplate, new RegExp(field));
+  }
+  for (const field of ['Fuente', 'Confirmado', 'Pendiente', 'Seguimiento']) {
+    assert.match(sessionTemplate, new RegExp(field, 'i'));
+  }
+
+  assert.match(guide, /Codex.*solo.*docs\/obsidian|docs\/obsidian.*solo.*Codex/i);
+  assert.match(guide, /propuesta.*especificaciones.*planes.*mockups.*solo lectura/i);
+  assert.match(guide, /dominio.*primero.*registro de decisiones/i);
+  assert.match(guide, /confirmad[oa].*pendiente.*distint|pendiente.*confirmad[oa].*distint/i);
+  assert.match(guide, /enlace.*fuente|fuente.*enlace/i);
+  assert.match(guide, /node --test tests\/vafri-obsidian-vault\.test\.mjs/);
+  assert.match(guide, /git diff/);
+});
