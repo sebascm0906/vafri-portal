@@ -115,11 +115,26 @@ La única nota de decisiones mantendrá una tabla con fecha, decisión, impacto,
 
 Cuando se apruebe un cambio, se actualiza primero la nota de dominio/portal afectada y el Registro de decisiones. Si afecta costo, alcance, fase o supuesto, también se actualiza `05 Proyecto comercial/`. Las fuentes se enlazan con rutas relativas y el índice registra fecha de última revisión.
 
+## Configuración local de Obsidian y Codex
+
+La bóveda se abre de forma independiente desde `docs/obsidian/`. La configuración debe funcionar sin plugins de terceros y contener:
+
+- `00 Inbox/` para notas por clasificar;
+- `98 Plantillas/` con plantillas de decisión y sesión;
+- `99 Fuentes/Adjuntos/` como destino de adjuntos;
+- `.obsidian/app.json` con enlaces Wiki como formato predeterminado, nuevos archivos en `00 Inbox/` y adjuntos en su carpeta dedicada;
+- `.obsidian/templates.json` que habilita las plantillas desde `98 Plantillas/`;
+- `.gitignore` de la bóveda que omite sólo layouts y cachés locales (`workspace*.json`, `.trash/`, `.DS_Store`) y conserva la configuración compartible;
+- `Guía Codex.md` con instrucciones de mantenimiento: actualizar primero la nota afectada y Registro de decisiones, distinguir Confirmado/Pendiente, enlazar fuentes y ejecutar la prueba de la bóveda.
+
+No se preconfiguran temas, sincronización de Obsidian, plugins comunitarios ni archivos de layout personal. Cada usuario puede activar esos elementos localmente sin afectar la documentación compartida.
+
 ## Exclusiones
 
 - No sincronización automática con Obsidian Sync, GitHub, Odoo o una base de datos.
 - No reemplazo de especificaciones, planes, código ni cotización legal/comercial.
 - No reescritura de la propuesta LaTeX.
+- Sin instalación ni dependencia de plugins de terceros, sincronización externa o acceso de Codex a Obsidian Sync.
 
 ## Verificación
 
