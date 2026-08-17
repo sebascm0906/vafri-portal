@@ -7,9 +7,9 @@ Para este flujo, Codex edita solo `docs/obsidian/`. La propuesta versionada, las
 ## Protocolo de actualización
 
 1. Actualiza la nota de dominio primero y después [[06 Decisiones/Registro de decisiones]] si cambia una decisión.
-3. Mantén los hallazgos **confirmados** y los puntos **pendientes de confirmar** como estados distintos.
-4. Enlaza la fuente versionada que respalda cada cifra, regla o decisión.
-5. Antes de proponer la terminación, ejecuta `node --test tests/vafri-obsidian-vault.test.mjs` y revisa `git diff`.
+2. Mantén los hallazgos **confirmados** y los puntos **pendientes de confirmar** como estados distintos.
+3. Enlaza la fuente versionada que respalda cada cifra, regla o decisión.
+4. Antes de proponer la terminación, ejecuta `node --test tests/vafri-obsidian-vault.test.mjs` y revisa `git diff`.
 
 ## Prompts seguros
 

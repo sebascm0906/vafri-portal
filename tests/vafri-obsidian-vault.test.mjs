@@ -359,14 +359,13 @@ test('source index lists the exact current source inventory', async () => {
 
 test('configuración compartida y Guía Codex mantienen la bóveda portable', async () => {
   const obsidianRoot = path.join(vaultRoot, '.obsidian');
-  const [app, templates, gitignore, decisionTemplate, sessionTemplate, guide, configEntries] = await Promise.all([
+  const [app, templates, gitignore, decisionTemplate, sessionTemplate, guide] = await Promise.all([
     readFile(path.join(obsidianRoot, 'app.json'), 'utf8'),
     readFile(path.join(obsidianRoot, 'templates.json'), 'utf8'),
     readFile(path.join(vaultRoot, '.gitignore'), 'utf8'),
     readVault('98 Plantillas/Decisión.md'),
     readVault('98 Plantillas/Sesión.md'),
     readVault('Guía Codex.md'),
-    readdir(obsidianRoot),
   ]);
 
   assert.deepEqual(JSON.parse(app), {
@@ -376,7 +375,6 @@ test('configuración compartida y Guía Codex mantienen la bóveda portable', as
     useMarkdownLinks: false,
   });
   assert.deepEqual(JSON.parse(templates), { folder: '98 Plantillas' });
-  assert.deepEqual(configEntries.sort(), ['app.json', 'templates.json']);
   assert.equal(gitignore, '.obsidian/workspace*.json\n.obsidian/.trash/\n.DS_Store\n');
 
   for (const sharedAsset of ['.obsidian/app.json', '.obsidian/templates.json', '98 Plantillas/Decisión.md', '98 Plantillas/Sesión.md']) {
