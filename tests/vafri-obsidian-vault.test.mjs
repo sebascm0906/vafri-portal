@@ -240,6 +240,7 @@ test('commercial notes preserve proposal values, scope boundaries, phases, and o
   for (const range of ['Días 1–10', 'Días 11–25', 'Días 26–40', 'Días 41–55', 'Días 56–70', 'Días 71–80', 'Días 81–90']) {
     assert.match(phases, new RegExp(range));
   }
+  assert.match(phases, /preliminar.*confirm.*levantamiento.*SRS/i);
   assert.match(scope, /Incluye/i);
   assert.match(scope, /Excluye/i);
   assert.match(scope, /Pendiente de confirmar/i);
@@ -263,8 +264,9 @@ test('decision register records every confirmed design rule and preserves open q
   assert.match(decisions, /acepta.*rechaza.*reconteo/i);
   assert.match(decisions, /Subgerencia.*solo lectura.*demostrativ/i);
   assert.match(decisions, /Android Ruta.*cola local.*PWA internos.*en línea.*sin cola local/i);
-  assert.match(decisions, /decisión.*implementación.*19%.*supersede.*propuesta/i);
-  assert.match(decisions, /decisiones.*implementación.*0–29.*30–59.*60\+.*supersede.*propuesta/i);
+  assert.match(decisions, /decisión.*implementación.*19%.*sustituye.*propuesta/i);
+  assert.match(decisions, /decisiones.*implementación.*0–29.*30–59.*60\+.*sustituyen.*propuesta/i);
+  assert.doesNotMatch(decisions, /supersede/i);
   assert.match(decisions, /## Pendiente de confirmar/);
 });
 

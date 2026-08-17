@@ -1,6 +1,8 @@
 # Fases y entregables
 
-La secuencia resume los periodos de la [propuesta comercial](<../99 Fuentes/propuesta_vafri_odoo.tex>). Los entregables se validan semanalmente y cualquier cambio de alcance requiere control formal.
+> **Calendario preliminar:** esta secuencia debe confirmarse después del levantamiento y de aprobar el Documento de Requerimientos del Sistema (SRS). Los entregables se validan semanalmente y cualquier cambio de alcance requiere control formal.
+
+La secuencia resume los periodos de la [propuesta comercial](<../99 Fuentes/propuesta_vafri_odoo.tex>).
 
 | Periodo | Bloque de trabajo | Entregables principales |
 | --- | --- | --- |

@@ -17,9 +17,9 @@ Las decisiones confirmadas de diseño rigen la implementación actual. La [propu
 
 ## Precedencia sobre frases históricas de la propuesta
 
-La decisión de implementación **doble 10% = 19%** supersede la frase menos precisa de la propuesta sobre doble 10%, sin alterar la fuente histórica: prevalece para implementar [[04 Flujos y reglas/Ventas, crédito y cobranza]] y conserva enlace a la [propuesta comercial](<../99 Fuentes/propuesta_vafri_odoo.tex>).
+La decisión de implementación **doble 10% = 19%** sustituye la frase menos precisa de la propuesta sobre doble 10%, sin alterar la fuente histórica: prevalece para implementar [[04 Flujos y reglas/Ventas, crédito y cobranza]] y conserva enlace a la [propuesta comercial](<../99 Fuentes/propuesta_vafri_odoo.tex>).
 
-Las decisiones de implementación **0–29 / 30–59 / 60+** supersede los rangos históricos menos precisos de la propuesta: prevalecen para implementar [[04 Flujos y reglas/Ventas, crédito y cobranza]] sin alterar la [propuesta comercial](<../99 Fuentes/propuesta_vafri_odoo.tex>).
+Las decisiones de implementación **0–29 / 30–59 / 60+** sustituyen los rangos históricos menos precisos de la propuesta: prevalecen para implementar [[04 Flujos y reglas/Ventas, crédito y cobranza]] sin alterar la [propuesta comercial](<../99 Fuentes/propuesta_vafri_odoo.tex>).
 
 ## Pendiente de confirmar
 
