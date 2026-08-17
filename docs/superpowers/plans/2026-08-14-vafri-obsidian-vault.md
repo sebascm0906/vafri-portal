@@ -217,7 +217,64 @@ git add docs/obsidian tests/vafri-obsidian-vault.test.mjs
 git commit -m "docs: add vafri commercial context and decisions"
 ```
 
-### Task 4: Review and integration handoff
+### Task 4: Configure the portable Obsidian + Codex workspace
+
+**Files:**
+- Create: `docs/obsidian/.obsidian/app.json`
+- Create: `docs/obsidian/.obsidian/templates.json`
+- Create: `docs/obsidian/.gitignore`
+- Create: `docs/obsidian/00 Inbox/.gitkeep`
+- Create: `docs/obsidian/98 Plantillas/Decisión.md`
+- Create: `docs/obsidian/98 Plantillas/Sesión.md`
+- Create: `docs/obsidian/99 Fuentes/Adjuntos/.gitkeep`
+- Create: `docs/obsidian/Guía Codex.md`
+- Modify: `tests/vafri-obsidian-vault.test.mjs`
+
+- [ ] **Step 1: Write failing configuration tests**
+
+Extend the vault test to parse both `.obsidian` JSON files and assert a plugin-free shared configuration. Require Wiki links (`useMarkdownLinks: false`), new notes in `00 Inbox`, attachments in `99 Fuentes/Adjuntos`, and the templates folder `98 Plantillas`. Assert the vault `.gitignore` ignores only local workspace/cache files and does not ignore `.obsidian/app.json` or templates. Assert both templates and `Guía Codex.md` exist with the maintenance protocol.
+
+- [ ] **Step 2: Run the configuration test to verify it fails**
+
+Run: `node --test tests/vafri-obsidian-vault.test.mjs --test-name-pattern="configuración|Codex"`
+
+Expected: FAIL because configuration, templates and guide do not exist.
+
+- [ ] **Step 3: Create shared configuration and maintenance assets**
+
+Use only stable, shared configuration. Do not add `workspace.json`, themes, Sync data or community plugins.
+
+```json
+// .obsidian/app.json
+{
+  "newFileLocation": "folder",
+  "newFileFolderPath": "00 Inbox",
+  "attachmentFolderPath": "99 Fuentes/Adjuntos",
+  "useMarkdownLinks": false
+}
+```
+
+```json
+// .obsidian/templates.json
+{ "folder": "98 Plantillas" }
+```
+
+`Decisión.md` must include Fecha/Decisión/Estado/Impacto/Fuente; `Sesión.md` must capture source, confirmed findings, pending items and follow-up. `Guía Codex.md` must provide concise, safe prompts plus the update protocol: update the affected domain first, then the decision register; preserve confirmed/pending distinction; link sources; run `node --test tests/vafri-obsidian-vault.test.mjs`.
+
+- [ ] **Step 4: Run configuration and full vault verification**
+
+Run: `node --test tests/vafri-obsidian-vault.test.mjs && node --test tests/*.test.mjs && git diff --check`
+
+Expected: all vault and existing project tests pass with no whitespace errors.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add docs/obsidian tests/vafri-obsidian-vault.test.mjs
+git commit -m "docs: configure vafri obsidian workspace"
+```
+
+### Task 5: Review and integration handoff
 
 **Files:**
 - Verify: `docs/obsidian/`
