@@ -29,7 +29,7 @@ La aplicación sustituirá al mockup de Ruta como producto operativo; el mockup 
 - Descuentos: el vendedor determina el descuento y su límite máximo es **doble 10% = 19%**.
 - Cobros: efectivo o transferencia. Transferencia requiere referencia.
 - Rutas: los clientes tienen día de visita y secuencia. Una urgencia sale de CEDIS por paquetería y el vendedor cobra en la siguiente visita.
-- Cargas: el chofer acepta o rechaza la carga por cantidades. Rechazar una diferencia exige reconteo de Almacén antes de salida o documentación autorizada.
+- Cargas: el chofer acepta o rechaza la carga por cantidades. Rechazar una diferencia exige reconteo obligatorio de Almacén antes de salida, transferencia o documentación autorizada; no existe atajo desde Ruta.
 - La decisión fiscal no se toma desde la app de ruta: se conserva el flujo definido para Atención/Contabilidad.
 
 ## Arquitectura propuesta
@@ -57,7 +57,7 @@ La app se organizará por dominios con interfaces explícitas:
 | Sesión | Barcode/número de empleado, PIN, sesión protegida y cierre | API móvil, almacenamiento seguro |
 | Datos operativos | Foto local de ruta, clientes, precios, saldos, catálogo y carga | API móvil, base local |
 | Carga | Aceptar/rechazar cantidades y evidencias de discrepancia | Datos operativos, cola |
-| Visita/venta | Cliente, semáforo, búsqueda de productos, descuento válido, totales | Reglas, datos operativos, cola |
+| Visita/venta | Cliente, semáforo, búsqueda de productos, descuento válido, totales y solicitud de alta | Reglas, datos operativos, cola |
 | Cobro/entrega | Efectivo/transferencia, referencia, firma y comprobante | Cola, firma, impresora |
 | Sincronización | Outbox ordenada, idempotencia, reintentos y conflictos | Base local, API móvil |
 | Impresora | Emparejar, probar y enviar comprobantes ESC/POS | Bluetooth nativo, cola de impresión |
@@ -86,7 +86,7 @@ Cada mutación crea una operación inmutable con UUID, empleado, dispositivo, fe
 
 El servidor acepta cada UUID una sola vez. Ante repetición responde con el resultado original, evitando ventas o cobros duplicados. El motor reintenta por orden de dependencia, pero una impresión pendiente no bloquea la sincronización de la venta/cobro que la originó.
 
-No se sobrescriben datos locales silenciosamente. Los conflictos conservan la operación original y su evidencia para Atención, Contabilidad o Gerencia según el tipo de excepción.
+No se sobrescriben datos locales silenciosamente. Los conflictos de inventario o crédito conservan la operación original y su evidencia para resolución desde **Contabilidad o Gerencia**, según el tipo de excepción.
 
 ## Experiencia y navegación
 
@@ -97,7 +97,7 @@ La interfaz parte de la identidad visual y las reglas del mockup `mockups/vafri-
 | Inicio | Estado de ruta, conexión, pendientes de sincronizar, estado de impresora y alertas relevantes. |
 | Ruta | Paradas en secuencia, inicio/final de visita y excepciones permitidas. |
 | Carga e inventario | Recepción de carga, aceptación/rechazo por cantidades y consulta de inventario móvil. |
-| Clientes | Búsqueda por nombre/código, semáforo, estado de cuenta, venta y cobro. |
+| Clientes | Búsqueda por nombre/código, semáforo, estado de cuenta, venta, cobro y solicitud de alta de cliente para revisión de Atención. |
 | Venta/cobro | Productos por búsqueda, precios, descuento dentro del límite, efectivo/transferencia, referencia, firma y comprobante. |
 | Más | Sincronización detallada, comprobantes pendientes, Bluetooth MP210, prueba de impresión, perfil y cierre de sesión. |
 
@@ -105,13 +105,14 @@ La app debe expresar por texto y color los estados de conexión, crédito, sincr
 
 ## Firma e impresión
 
-La firma se captura táctilmente y se vincula al comprobante/entrega antes de encolarlo para sincronización. El comprobante se representa como una carga ESC/POS independiente y persistente:
+La firma se captura táctilmente y se vincula a la operación local antes de encolarla para sincronización. El comprobante se representa como una carga ESC/POS independiente y persistente. Cuando la operación se realiza sin conexión, se imprime un **comprobante comercial no fiscal**, con folio local, fecha/hora, empleado, cliente y leyenda visible **“Pendiente de sincronización; no es CFDI”**. Sólo Odoo determina después si queda confirmada o requiere revisión; la app no presenta dicho comprobante provisional como documento final.
 
 ```text
-Venta o cobro confirmado → firma capturada → comprobante generado
-                                           └→ trabajo de impresión
-                                               ├→ Impreso
-                                               └→ Pendiente de impresión / Reintentar
+Venta o cobro registrado localmente → firma capturada → comprobante generado
+                                                └→ trabajo de impresión
+                                                    ├→ Impreso
+                                                    └→ Pendiente de impresión / Reintentar
+Sincronización posterior → Confirmada en Odoo / Requiere revisión
 ```
 
 Un fallo, desconexión o falta de papel de la MP210 no borra ni duplica una venta o cobro. La app debe permitir reconectar, probar y reimprimir un comprobante identificado.
@@ -124,7 +125,8 @@ La MP210 genérica debe validarse físicamente al inicio: conexión Bluetooth, c
 - Error de API: conserva el evento y ofrece reintento; no vuelve a capturar ni duplica información.
 - Conflicto de servidor: conserva evidencia, explica la causa y asigna `Requiere revisión`.
 - PIN inválido, empleado inactivo o sin ruta: no permite iniciar operación.
-- Datos sensibles de sesión se almacenan usando las capacidades seguras del sistema operativo; no se guardan PIN ni credenciales técnicas en texto plano.
+- La foto operativa, cartera, cola, firmas y archivos de evidencia se cifran localmente. Las claves se resguardan con las capacidades seguras del sistema operativo; no se guardan PIN ni credenciales técnicas en texto plano.
+- Al cerrar sesión, revocar el dispositivo, reasignarlo o superar la ventana máxima de uso offline sin revalidación en línea (configurable; **7 días por defecto**), se bloquea el acceso operativo. Si no hay operaciones pendientes, se eliminan de forma segura los datos locales de la sesión anterior; si existen, permanecen cifrados y sólo quedan disponibles para sincronización recuperable al volver a validar la sesión, sin permitir nuevas ventas/cobros.
 - La API vuelve a validar permisos, crédito, inventario, descuentos y transiciones aunque la app las haya validado localmente.
 
 ## Pruebas y criterios de aceptación
@@ -149,5 +151,5 @@ La MP210 genérica debe validarse físicamente al inicio: conexión Bluetooth, c
 | --- | --- | --- |
 | Variantes de MP210 | Pendiente de prueba física | Validar SPP/ESC-POS en Android y BLE/MFi en iOS. |
 | API móvil Odoo | Pendiente de diseño detallado | Definir endpoints, token de dispositivo, permisos e idempotencia. |
-| Almacenamiento local cifrado | Pendiente de selección de librería | Elegir solución compatible con Expo development build y plataformas objetivo. |
+| Almacenamiento local cifrado | Requisito confirmado; librería pendiente | Elegir solución compatible con Expo development build y plataformas objetivo para datos, firmas y cola. |
 | Ubicación/GPS | Fuera de alcance inicial | Evaluar sólo si el negocio requiere evidencia de visita. |
