@@ -1,0 +1,1108 @@
+
+--- PAGE 1 ---
+ClickBalance Plataforma  ERP  en  la  Nube   
+ 
+PROPUESTA  COMERCIAL  
+Grupo  Vafri 
+Solución  Integral  de  Operación  Comercial, 
+Logística,  Administración  y  Contabilidad 
+Preparado  para:
+ Gabriel  Gutierrezl  /  Grupo  Vafri 
+Presentado  por:
+ Guillermo  Tirado   |   ClickBalance 
+Fecha:
+ Mayo  2026 
+Vigencia:
+ 15  días  a  partir  de  la  fecha  
+"Una  sola  plataforma.  Toda  tu  operación." clickbalance.com 
+
+--- PAGE 2 ---
+ ClickBalance   |   Propuesta  Comercial   |   Grupo  Vafri
+ Mayo  2026   |   clickbalance.com
+  
+1.  Introducción  Ejecutiva  
+ Estimado  Gabriel,  Con  base  en  las  reuniones  sostenidas  con  Grupo  Vafri,  identificamos  que  el  reto  principal  de  su  
+empresa
+ 
+no
+ 
+se
+ 
+limita
+ 
+a
+ 
+un
+ 
+problema
+ 
+de
+ 
+software:
+ 
+se
+ 
+trata
+ 
+de
+ 
+unificar
+ 
+una
+ 
+operación
+ 
+que
+ 
+hoy
+ 
+se
+ 
+divide
+ 
+entre
+ 
+un
+ 
+sistema
+ 
+interno
+ 
+propio
+ 
+y
+ 
+Aspel/Zigo,
+ 
+generando
+ 
+duplicidad
+ 
+de
+ 
+trabajo,
+ 
+errores
+ 
+operativos
+ 
+y
+ 
+falta
+ 
+de
+ 
+visibilidad
+ 
+en
+ 
+tiempo
+ 
+real.  La  propuesta  que  les  presentamos  está  diseñada  para  resolver  esa  fragmentación  desde  la  raíz,  
+integrando
+ 
+ventas,
+ 
+rutas,
+ 
+inventarios
+ 
+por
+ 
+camioneta,
+ 
+facturación,
+ 
+cobranza,
+ 
+importaciones
+ 
+y
+ 
+contabilidad
+ 
+en
+ 
+una
+ 
+sola
+ 
+plataforma
+ 
+en
+ 
+la
+ 
+nube:
+ 
+ClickBalance.  
+Control  Total De  rutas,  inventarios  y  cobranza  en  tiempo  real
+ 
+Cero  Duplicidad Un  solo  sistema  para  todo  el  ciclo  operativo
+ 
+Seguridad Nube  con  respaldo,  sin  riesgo  de  plataforma  obsoleta
+ 
+Escalabilidad Crece  con  su  empresa  sin  cambiar  de  sistema
+ 
+ 
+2.  Diagnóstico:  Los  7  Dolores  de  Grupo  Vafri  
+ Durante  nuestras  sesiones  de  análisis,  detectamos  los  siguientes  puntos  críticos  que  generan  perdida  
+de
+ 
+tiempo,
+ 
+errores
+ 
+operativos
+ 
+y
+ 
+riesgo
+ 
+para
+ 
+el
+ 
+negocio:  01   Errores  en  Venta  en  Ruta Los  vendedores  elaboran  notas  manuales  con  letra  ilegible,  generando  confusiones,  retrabajos  y  riesgo  de  
+cobranza
+ 
+incorrecta. 02   Falta  de  Agilidad  en  Rutas El  proceso  de  pedidos  y  entregas  depende  de  WhatsApp  y  notas  físicas.  No  permite  tomar  decisiones  en  
+tiempo
+ 
+real. 03   Nula  Visibilidad  sobre  Vendedores No  existe  herramienta  para  validar  visitas,  cumplimiento  de  ruta  o  medir  productividad  por  vendedor. 04   Inventario  en  Camionetas  Sin  Control No  se  sabe  en  tiempo  real  que  producto  trae  cada  vendedor,  que  se  vendió,  que  se  devolvió  o  que  sigue  en  
+transito. 05   Facturación  Separada  de  la  Operación  ClickBalance   |   Confidencial   |   Página  
+ 3  
+
+--- PAGE 3 ---
+ ClickBalance   |   Propuesta  Comercial   |   Grupo  Vafri
+ Mayo  2026   |   clickbalance.com
+  Operar  con  dos  sistemas  obliga  a  capturar  información  duplicada,  sin  una  visión  completa  del  ciclo  comercial. 06   Importaciones  y  Pedimentos  Complejos Aspel  resulta  poco  amigable  para  el  manejo  de  importaciones,  tipo  de  cambio  y  prorrateo  de  costos,  
+dificultando
+ 
+conocer
+ 
+la
+ 
+utilidad
+ 
+real
+ 
+por
+ 
+SKU. 07   Riesgo  Tecnológico  del  Sistema  Actual El  sistema  interno  corre  en  una  versión  antigua  de  PHP,  representando  un  riesgo  latente  de  seguridad,  
+compatibilidad
+ 
+y
+ 
+mantenimiento.  
+3.  Solución  Propuesta:  4  Bloques  Estratégicos  
+ La  propuesta  de  ClickBalance  esta  estructurada  en  cuatro  bloques  complementarios  que,  en  conjunto,  
+eliminan
+ 
+la
+ 
+fragmentación
+ 
+operativa
+ 
+y
+ 
+dan
+ 
+a
+ 
+Grupo
+ 
+Vafri
+ 
+una
+ 
+plataforma
+ 
+única
+ 
+e
+ 
+integrada:  
+Bloque  1:  Sustitución  del  Sistema  Actual  (Migración  Estratégica)  Objetivo:  Proteger  la  continuidad  operativa  de  Grupo  Vafri  migrando  de  una  plataforma  vulnerable  a  
+una
+ 
+solución
+ 
+robusta,
+ 
+actualizada
+ 
+y
+ 
+escalable
+ 
+en
+ 
+la
+ 
+nube. ClickBalance  sustituye  gradualmente  el  sistema  interno,  eliminando  la  dependencia  del  sistema   
+antiguo
+ 
+y
+ 
+los
+ 
+riesgos
+ 
+de
+ 
+seguridad
+ 
+asociados.
+ 
+La
+ 
+migración
+ 
+se
+ 
+planifica
+ 
+por
+ 
+fases
+ 
+para
+ 
+minimizar
+ 
+el
+ 
+impacto
+ 
+en
+ 
+la
+ 
+operación
+ 
+diaria.  
+Bloque  2:  Control  de  Rutas  y  Vendedores  (App  Móvil)  Objetivo:  Cada  vendedor  opera  desde  una  aplicación  móvil  que  levanta  pedidos,  registra  ventas,  
+valida
+ 
+visitas,
+ 
+controla
+ 
+inventario
+ 
+de
+ 
+su
+ 
+camioneta
+ 
+y
+ 
+reporta
+ 
+cobranza. •  Levantamiento  de  pedidos  desde  el  campo  sin  notas  manuales •  Registro  de  visitas  con  validación  de  ubicación  GPS •  Control  de  inventario  asignado  a  cada  camioneta •  Registro  de  cobranza  y  pagos  en  campo •  Supervisión  en  tiempo  real  desde  oficina  
+Bloque  3:  Inventario  por  Camioneta  /  Mini-Almacen  (Trazabilidad  Total)  Objetivo:  Cada  camioneta  opera  como  un  almacén  móvil  con  trazabilidad  completa  de  entradas,  
+salidas,
+ 
+ventas,
+ 
+devoluciones
+ 
+y
+ 
+mercancías
+ 
+en
+ 
+tránsito. Grupos  de  inventario  por  unidad  de  reparto,  traspasos  entre  almacenes,  diferencias  automáticas  y  
+reportes
+ 
+de
+ 
+resultado.
+ 
+Nunca
+ 
+más
+ 
+pérdida
+ 
+de
+ 
+mercancía
+ 
+ni
+ 
+planeación
+ 
+a
+ 
+ciegas.  
+ ClickBalance   |   Confidencial   |   Página  
+ 3  
+
+--- PAGE 4 ---
+ ClickBalance   |   Propuesta  Comercial   |   Grupo  Vafri
+ Mayo  2026   |   clickbalance.com
+  Bloque  4:  Integración  Administrativa,  Fiscal  y  Contable  Objetivo:  La  venta,  factura,  cobranza,  inventario  y  contabilidad  conviven  en  el  mismo  flujo  operativo,  
+evitando
+ 
+duplicidad
+ 
+y
+ 
+mejorando
+ 
+la
+ 
+visibilidad
+ 
+financiera. •  Facturación  CFDI  4.0  integrada  con  el  pedido •  Cuentas  por  cobrar  con  vencimientos  y  seguimiento •  Manejo  de  importaciones,  pedimentos  y  prorrateo  de  costos •  Pólizas  contables  automáticas  derivadas  de  la  operación •  Reportes  gerenciales  de  márgenes,  rentabilidad  y  productividad  
+4.  Módulos  y  Alcance  de  la  Propuesta  
+La  plataforma  ClickBalance  cubrirá  los  siguientes  módulos  para  Grupo  Vafri: 
+ÁREA ALCANCE  PROPUESTO 
+Ventas 
+Cotizaciones,  pedidos,  notas  de  venta,  facturacion  CFDI  4.0  y  control  de  clientes 
+Inventarios 
+Existencias  por  almacén,  camioneta  y  lote.  Entradas,  salidas  y  traspasos 
+Rutas 
+Venta  en  campo,  visitas  con  GPS,  entregas,  cobranza  y  control  por  vendedor 
+Compras Órdenes  de  compra,  proveedores  nacionales  e  internacionales 
+Importaciones 
+Pedimentos,  tipo  de  cambio,  gastos  de  importación  y  prorrateo  de  costos  al  SKU 
+Cuentas  por  Cobrar Credito,  cobranza,  vencimientos,  saldos  por  cliente  y  seguimiento 
+Cuentas  por  Pagar Control  de  proveedores,  pagos,  vencimientos  y  obligaciones 
+Bancos Movimientos  bancarios  y  conciliación 
+Contabilidad Pólizas  automáticas  derivadas  de  la  operación  comercial 
+Reportes  Gerenciales 
+Ventas,  rutas,  inventario,  márgenes,  cobranza,  productividad  y  rentabilidad  
+ 
+ 
+ 
+ ClickBalance   |   Confidencial   |   Página  
+ 3  
+
+--- PAGE 5 ---
+ ClickBalance   |   Propuesta  Comercial   |   Grupo  Vafri
+ Mayo  2026   |   clickbalance.com
+  
+5.  Comparativa:  ClickBalance  vs.  Sistema  Actual  vs.  Aspel  
+ La  siguiente  tabla  compara  las  capacidades  de  ClickBalance  frente  a  las  soluciones  que  Grupo  Vafri  
+utiliza
+ 
+actualmente,
+ 
+para
+ 
+que
+ 
+pueda
+ 
+evaluar
+ 
+objetivamente
+ 
+el
+ 
+valor
+ 
+agregado
+ 
+de
+ 
+la
+ 
+migración:  
+FUNCIONALIDAD  /  CAPACIDAD 
+ClickBalance Sistema  Interno   Aspel  /  Siigo 
+App  móvil  para  rutas  y  vendedores 
+SI NO NO 
+Control  de  inventario  por  camioneta 
+SI SI NO 
+Validación  de  visitas  con  GPS SI NO NO 
+Levantamiento  de  pedidos  digital SI NO NO 
+Cobranza  en  campo  en  tiempo  real 
+SI NO NO 
+Facturación  CFDI  4.0  integrada SI NO SI 
+Cuentas  por  cobrar  y  vencimientos 
+SI NO SI 
+Manejo  de  importaciones/pedimentos 
+SI NO PARCIAL
+ 
+Prorrateo  de  costos  de  importación 
+SI NO PARCIAL
+ 
+Costo  real  por  SKU  importado SI NO NO 
+Contabilidad  automática  integrada 
+SI NO SI 
+Reportes  gerenciales  en  tiempo  real 
+SI NO NO 
+Plataforma  en  la  nube  con  respaldo 
+SI NO NO 
+Actualizaciones  y  soporte  continuo 
+SI NO SI 
+Un  solo  sistema  para  todo  el  ciclo 
+SI NO NO 
+ Conclusión:  ClickBalance  es  la  única  plataforma  que  cubre  de  forma  integrada  el  100%  de  las  necesidades  
+operativas,
+ 
+comerciales,
+ 
+logísticas
+ 
+y
+ 
+financieras
+ 
+de
+ 
+Grupo
+ 
+Vafri,
+ 
+eliminando
+ 
+la
+ 
+necesidad
+ 
+de
+ 
+operar
+ 
+con
+ 
+múltiples
+ 
+sistemas
+ 
+que
+ 
+no
+ 
+se
+ 
+comunican
+ 
+entre
+ 
+sí.  
+ ClickBalance   |   Confidencial   |   Página  
+ 3  
+
+--- PAGE 6 ---
+ ClickBalance   |   Propuesta  Comercial   |   Grupo  Vafri
+ Mayo  2026   |   clickbalance.com
+  
+6.  Propuesta  Económica  
+La  inversión  en  ClickBalance  se  estructura  en  dos  componentes:  implementación  inicial  y  
+licenciamiento
+ 
+mensual
+ 
+por
+ 
+uso
+ 
+de
+ 
+la
+ 
+plataforma. 
+ 
+6.1  Inversión  Inicial  
+CANT  MÓDULO  /  SERVICIO DESCRIPCIÓN INVERSIÓN 
+6  Usuarios  ERP  ClIckbalance 
+Acceso  completo  a  módulos  de  backoffice  Inversión  Anual. 
+$29,400.00  
+3  Usuarios  de  Ruta  (App  Móvil) 
+Membresias   para  vendedores  en  campo   Inversión  Anual. 
+$14,700.00  
+1  Implementación  ERP 
+Implementación,  configuración  y  capacitación  de  los  módulos:  Ventas,  Cobros,  Compras,  Pagos,  Inventarios,  Contabilidad,  Bancos  y  Rutas,   9  (1  importadora,  2  comercializadoras  y  6  resicos   Inversión  única.  
+$100,00.00 
+1  CB  Rutas 
+Setup  de  rutas,3   vendedores,  y  aplicación  móvil   Inversión  única. 
+$45,000.00 
+1  
+Paquete  de  timbres  cortesía  1000  timbres  
+1  paquete  cortesía  de  1000  timbres  Sin  costo. 
+$0.00  
+1  TOTAL  INVERSIÓN  INICIAL SUBTOTAL $189,100.00  
+  IVA  $30,256.00  
+  TOTAL  $219,356.00   
+ 
+ 
+Condiciones  del  pago:   Para  iniciar  con  el  kick  off  del  proyecto   se  realizará  de  manera  anticipada  por  un  importe  de  189,100  
++
+ 
+IVA
+,
+ 
+para
+ 
+asignación
+ 
+de
+ 
+equipo
+ 
+de
+ 
+implementación
+ 
+y
+ 
+planificación
+ 
+de
+ 
+plan
+ 
+de
+ 
+trabajo.
+   
+ 
+ ClickBalance   |   Confidencial   |   Página  
+ 3  
+
+--- PAGE 7 ---
+ ClickBalance   |   Propuesta  Comercial   |   Grupo  Vafri
+ Mayo  2026   |   clickbalance.com
+   
+Condiciones  del  servicio:   ●  La  propuesta  contempla  hasta  190  horas  de  servicios  profesionales  para  consultoría,  implementación  y  
+capacitación
+ 
+de
+ 
+la
+ 
+solución
+ 
+ERP.
+ ●  Las  horas  incluidas  deberán  utilizarse  dentro  de  un  periodo  de  90  días  naturales  contados  a  partir  de  la  
+fecha
+ 
+de
+ 
+emisión
+ 
+de
+ 
+la
+ 
+factura
+ 
+inicial.
+ ●  Una  vez  emitida  la  factura  y  confirmado  el  inicio  de  los  servicios  profesionales,  los  importes  facturados  
+no
+ 
+son
+ 
+reembolsables.
+ ●  Cualquier  requerimiento  adicional,  cambio  de  alcance,  horas  excedentes  o  extensión  de  vigencia  deberá  
+cotizarse
+ 
+y
+ 
+autorizarse
+ 
+por
+ 
+separado.
+ ●  Los  usuarios/membresías  y  renovaciones  se  pagan  anualmente  por  anticipado.  La  vigencia  inicia  a  partir  
+de
+ 
+la
+ 
+facturación.
+ ●  Los  precios  de  esta  propuesta  tienen  una  vigencia  de  15  días.  Posterior  a  este  plazo  pueden  estar  
+sujetos
+ 
+a
+ 
+cambios
+ 
+sin
+ 
+previo
+ 
+aviso.
+ ●  En  caso  de  requerirse  desplazamientos,  viáticos  o  gastos  de  viaje,  se  facturarán  por  separado  conforme  
+a
+ 
+políticas
+ 
+de
+ 
+ClickBalance.
+ ●  No  incluye  desarrollos  a  la  medida,  modificaciones  al  código  fuente  de  ClickBalance,  ni  alcances  propios  
+de
+ 
+la
+ 
+tienda
+ 
+en
+ 
+línea
+ 
+cotizada
+ 
+por
+ 
+separado.
+  
+7.  Plan  de  Implementación   
+La  migración  a  ClickBalance  se  realizará  de  forma  gradual,  por  etapas,  para  minimizar  el  impacto  
+operativo
+ 
+y
+ 
+garantizar
+ 
+una
+ 
+adopción
+ 
+exitosa
+ 
+del
+ 
+equipo:  
+FASE NOMBRE ACTIVIDADES  PRINCIPALES DURACIÓN  EST. 
+1 
+Arranque  y  Configuración 
+Parametrización  de  empresa,  catálogos  de  clientes,  productos,  listas  de  precios  y  usuarios  del  sistema. 
+2  -  3  semanas 
+2 
+Inventarios  y  Almacenes 
+Configuración  de  almacenes,  camionetas  como  almacenes  móviles  y  carga  de  existencias  iniciales. 
+2  semanas 
+3 Rutas  y  App  Móvil 
+Setup  de  rutas,  capacitación  a  vendedores,  piloto  con  2-3  rutas  antes  del  despliegue  total. 
+2  -  3  semanas 
+4 
+Facturacion  e  Importaciones 
+Activación  de  CFDI  4.0,  configuración  de  pedidos,  tipo  de  cambio  y  prorrateo  de  costos. 
+1  -  2  semanas 
+ ClickBalance   |   Confidencial   |   Página  
+ 3  
+
+--- PAGE 8 ---
+ ClickBalance   |   Propuesta  Comercial   |   Grupo  Vafri
+ Mayo  2026   |   clickbalance.com
+  
+5 
+Cierre  Contable  y  Paralelismo 
+Cuentas  por  cobrar/pagar,  bancos,  contabilidad  y  operación  paralela  para  validación. 
+2  -  3  semanas 
+6 
+Go-Live  y  Acompañamiento 
+Puesta  en  marcha  total,  soporte  intensivo  inicial  y  ajustes  finales. 
+Continuo 
+ 
+8.  Respuestas  a  Preguntas  Frecuentes  
+ 
+"Nuestro  sistema  actual  nos  funciona  bien" Entendemos  que  el  sistema  interno  cubre  parte  importante  de  la  operación,  especialmente  en  rutas  e  
+inventarios.
+ 
+Sin
+ 
+embargo,
+ 
+el
+ 
+reto
+ 
+no
+ 
+es
+ 
+solo
+ 
+funcional,
+ 
+sino
+ 
+de
+ 
+integración,
+ 
+escalabilidad
+ 
+y
+ 
+seguridad.
+ 
+ClickBalance
+ 
+conserva
+ 
+el
+ 
+control
+ 
+operativo
+ 
+que
+ 
+tienen
+ 
+hoy,
+ 
+pero
+ 
+lo
+ 
+integra
+ 
+con
+ 
+facturación,
+ 
+contabilidad,
+ 
+cobranza
+ 
+e
+ 
+importaciones
+ 
+en
+ 
+una
+ 
+sola
+ 
+plataforma. 
+"Nos  preocupa  migrar  toda  la  información" La  migración  se  planifica  por  etapas,  priorizando  catálogos  principales:  clientes,  productos,  existencias,  listas  
+de
+ 
+precios
+ 
+y
+ 
+saldos.
+ 
+El
+ 
+objetivo
+ 
+es
+ 
+reducir
+ 
+el
+ 
+impacto
+ 
+operativo
+ 
+y
+ 
+garantizar
+ 
+que
+ 
+el
+ 
+equipo
+ 
+adopte
+ 
+el
+ 
+sistema
+ 
+de
+ 
+forma
+ 
+progresiva,
+ 
+sin
+ 
+cortes
+ 
+abruptos. 
+"Aspel  es  muy  completo  para  facturación  y  contabilidad" Aspel  puede  ser  sólido  en  temas  fiscales,  pero  el  reto  de  Grupo  Vafri  no  está  solo  en  facturar.  Está  en  
+integrar
+ 
+rutas,
+ 
+inventarios
+ 
+de
+ 
+camionetas,
+ 
+importaciones,
+ 
+cobranza
+ 
+y
+ 
+trazabilidad
+ 
+en
+ 
+una
+ 
+sola
+ 
+operación.
+ 
+Ahí
+ 
+es
+ 
+donde
+ 
+ClickBalance
+ 
+aporta
+ 
+el
+ 
+mayor
+ 
+valor
+ 
+diferencial. 
+"Nos  preocupa  la  seguridad  y  disponibilidad  del  sistema" ClickBalance  opera  en  infraestructura  de  nube  con  mecanismos  de  respaldo  automático,  alta  disponibilidad  y  
+control
+ 
+de
+ 
+acceso
+ 
+por
+ 
+usuario
+ 
+y
+ 
+perfil.
+ 
+Esto
+ 
+reduce
+ 
+el
+ 
+riesgo
+ 
+de
+ 
+pérdida
+ 
+de
+ 
+información
+ 
+frente
+ 
+a
+ 
+sistemas
+ 
+locales
+ 
+o
+ 
+desarrollos
+ 
+antiguos
+ 
+con
+ 
+PHP
+ 
+desactualizado.  
+9.  Por  que  ClickBalance  es  la  Mejor  Decisión  para  Grupo  Vafri  
+ 
+DIFERENCIADOR BENEFICIO  DIRECTO  PARA  GRUPO  VAFRI 
+App  móvil  para  rutas Vendedores  sin  papel,  sin  WhatsApp,  sin  errores  de  captura  manual 
+Inventario  por  camioneta Saber  en  tiempo  real  que  hay  en  cada  unidad.  Cero  diferencias 
+Validación  de  visitas  GPS Supervisar  rutas  sin  llamar  al  vendedor.  Medir  productividad  real 
+Facturación  integrada  al  pedido De  la  venta  a  la  factura  en  un  solo  paso.  Sin  re-captura  ClickBalance   |   Confidencial   |   Página  
+ 3  
+
+--- PAGE 9 ---
+ ClickBalance   |   Propuesta  Comercial   |   Grupo  Vafri
+ Mayo  2026   |   clickbalance.com
+  Importaciones  y  prorrateo Costo  real  del  producto  importado,  utilidad  correcta  por  SKU 
+Contabilidad  automática Las  operaciones  generan  las  pólizas.  Cero  contabilidad  manual 
+Reportes  gerenciales Tomar  decisiones  con  datos,  no  con  supuestos 
+Nube  con  respaldo Acceso  desde  cualquier  lugar.  Sin  servidores  propios.  Sin  riesgo 
+Migración  estratégica Salir  de  PHP  antiguo  con  un  plan  ordenado,  sin  traumatizar  la  operación 
+Un  solo  sistema Eliminar  Aspel  +  sistema  interno.  Un  proveedor,  un  soporte,  una  verdad  
+ 
+ 
+ 
+ 
+10.  Siguientes  Pasos  
+Para  avanzar  hacia  la  formalización  de  la  propuesta,  proponemos  el  siguiente  flujo: 
+01 
+ClickBalance  entrega  cotización  formal  con  montos  de  implementación  y  membresías  mensuales  en  un  plazo  de  48-72  horas. 
+02 Reunión  de  revisión  de  cotización  y  aclaración  de  dudas  con  Guillermo  Tirado. 
+03 Firma  de  contrato  de  servicio  y  arranque  del  proyecto  de  implementación. 
+04 Inicio  de  Fase  1:  Configuración  y  parametrización  del  sistema. 
+ 
+ 
+ 
+ 
+ ClickBalance   |   Confidencial   |   Página  
+ 3  
+
+--- PAGE 10 ---
+ ClickBalance   |   Propuesta  Comercial   |   Grupo  Vafri
+ Mayo  2026   |   clickbalance.com
+   
+11.  Cierre  y  Contacto  
+Estamos  convencidos  de  que  ClickBalance  es  la  plataforma  que  Grupo  Vafri  necesita  para  dar  el  
+siguiente
+ 
+paso
+ 
+en
+ 
+su
+ 
+transformación
+ 
+operativa.
+ 
+Nuestra
+ 
+propuesta
+ 
+no
+ 
+es
+ 
+solo
+ 
+un
+ 
+cambio
+ 
+de
+ 
+software:
+ 
+es
+ 
+una
+ 
+decisión
+ 
+estratégica
+ 
+para
+ 
+proteger
+ 
+la
+ 
+continuidad
+ 
+del
+ 
+negocio,
+ 
+mejorar
+ 
+la
+ 
+productividad
+ 
+del
+ 
+equipo
+ 
+en
+ 
+campo
+ 
+y
+ 
+tener
+ 
+una
+ 
+visión
+ 
+completa
+ 
+de
+ 
+la
+ 
+empresa
+ 
+desde
+ 
+un
+ 
+solo
+ 
+lugar.  
+"ClickBalance  les  permite  dejar  de  depender  de  dos  sistemas  separados,  controlar  mejor  
+sus
+ 
+rutas
+ 
+y
+ 
+camionetas,
+ 
+reducir
+ 
+errores
+ 
+manuales
+ 
+y
+ 
+tener
+ 
+una
+ 
+sola
+ 
+fuente
+ 
+de
+ 
+información
+ 
+para
+ 
+ventas,
+ 
+inventarios,
+ 
+importaciones,
+ 
+facturación,
+ 
+cobranza
+ 
+y
+ 
+contabilidad." 
+ Quedamos  a  su  disposición  para  resolver  cualquier  duda,  ajustar  el  alcance  o  agendar  una  reunión  de  
+revisión.  
+Guillermo  Tirado Ejecutivo  Comercial ClickBalance 
+Email:  guillermo.tirado@clickbalance.com
+ Web:  www.clickbalance.com
+ Vigencia:  15  días  a  partir  de  Mayo  2026
+ 
+ 
+ ClickBalance   |   Confidencial   |   Página  
+ 3  
