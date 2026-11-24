@@ -33,6 +33,14 @@ export function parseWorkspace(v:unknown,scope:PortalScope):Workspace{
 export function lineCents(unitPrice:number,discount:number,quantity:number):number{
  return Math.ceil(Math.round(unitPrice*(100-discount)*quantity*100)/100);
 }
+/** Highest whole discount (0–19%) whose price stays at or above the minimum sale price; the server still enforces the floor. */
+export function maxDiscount(unitPrice:number,minimumGross:string):number{
+ if(!/^\d{1,12}(\.\d{1,3})?$/.test(minimumGross)||!(unitPrice>0))return 19;
+ // Integer thousandths of a peso; products stay far below Number.MAX_SAFE_INTEGER.
+ const [w,f='']=minimumGross.split('.');const minimum=Number(w)*1000+Number(f.padEnd(3,'0'));const price=Math.round(unitPrice*1000);
+ for(let d=19;d>0;d--)if(price*(100-d)>=minimum*100)return d;
+ return 0;
+}
 export const money=(cents:number)=>(cents/100).toLocaleString('es-MX',{style:'currency',currency:'MXN'});
 export const REASONS:Record<string,string>={
  customer_not_authorized:'Cliente no autorizado en esta empresa',invoice_date_missing:'Factura sin fecha de emisión',overdue_balance:'Saldo vencido',
@@ -49,4 +57,10 @@ export const ERRORS:Record<string,string>={
  assignment_required:'No tienes una carga vigente en esta empresa.',
  idempotency_conflict:'Esta venta ya se registró con otros datos. Actualiza la pantalla.',
  scope_mismatch:'La venta no corresponde a tu carga o ruta. Actualiza la pantalla.',
+ // Same commercial rules the app explains before sending (vafri_commercial_request).
+ mixed_request_classes:'No se pueden mezclar en una venta productos de miscelánea con pasta para clutch, tacón o pasta tacón. Registra la miscelánea en otra venta.',
+ classification_pending:'Hay productos pendientes de clasificación en Odoo. Quítalos de la venta o avisa a Gerencia.',
+ rif_product_forbidden:'RIF sólo admite pasta para clutch y pasta tacón; tacón y miscelánea requieren otro circuito.',
+ product_unavailable:'Un producto ya no está en el catálogo autorizado. Actualiza la pantalla.',
+ empty_request:'Agrega productos a la venta.',
 };

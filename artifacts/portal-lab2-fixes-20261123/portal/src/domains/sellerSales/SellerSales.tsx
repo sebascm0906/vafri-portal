@@ -2,7 +2,7 @@
 import {useContext,useEffect,useMemo,useState,useSyncExternalStore} from 'react';
 import {PortalScopeContext} from '@/auth/PortalGuard';
 import {PortalApi} from '@/auth/portal-api';
-import {ERRORS,REASONS,lineCents,money,parseSales,parseWorkspace,type Customer,type Sale,type Workspace} from './contract';
+import {ERRORS,REASONS,lineCents,maxDiscount,money,parseSales,parseWorkspace,type Customer,type Sale,type Workspace} from './contract';
 import s from './SellerSales.module.css';
 
 const DAYS=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
@@ -95,7 +95,7 @@ function SaleForm({data,customer,onBack,onSold,onReload}:{data:Workspace;custome
  return <div className={s.sale}>
   <div className={s.products}>
    <button type="button" className={s.link} onClick={onBack} disabled={busy}>← Cambiar cliente</button>
-   <p className={s.hint}>{customer.address} · {customer.priceList} · {customer.discountsAllowed?'Descuento permitido hasta 19%':'Sin descuento'}</p>
+   <p className={s.hint}>{customer.address} · {customer.priceList} · {customer.discountsAllowed?'Descuento permitido hasta 19%, sin bajar del precio mínimo de cada producto':'Sin descuento'}</p>
    <label className={s.search}>Buscar producto<input value={query} maxLength={100} placeholder="Nombre o clave" onChange={e=>setQuery(e.target.value)}/></label>
    <ul className={s.items}>{products.map(p=>{const line=cart[p.id];const price=prices.get(p.id)!;return <li key={p.id}>
     <div><strong>{p.name}</strong><small>{p.sku} · Quedan {p.available} de {p.loaded}</small></div>
@@ -104,7 +104,8 @@ function SaleForm({data,customer,onBack,onSold,onReload}:{data:Workspace;custome
      <input type="number" inputMode="numeric" min={0} max={p.available} value={line?.quantity??0} disabled={!p.available||busy||!!pending}
       onChange={e=>set(p.id,{quantity:Math.max(0,Math.min(p.available,Math.floor(Number(e.target.value)||0)))})}/></label>
     {customer.discountsAllowed&&<label className={s.discount}><span className={s.sr}>Descuento de {p.name}</span>
-     <select value={line?.discount??0} disabled={busy||!!pending} onChange={e=>set(p.id,{discount:Number(e.target.value)})}>{Array.from({length:20},(_,i)=><option key={i} value={i}>{i}%</option>)}</select></label>}
+     <select value={line?.discount??0} disabled={busy||!!pending} onChange={e=>set(p.id,{discount:Number(e.target.value)})}>{Array.from({length:maxDiscount(price.unitPrice,price.minimumGross)+1},(_,i)=><option key={i} value={i}>{i}%</option>)}</select></label>}
+    {customer.discountsAllowed&&maxDiscount(price.unitPrice,price.minimumGross)<19&&<small>Máx. {maxDiscount(price.unitPrice,price.minimumGross)}% por precio mínimo</small>}
    </li>;})}</ul>
    {!products.length&&<p>No hay productos de tu carga con precio para este cliente.</p>}
   </div>

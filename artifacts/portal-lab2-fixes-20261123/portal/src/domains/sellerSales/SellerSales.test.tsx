@@ -3,7 +3,7 @@ import {act,cleanup,fireEvent,render,screen,within} from '@testing-library/react
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import {PortalScopeContext} from '@/auth/PortalGuard';
 import {SellerSales} from './SellerSales';
-import {lineCents} from './contract';
+import {lineCents,maxDiscount} from './contract';
 
 vi.mock('@/auth/portal-api',()=>({PortalApi:class{async restore(){return{identityId:'e',csrfToken:'csrf',activeAccess:{id:'seller:9',companyId:'2',role:'seller'}};}}}));
 const scope={identityId:'e',accessId:'seller:9',companyId:'2'};
@@ -67,6 +67,28 @@ it('muestra el motivo cuando el servidor rechaza la venta',async()=>{
  fireEvent.click(screen.getByRole('button',{name:'Revisar y confirmar'}));
  await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Confirmar venta'}));});
  expect((await screen.findByRole('alert')).textContent).toContain('No hay suficiente mercancía');
+});
+
+it('explica por qué no se pueden mezclar clutch y miscelánea en la misma venta',async()=>{
+ const fetcher=vi.fn(async(url:string)=>url==='/portal/seller/sales'?ok({result:{code:'mixed_request_classes',status:'requires_review'},sales:null}):ok(workspace()));
+ vi.stubGlobal('fetch',fetcher);render(view());
+ fireEvent.click(await screen.findByRole('button',{name:/Refaccionaria Méndez/}));
+ fireEvent.change(screen.getByLabelText('Cantidad de Pasta clutch VFC'),{target:{value:'1'}});
+ fireEvent.change(screen.getByLabelText('Cantidad de Tacón 9'),{target:{value:'1'}});
+ fireEvent.click(screen.getByRole('button',{name:'Revisar y confirmar'}));
+ await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Confirmar venta'}));});
+ const alert=(await screen.findByRole('alert')).textContent;
+ expect(alert).toContain('No se pueden mezclar');
+ expect(alert).not.toContain('Puedes reintentar');
+});
+
+it('solo ofrece descuentos que respetan el precio mínimo',async()=>{
+ expect(maxDiscount(100,'85')).toBe(15);expect(maxDiscount(125,'110.001')).toBe(11);expect(maxDiscount(10.5,'9')).toBe(14);expect(maxDiscount(100,'120')).toBe(0);expect(maxDiscount(100,'')).toBe(19);
+ vi.stubGlobal('fetch',vi.fn(async()=>ok(workspace())));render(view());
+ fireEvent.click(await screen.findByRole('button',{name:/Refaccionaria Méndez/}));
+ const select=screen.getByLabelText('Descuento de Pasta clutch VFC') as HTMLSelectElement;
+ expect(Array.from(select.options).map(o=>o.value).at(-1)).toBe('11');
+ expect(screen.getByText('Máx. 11% por precio mínimo')).toBeTruthy();
 });
 
 it('lista las ventas de la carga',async()=>{
