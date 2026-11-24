@@ -1,0 +1,65 @@
+[
+  {
+    "file": "complete_no_shortfall.json",
+    "http_status": null,
+    "source": "Real Odoo ORM service serialization in synthetic database",
+    "log_line": 1321,
+    "sha256": "4f1c7187396d7c8ffdd84d6e68c93e4e738a5d126ab21f15a25f99642d28752e"
+  },
+  {
+    "file": "partial.json",
+    "http_status": null,
+    "source": "Real Odoo ORM service serialization in synthetic database",
+    "log_line": 1326,
+    "sha256": "bd49d10e3a75fa7ec3b31b1716f19050b11085d1b842dbfdbd43dea895333185"
+  },
+  {
+    "file": "complete_multicompany.json",
+    "http_status": null,
+    "source": "Real Odoo ORM service serialization in synthetic database",
+    "log_line": 1327,
+    "sha256": "c972483af07cb9b1768fd3b3c3dea85a72fb2236be91b280640df05318df99e1"
+  },
+  {
+    "file": "fractional.json",
+    "http_status": null,
+    "source": "Real Odoo ORM service serialization in synthetic database",
+    "log_line": 1334,
+    "sha256": "6704415cdc27280ed799d05bbe354a0fff56b0e19a25d68f69e91bdf0d631a08"
+  },
+  {
+    "file": "complete_zero.json",
+    "http_status": null,
+    "source": "Real Odoo ORM service serialization in synthetic database",
+    "log_line": 1338,
+    "sha256": "7d94788120f1eb6190faf01cdb05f39854bdc8b99480271e125d5dd476073c86"
+  },
+  {
+    "file": "pending.json",
+    "http_status": 200,
+    "source": "HTTP response from synthetic Odoo",
+    "log_line": 1346,
+    "sha256": "fddca331a878df8f056872be0227ca234579b4ce9c576da83329056fb018c43e"
+  },
+  {
+    "file": "complete_with_shortfall.json",
+    "http_status": 200,
+    "source": "HTTP response from synthetic Odoo",
+    "log_line": 1347,
+    "sha256": "bfd885b5f7f4699dbe4dc48a8bd817ba1d795399cd055beb187c199396d430bd"
+  },
+  {
+    "file": "wrong_scope.json",
+    "http_status": 403,
+    "source": "HTTP response from synthetic Odoo",
+    "log_line": 1349,
+    "sha256": "e29df5146cd1312d7b5ddeba12659170871eb5fb790998d5cc248f9347d554a6"
+  },
+  {
+    "file": "revocation.json",
+    "http_status": 401,
+    "source": "HTTP response from synthetic Odoo",
+    "log_line": 1380,
+    "sha256": "5692f2ca6a39c1bd5af5f93c072c2c8feb23e28878999fd629cdd4d597846631"
+  }
+]

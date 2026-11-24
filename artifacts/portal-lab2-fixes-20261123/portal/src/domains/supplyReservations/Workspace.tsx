@@ -1,0 +1,82 @@
+'use client';
+import {useEffect,useRef,useState,type ReactNode} from 'react';
+import Link from 'next/link';
+import {parseRequest,parseRequests,parseWorkspace,ReservationAccessError,scopeKey,type ReservationScope,type Reservation,type Workspace} from './contract';
+import {reservationRequest,ReservationRequestError} from './client';
+import {readAttempt,prepareAttempt,recordReceipt,recordRejection,recordConflict,archiveResolved,serializedAttempt,type Attempt} from './journal';
+import {ScopeFlight} from './scope-flight';
+import {VendorRequests,stateLabel} from './VendorRequests';
+import {WarehouseReservations} from './WarehouseReservations';
+import styles from '../supply/Supply.module.css';
+export type Command=(action:string,payload:Record<string,unknown>)=>Promise<void>;
+export function ReservationWorkspace({scope,legacy,onAccessDenied}:{scope:ReservationScope;legacy?:ReactNode;onAccessDenied?:()=>void}){
+ const [workspace,setWorkspace]=useState<Workspace|null>(null),[rows,setRows]=useState<Reservation[]>([]),[cursor,setCursor]=useState<number|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(true),[denied,setDenied]=useState(false),[pending,setPending]=useState<Attempt|null>(null),[reload,setReload]=useState(0);
+ const flights=useRef(new ScopeFlight()),working=useRef(false),mounted=useRef(true);
+ // Expiry is excluded: the sliding session must not reset the list. Global session expiry unmounts this view.
+ const authority=JSON.stringify([{...scope,expiresAt:0},scope.csrfToken]);
+ const prefix=scope.role==='warehouse'?'warehouse/':'';
+ useEffect(()=>{if(denied)onAccessDenied?.();},[denied,onAccessDenied]);
+ useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;flights.current.close();};},[]);
+ useEffect(()=>{
+  let active=true;const ticket=flights.current.begin(authority);setBusy(true);setError('');setRows([]);setCursor(null);setWorkspace(null);
+  const timer=setTimeout(()=>{if(ticket.current()){flights.current.close();setError('La consulta tardó demasiado. Intenta nuevamente.');setBusy(false);}},20000);
+  void(async()=>{try{
+   setPending(readAttempt(localStorage,scope));
+   const w=parseWorkspace(await reservationRequest(scope,prefix+'workspace',undefined,ticket.signal),scope);if(!ticket.current())return;setWorkspace(w);
+   if(w.enabled){const result=parseRequests(await reservationRequest(scope,prefix+'requests',undefined,ticket.signal),scope);if(ticket.current()){setRows(result.items);setCursor(result.nextCursor);}}
+  }catch(e){if(ticket.current()){if(e instanceof ReservationAccessError){ticket.deny();setDenied(true);setWorkspace(null);setRows([]);}else setError(e instanceof Error?e.message:'No se pudo consultar.');}}
+  finally{clearTimeout(timer);if(ticket.current())setBusy(false);}})();
+  return()=>{active=false;clearTimeout(timer);flights.current.close();};
+ },[authority,reload]);
+ async function command(action:string,payload:Record<string,unknown>){
+  if(working.current||denied)return;working.current=true;setBusy(true);setError('');const ticket=flights.current.begin(authority);
+  try{await serializedAttempt(scope,async()=>{
+   const a=prepareAttempt(localStorage,scope,action,payload);if(mounted.current&&ticket.current())setPending(a);
+   try{
+    const r=parseRequest(await reservationRequest(scope,action,a.body,ticket.signal),scope);
+    if(r.requestId.toLowerCase()!==String(a.body.requestId).toLowerCase()||(scope.role==='warehouse'&&(r.assignmentId!==a.body.assignmentId||!r.fractions.some(f=>f.linkId===a.body.linkId))))throw Error('El resultado no corresponde al folio.');
+    recordReceipt(localStorage,scope,a.id,r);
+    if(ticket.current()&&mounted.current){setPending(readAttempt(localStorage,scope));setReload(n=>n+1);}
+   }catch(e){if(e instanceof ReservationRequestError&&e.code==='idempotency_conflict')recordConflict(localStorage,scope,a.id);else if(e instanceof ReservationRequestError&&!e.uncertain)recordRejection(localStorage,scope,a.id,e.code);throw e;}
+  });}catch(e){if(ticket.current()&&mounted.current){
+   if(e instanceof ReservationAccessError){ticket.deny();setDenied(true);setRows([]);setWorkspace(null);}
+   else{setError(e instanceof Error?e.message:'No se confirmó el resultado.');try{setPending(readAttempt(localStorage,scope));}catch{setDenied(true);}}
+  }}finally{working.current=false;if(mounted.current)setBusy(false);}
+ }
+ async function recover(){
+  if(!pending||pending.conflictCode||working.current||denied)return;
+  if(pending.status==='pending'){const body={...pending.body};delete body[pending.action==='requests'?'requestId':'operationId'];await command(pending.action,body);return;}
+  const expected=pending;working.current=true;setBusy(true);setError('');const ticket=flights.current.begin(authority);
+  try{await serializedAttempt(scope,async()=>{
+   const head=readAttempt(localStorage,scope);if(!head||head.id!==expected.id||head.status==='pending')throw Error('El intento guardado cambió. Actualiza la consulta.');
+   const w=parseWorkspace(await reservationRequest(scope,prefix+'workspace',undefined,ticket.signal),scope);
+   if(!w.enabled)throw Error('El flujo está deshabilitado. Conservamos el resultado; revisa tu acceso antes de continuar.');
+   const result=parseRequests(await reservationRequest(scope,prefix+'requests',undefined,ticket.signal),scope);
+   if(!ticket.current()||!mounted.current)return;
+   archiveResolved(localStorage,scope,head.id);
+   setWorkspace(w);setRows(result.items);setCursor(result.nextCursor);setPending(null);
+  });}catch(e){if(ticket.current()&&mounted.current){
+   if(e instanceof ReservationAccessError){ticket.deny();setDenied(true);setWorkspace(null);setRows([]);}
+   else setError(e instanceof Error?e.message:'No se pudo consultar. Conservamos el resultado anterior.');
+  }}finally{working.current=false;if(ticket.current()&&mounted.current)setBusy(false);}
+ }
+ async function more(){if(cursor===null||busy)return;const ticket=flights.current.begin(authority);setBusy(true);try{const p=parseRequests(await reservationRequest(scope,prefix+'requests?after='+cursor+'&limit=50',undefined,ticket.signal),scope);if(ticket.current()){if(p.nextCursor!==null&&p.nextCursor<=cursor)throw Error('Paginación inválida.');setRows(old=>[...old,...p.items.filter(x=>!old.some(y=>y.requestId===x.requestId))]);setCursor(p.nextCursor);}}catch(e){if(ticket.current()){if(e instanceof ReservationAccessError){ticket.deny();setDenied(true);setRows([]);}else setError('No se pudo consultar la siguiente página.');}}finally{if(ticket.current())setBusy(false);}}
+ if(denied)return <main className={styles.page}><h1>Acceso por verificar</h1><p>Tu sesión o permiso cambió. Vuelve al acceso único.</p><Link href="/">Ir al acceso único</Link></main>;
+ if(workspace&&!workspace.enabled)return <>{legacy??<p>Este flujo aún no está habilitado.</p>}</>;
+ return <main className={styles.page}><header className={styles.header}><Link href="/">VAFRI · Cambiar acceso</Link>{scope.role==='seller'&&<Link href="/vendedor/minialmacen">Mi minialmacén</Link>}</header>
+ <div className={styles.heading}><p className={styles.eyebrow}>ABASTECIMIENTO · RESERVA COMPLETA</p><h1>{scope.role==='seller'?'Solicitar mercancía':'Solicitudes reservadas'}</h1><p>{workspace?.routeName}</p></div>
+ {error&&<p role="alert" className={styles.notice}>{error}</p>}{busy&&<p role="status">Consultando o guardando…</p>}
+ <button disabled={busy} onClick={()=>setReload(n=>n+1)}>Actualizar consulta</button>
+ {pending&&<section className={styles.panel}><h2>{pending.conflictCode?'Folio en conflicto':pending.status==='pending'?'Resultado por confirmar':'Resultado conservado'}</h2><code>{pending.id}</code>{pending.conflictCode?<p>El folio corresponde a otra operación o versión. Conservamos el intento original. Revisa el folio anterior con Almacén antes de continuar; no se creará ni reenviará otra solicitud automáticamente. ({pending.conflictCode})</p>:pending.status!=='pending'&&<p>{retainedResult(pending)}</p>}<p>{pending.status==='pending'?'El mismo folio y las mismas cantidades se conservan. No crees otra operación.':'Revisa el resultado y consulta la versión vigente antes de continuar.'}</p>{!pending.conflictCode&&<button disabled={busy} onClick={()=>void recover().catch(e=>setError(String(e)))}>{pending.status==='pending'?'Reintentar mismo folio':'Consultar y continuar'}</button>}</section>}
+ {workspace?.enabled&&(scope.role==='seller'?<VendorRequests scope={scope} capabilities={workspace.capabilities} rows={rows} command={command} disabled={busy||!!pending} onDenied={()=>{setDenied(true);setRows([]);}}/>:<WarehouseReservations scope={scope} capabilities={workspace.capabilities} rows={rows} command={command} disabled={busy||!!pending} onDenied={()=>{setDenied(true);setRows([]);}}/>)}
+ {legacy&&<details><summary>Consultar y recuperar folios anteriores</summary>{legacy}</details>}
+ {cursor!==null&&<button disabled={busy} onClick={()=>void more()}>Ver más solicitudes</button>}
+ </main>;
+}
+
+function retainedResult(attempt:Attempt){
+ const receipt=attempt.receipt;if(!receipt||typeof receipt!=='object')return 'Resultado guardado; consulta la versión vigente.';
+ const row=receipt as Record<string,unknown>;
+ if(attempt.status==='rejected'&&typeof row.code==='string')return new ReservationRequestError(row.code,false).message+' ('+row.code+')';
+ return 'Resultado confirmado por el servidor: '+(typeof row.state==='string'?(stateLabel[row.state]??row.state):'registrado')+'.';
+}

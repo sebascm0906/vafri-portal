@@ -1,0 +1,45 @@
+{
+  "item": {
+    "amountTotal": "127.6",
+    "application": {
+      "after": {
+        "tax": "17.6",
+        "total": "127.6",
+        "untaxed": "110.0"
+      },
+      "appliedAt": "2026-11-05T22:42:37Z",
+      "appliedBy": "Synthetic accounting",
+      "before": {
+        "tax": "0.32",
+        "total": "2.32",
+        "untaxed": "2.0"
+      },
+      "lines": [
+        {
+          "discountPercent": "45.0",
+          "id": "64",
+          "name": "Synthetic goods",
+          "priceUnit": "100.0",
+          "quantity": "2.0",
+          "subtotal": "110.0",
+          "total": "127.6"
+        }
+      ],
+      "reason": "already_applied",
+      "status": "applied"
+    },
+    "confirmedAt": "2026-11-05T22:42:37Z",
+    "confirmedBy": "Synthetic accounting",
+    "currency": "USD",
+    "finalPercent": "45",
+    "financialToken": "75a80f284d3be44f5fdc8ea5b827bbff958e21abfecf3bc06af1be5cb68e8cb0",
+    "id": "25",
+    "invoiceId": "25",
+    "label": "Borrador #25",
+    "receiverName": "Synthetic Mercado Libre receiver",
+    "revision": 3,
+    "status": "applied",
+    "suggestedPercent": "50"
+  },
+  "replayed": true
+}

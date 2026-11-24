@@ -1,0 +1,463 @@
+{
+  "seller_workspace": {
+    "assignmentId": 490,
+    "capabilities": [
+      "supply.reserve",
+      "supply.cancel-own",
+      "supply.read"
+    ],
+    "contractVersion": "2.0.0",
+    "enabled": true,
+    "identityId": 869,
+    "portalAccessId": "supply:490",
+    "routeId": 491,
+    "routeName": "MEF Synthetic Route",
+    "scope": {
+      "assignmentId": 490,
+      "identityId": 869,
+      "portalAccessId": "supply:490"
+    },
+    "version": 2
+  },
+  "cross_version_conflict": {
+    "code": "idempotency_conflict"
+  },
+  "reserved_request": {
+    "assignmentId": 490,
+    "canCancel": true,
+    "contractVersion": "2.0.0",
+    "createdAt": "2026-11-16T20:20:28Z",
+    "customerId": null,
+    "customerName": null,
+    "fractions": [
+      {
+        "authority": null,
+        "blockingReason": null,
+        "canConfirm": false,
+        "canDraft": false,
+        "canStart": false,
+        "companyId": 1,
+        "destination": {
+          "id": 1367,
+          "name": "Synthetic truck",
+          "usage": "internal"
+        },
+        "draftLines": [
+          {
+            "companyId": 1,
+            "linkId": 507,
+            "productCode": "",
+            "productId": 607,
+            "productName": "Synthetic supply article",
+            "quantity": 3.0,
+            "reason": "",
+            "rounding": 0.01,
+            "uom": "Units",
+            "uomId": 1
+          }
+        ],
+        "finalLines": null,
+        "linkId": 507,
+        "originalLines": [
+          {
+            "companyId": 1,
+            "linkId": 507,
+            "productCode": "",
+            "productId": 607,
+            "productName": "Synthetic supply article",
+            "quantity": 3.0,
+            "rounding": 0.01,
+            "uom": "Units",
+            "uomId": 1
+          }
+        ],
+        "physicalWarehouseId": 505,
+        "physicalWarehouseName": "Synthetic Bodega",
+        "pickingId": null,
+        "revision": 0,
+        "state": "reserved",
+        "warehouseId": 1,
+        "warehouseName": "My Company"
+      }
+    ],
+    "fulfillment": "truck",
+    "identityId": 869,
+    "originalLines": [
+      {
+        "companyId": 1,
+        "linkId": 507,
+        "productCode": "",
+        "productId": 607,
+        "productName": "Synthetic supply article",
+        "quantity": 3.0,
+        "rounding": 0.01,
+        "uom": "Units",
+        "uomId": 1
+      }
+    ],
+    "purpose": "resupply",
+    "requestId": "11000000-0000-4000-8000-000000000001",
+    "revision": 0,
+    "routeId": 491,
+    "routeName": "MEF Synthetic Route",
+    "scope": {
+      "assignmentId": 490,
+      "identityId": 869,
+      "portalAccessId": "supply:490"
+    },
+    "state": "reserved",
+    "version": 2
+  },
+  "seller_requests": {
+    "assignmentId": 490,
+    "contractVersion": "2.0.0",
+    "identityId": 869,
+    "items": [
+      {
+        "assignmentId": 490,
+        "canCancel": true,
+        "contractVersion": "2.0.0",
+        "createdAt": "2026-11-16T20:20:28Z",
+        "customerId": null,
+        "customerName": null,
+        "fractions": [
+          {
+            "authority": null,
+            "blockingReason": null,
+            "canConfirm": false,
+            "canDraft": false,
+            "canStart": false,
+            "companyId": 1,
+            "destination": {
+              "id": 1367,
+              "name": "Synthetic truck",
+              "usage": "internal"
+            },
+            "draftLines": [
+              {
+                "companyId": 1,
+                "linkId": 507,
+                "productCode": "",
+                "productId": 607,
+                "productName": "Synthetic supply article",
+                "quantity": 3.0,
+                "reason": "",
+                "rounding": 0.01,
+                "uom": "Units",
+                "uomId": 1
+              }
+            ],
+            "finalLines": null,
+            "linkId": 507,
+            "originalLines": [
+              {
+                "companyId": 1,
+                "linkId": 507,
+                "productCode": "",
+                "productId": 607,
+                "productName": "Synthetic supply article",
+                "quantity": 3.0,
+                "rounding": 0.01,
+                "uom": "Units",
+                "uomId": 1
+              }
+            ],
+            "physicalWarehouseId": 505,
+            "physicalWarehouseName": "Synthetic Bodega",
+            "pickingId": null,
+            "revision": 0,
+            "state": "reserved",
+            "warehouseId": 1,
+            "warehouseName": "My Company"
+          }
+        ],
+        "fulfillment": "truck",
+        "identityId": 869,
+        "originalLines": [
+          {
+            "companyId": 1,
+            "linkId": 507,
+            "productCode": "",
+            "productId": 607,
+            "productName": "Synthetic supply article",
+            "quantity": 3.0,
+            "rounding": 0.01,
+            "uom": "Units",
+            "uomId": 1
+          }
+        ],
+        "purpose": "resupply",
+        "requestId": "11000000-0000-4000-8000-000000000001",
+        "revision": 0,
+        "routeId": 491,
+        "routeName": "MEF Synthetic Route",
+        "scope": {
+          "assignmentId": 490,
+          "identityId": 869,
+          "portalAccessId": "supply:490"
+        },
+        "state": "reserved",
+        "version": 2
+      }
+    ],
+    "nextCursor": null,
+    "portalAccessId": "supply:490",
+    "scope": {
+      "assignmentId": 490,
+      "identityId": 869,
+      "portalAccessId": "supply:490"
+    },
+    "version": 2
+  },
+  "stale_revision_error": {
+    "code": "stale_revision"
+  },
+  "warehouse_workspace": {
+    "capabilities": [
+      "supply.start",
+      "supply.draft",
+      "supply.confirm"
+    ],
+    "companyId": 1,
+    "contractVersion": "2.0.0",
+    "enabled": true,
+    "identityId": 870,
+    "portalAccessId": "grant:89",
+    "scope": {
+      "companyId": 1,
+      "identityId": 870,
+      "portalAccessId": "grant:89"
+    },
+    "version": 2
+  },
+  "warehouse_requests": {
+    "companyId": 1,
+    "contractVersion": "2.0.0",
+    "identityId": 870,
+    "items": [
+      {
+        "assignmentId": 490,
+        "canCancel": false,
+        "contractVersion": "2.0.0",
+        "createdAt": "2026-11-16T20:20:28Z",
+        "customerId": null,
+        "customerName": null,
+        "fractions": [
+          {
+            "authority": null,
+            "blockingReason": null,
+            "canConfirm": false,
+            "canDraft": false,
+            "canStart": true,
+            "companyId": 1,
+            "destination": {
+              "id": 1367,
+              "name": "Synthetic truck",
+              "usage": "internal"
+            },
+            "draftLines": [
+              {
+                "companyId": 1,
+                "linkId": 507,
+                "productCode": "",
+                "productId": 607,
+                "productName": "Synthetic supply article",
+                "quantity": 3.0,
+                "reason": "",
+                "rounding": 0.01,
+                "uom": "Units",
+                "uomId": 1
+              }
+            ],
+            "finalLines": null,
+            "linkId": 507,
+            "originalLines": [
+              {
+                "companyId": 1,
+                "linkId": 507,
+                "productCode": "",
+                "productId": 607,
+                "productName": "Synthetic supply article",
+                "quantity": 3.0,
+                "rounding": 0.01,
+                "uom": "Units",
+                "uomId": 1
+              }
+            ],
+            "physicalWarehouseId": 505,
+            "physicalWarehouseName": "Synthetic Bodega",
+            "pickingId": null,
+            "revision": 0,
+            "state": "reserved",
+            "warehouseId": 1,
+            "warehouseName": "My Company"
+          }
+        ],
+        "fulfillment": "truck",
+        "identityId": 869,
+        "originalLines": [
+          {
+            "companyId": 1,
+            "linkId": 507,
+            "productCode": "",
+            "productId": 607,
+            "productName": "Synthetic supply article",
+            "quantity": 3.0,
+            "rounding": 0.01,
+            "uom": "Units",
+            "uomId": 1
+          }
+        ],
+        "purpose": "resupply",
+        "requestId": "11000000-0000-4000-8000-000000000001",
+        "revision": 0,
+        "routeId": 491,
+        "routeName": "MEF Synthetic Route",
+        "scope": {
+          "companyId": 1,
+          "identityId": 870,
+          "portalAccessId": "grant:89"
+        },
+        "state": "reserved",
+        "version": 2
+      }
+    ],
+    "nextCursor": null,
+    "portalAccessId": "grant:89",
+    "scope": {
+      "companyId": 1,
+      "identityId": 870,
+      "portalAccessId": "grant:89"
+    },
+    "version": 2
+  },
+  "confirmed_request": {
+    "assignmentId": 490,
+    "canCancel": false,
+    "contractVersion": "2.0.0",
+    "createdAt": "2026-11-16T20:20:28Z",
+    "customerId": null,
+    "customerName": null,
+    "fractions": [
+      {
+        "authority": "warehouse_confirmation",
+        "blockingReason": null,
+        "canConfirm": false,
+        "canDraft": false,
+        "canStart": false,
+        "companyId": 1,
+        "destination": {
+          "id": 1367,
+          "name": "Synthetic truck",
+          "usage": "internal"
+        },
+        "draftLines": [
+          {
+            "companyId": 1,
+            "linkId": 507,
+            "productCode": "",
+            "productId": 607,
+            "productName": "Synthetic supply article",
+            "quantity": 3.0,
+            "reason": "",
+            "rounding": 0.01,
+            "uom": "Units",
+            "uomId": 1
+          }
+        ],
+        "finalLines": [
+          {
+            "companyId": 1,
+            "linkId": 507,
+            "productCode": "",
+            "productId": 607,
+            "productName": "Synthetic supply article",
+            "quantity": 3.0,
+            "reason": "",
+            "rounding": 0.01,
+            "uom": "Units",
+            "uomId": 1
+          }
+        ],
+        "linkId": 507,
+        "originalLines": [
+          {
+            "companyId": 1,
+            "linkId": 507,
+            "productCode": "",
+            "productId": 607,
+            "productName": "Synthetic supply article",
+            "quantity": 3.0,
+            "rounding": 0.01,
+            "uom": "Units",
+            "uomId": 1
+          }
+        ],
+        "physicalWarehouseId": 505,
+        "physicalWarehouseName": "Synthetic Bodega",
+        "pickingId": 329,
+        "revision": 2,
+        "state": "confirmed",
+        "warehouseId": 1,
+        "warehouseName": "My Company"
+      }
+    ],
+    "fulfillment": "truck",
+    "identityId": 869,
+    "originalLines": [
+      {
+        "companyId": 1,
+        "linkId": 507,
+        "productCode": "",
+        "productId": 607,
+        "productName": "Synthetic supply article",
+        "quantity": 3.0,
+        "rounding": 0.01,
+        "uom": "Units",
+        "uomId": 1
+      }
+    ],
+    "purpose": "resupply",
+    "requestId": "11000000-0000-4000-8000-000000000001",
+    "revision": 2,
+    "routeId": 491,
+    "routeName": "MEF Synthetic Route",
+    "scope": {
+      "companyId": 1,
+      "identityId": 870,
+      "portalAccessId": "grant:89"
+    },
+    "state": "completed",
+    "version": 2
+  },
+  "warehouse_disabled_workspace": {
+    "capabilities": [],
+    "companyId": 1,
+    "contractVersion": "2.0.0",
+    "enabled": false,
+    "identityId": 870,
+    "portalAccessId": "grant:89",
+    "scope": {
+      "companyId": 1,
+      "identityId": 870,
+      "portalAccessId": "grant:89"
+    },
+    "version": 2
+  },
+  "seller_disabled_workspace": {
+    "assignmentId": 490,
+    "capabilities": [],
+    "contractVersion": "2.0.0",
+    "enabled": false,
+    "identityId": 869,
+    "portalAccessId": "supply:490",
+    "routeId": 491,
+    "routeName": "MEF Synthetic Route",
+    "scope": {
+      "assignmentId": 490,
+      "identityId": 869,
+      "portalAccessId": "supply:490"
+    },
+    "version": 2
+  }
+}

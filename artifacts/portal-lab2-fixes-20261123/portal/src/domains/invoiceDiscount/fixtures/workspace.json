@@ -1,0 +1,38 @@
+{
+  "canManage": true,
+  "companyName": "MEF — Prueba aislada",
+  "items": [
+    {
+      "amountTotal": "200.0",
+      "application": {
+        "after": null,
+        "appliedAt": null,
+        "appliedBy": null,
+        "before": null,
+        "lines": [],
+        "reason": "configuration_required",
+        "status": "blocked"
+      },
+      "confirmedAt": null,
+      "confirmedBy": null,
+      "currency": "USD",
+      "finalPercent": null,
+      "financialToken": "3014271ce0a96b0fa48ab6482ce28088439a21da4630f4cf336e1edf3269907a",
+      "id": "26",
+      "invoiceId": "26",
+      "label": "Borrador #26",
+      "receiverName": "Synthetic Mercado Libre receiver",
+      "revision": 1,
+      "status": "pending",
+      "suggestedPercent": "50"
+    }
+  ],
+  "role": "accounting",
+  "scope": {
+    "accessId": "grant:26",
+    "companyId": "1",
+    "identityId": "26"
+  },
+  "total": 1,
+  "truncated": false
+}

@@ -1,0 +1,9 @@
+import {expect,it} from 'vitest';
+import {parseMiniWarehouses} from './contract';
+import {scope,warehouse,base,row} from './fixtures';
+it('accepts one shared warehouse with separately owned stock',()=>{const result=parseMiniWarehouses({...base,selectedWarehouseId:warehouse.id,inventoryState:'available',rows:[row]},scope,warehouse.id,0);expect(result.warehouses).toHaveLength(1);expect(result.rows[0].companyName).toBe('VAFRI');});
+it.each(['activeCompanyId','portalIdentityId','portalAccessId'])('rejects stale session %s',key=>{expect(()=>parseMiniWarehouses({...base,[key]:'other'},scope,null,0)).toThrow();});
+it('rejects unauthorized ownership and duplicated logical warehouses',()=>{expect(()=>parseMiniWarehouses({...base,selectedWarehouseId:warehouse.id,inventoryState:'available',rows:[{...row,companyId:'99'}]},scope,warehouse.id,0)).toThrow();expect(()=>parseMiniWarehouses({...base,warehouses:[warehouse,warehouse]},scope,null,0)).toThrow();});
+it('does not accept stock in pending locations or enable adjustments',()=>{expect(()=>parseMiniWarehouses({...base,canAdjust:true},scope,null,0)).toThrow();expect(()=>parseMiniWarehouses({...base,selectedWarehouseId:warehouse.id,inventoryState:'pending',rows:[row]},scope,warehouse.id,0)).toThrow();});
+it('rejects nonfinite stock and nonadvancing pages',()=>{expect(()=>parseMiniWarehouses({...base,selectedWarehouseId:warehouse.id,inventoryState:'available',rows:[{...row,quantity:NaN}]},scope,warehouse.id,0)).toThrow();expect(()=>parseMiniWarehouses({...base,nextOffset:0},scope,null,0)).toThrow();});
+it('rejects more owner companies in stock than configured links',()=>{expect(()=>parseMiniWarehouses({...base,warehouses:[{...warehouse,configurationStatus:'partial',configuredCompanyCount:1}],selectedWarehouseId:warehouse.id,inventoryState:'available',rows:[row,{...row,quantId:'6',companyId:'2',companyName:'MEF'}]},scope,warehouse.id,0)).toThrow();});

@@ -1,0 +1,27 @@
+{
+  "item": {
+    "amountTotal": "200.0",
+    "application": {
+      "after": null,
+      "appliedAt": null,
+      "appliedBy": null,
+      "before": null,
+      "lines": [],
+      "reason": "configuration_required",
+      "status": "blocked"
+    },
+    "confirmedAt": "2026-11-05T22:42:37Z",
+    "confirmedBy": "Synthetic accounting",
+    "currency": "USD",
+    "finalPercent": "42.25",
+    "financialToken": "3014271ce0a96b0fa48ab6482ce28088439a21da4630f4cf336e1edf3269907a",
+    "id": "26",
+    "invoiceId": "26",
+    "label": "Borrador #26",
+    "receiverName": "Synthetic Mercado Libre receiver",
+    "revision": 2,
+    "status": "confirmed",
+    "suggestedPercent": "50"
+  },
+  "replayed": false
+}

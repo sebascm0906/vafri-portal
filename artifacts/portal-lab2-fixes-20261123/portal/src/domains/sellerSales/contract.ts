@@ -1,0 +1,52 @@
+import type {PortalScope} from '@/auth/portal-api';
+
+export type Price={productId:string;unitPrice:number;minimumGross:string};
+export type Customer={id:string;name:string;address:string;scheduledDate:string|null;sequence:number|null;kind:string;priceList:string;
+ accountState:string;agingState:string;cashAllowed:boolean;cashReason:string;discountsAllowed:boolean;prices:Price[]};
+export type Product={id:string;sku:string;name:string;loaded:number;available:number};
+export type Sale={id:string;name:string;customer:string;total:number;state:string;createdAt:string;lines:{product:string;quantity:number;total:number}[]};
+export type Workspace={state:'ready'|'no_load'|'multiple_loads'|'not_departed';companyName:string;sellerName:string;
+ load:{id:string;routeKey:string;routeDate:string;state:string}|null;customers:Customer[];products:Product[];sales:Sale[]};
+
+const bad=()=>new Error('Respuesta de ventas no válida.');
+const obj=(v:unknown):Record<string,unknown>=>{if(!v||typeof v!=='object'||Array.isArray(v))throw bad();return v as Record<string,unknown>;};
+const str=(v:unknown,empty=true):string=>{if(typeof v!=='string'||(!empty&&!v.trim()))throw bad();return v;};
+const opt=(v:unknown):string=>v===undefined||v===null?'':str(v);
+const num=(v:unknown):number=>{if(typeof v!=='number'||!Number.isFinite(v))throw bad();return v;};
+const list=(v:unknown):unknown[]=>{if(!Array.isArray(v))throw bad();return v;};
+const bool=(v:unknown):boolean=>{if(typeof v!=='boolean')throw bad();return v;};
+export function parseSales(v:unknown):Sale[]{return list(v).map(x=>{const s=obj(x);return {id:str(s.id,false),name:str(s.name,false),customer:str(s.customer),total:num(s.total),state:str(s.state),createdAt:str(s.createdAt),
+ lines:list(s.lines).map(y=>{const l=obj(y);return {product:str(l.product),quantity:num(l.quantity),total:num(l.total)};})};});}
+export function parseWorkspace(v:unknown,scope:PortalScope):Workspace{
+ const b=obj(v);if(b.identityId!==scope.identityId||b.accessId!==scope.accessId||b.companyId!==scope.companyId)throw bad();
+ const state=str(b.state);if(!['ready','no_load','multiple_loads','not_departed'].includes(state))throw bad();
+ const load=b.load===null||b.load===undefined?null:(()=>{const l=obj(b.load);return {id:str(l.id,false),routeKey:str(l.routeKey),routeDate:str(l.routeDate),state:str(l.state)};})();
+ return {state:state as Workspace['state'],companyName:str(b.companyName,false),sellerName:opt(b.sellerName),load,
+  customers:list(b.customers).map(x=>{const c=obj(x);return {id:str(c.id,false),name:str(c.name,false),address:opt(c.address),
+   scheduledDate:c.scheduledDate===null||c.scheduledDate===undefined?null:str(c.scheduledDate),sequence:c.sequence===null||c.sequence===undefined?null:num(c.sequence),
+   kind:opt(c.kind),priceList:opt(c.priceList),accountState:opt(c.accountState),agingState:opt(c.agingState),cashAllowed:bool(c.cashAllowed),cashReason:opt(c.cashReason),
+   discountsAllowed:bool(c.discountsAllowed),prices:list(c.prices).map(y=>{const p=obj(y);return {productId:str(p.productId,false),unitPrice:num(p.unitPrice),minimumGross:str(p.minimumGross)};})};}),
+  products:list(b.products).map(x=>{const p=obj(x);return {id:str(p.id,false),sku:opt(p.sku),name:str(p.name,false),loaded:num(p.loaded),available:num(p.available)};}),
+  sales:parseSales(b.sales)};
+}
+/** Same rounding as the server: ceil(price × (1 − discount%) × quantity) in cents, per line. */
+export function lineCents(unitPrice:number,discount:number,quantity:number):number{
+ return Math.ceil(Math.round(unitPrice*(100-discount)*quantity*100)/100);
+}
+export const money=(cents:number)=>(cents/100).toLocaleString('es-MX',{style:'currency',currency:'MXN'});
+export const REASONS:Record<string,string>={
+ customer_not_authorized:'Cliente no autorizado en esta empresa',invoice_date_missing:'Factura sin fecha de emisión',overdue_balance:'Saldo vencido',
+ commercial_configuration_invalid:'Sin precio válido en su lista',product_unavailable:'Producto no disponible para venta',quantity_pricing_unsupported:'Precio por volumen no soportado',
+};
+export const ERRORS:Record<string,string>={
+ stock_insufficient:'No hay suficiente mercancía en la carga para esa cantidad.',
+ version_conflict:'Los precios o la carga cambiaron. Actualiza y revisa la venta antes de confirmar.',
+ forbidden:'Este cliente no puede comprar de contado en este momento.',
+ invalid_transition:'La carga todavía no ha salido; aún no se puede vender.',
+ mixed_load_unsupported:'Hay otra carga con los mismos productos en ruta. Avisa a Almacén.',
+ minimum_configuration_invalid:'El precio quedaría por debajo del mínimo autorizado.',
+ weekly_close_conflict:'La semana de esta carga ya está en cierre.',
+ assignment_required:'No tienes una carga vigente en esta empresa.',
+ idempotency_conflict:'Esta venta ya se registró con otros datos. Actualiza la pantalla.',
+ scope_mismatch:'La venta no corresponde a tu carga o ruta. Actualiza la pantalla.',
+};

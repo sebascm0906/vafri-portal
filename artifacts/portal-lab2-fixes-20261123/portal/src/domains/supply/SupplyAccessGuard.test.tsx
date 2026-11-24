@@ -1,0 +1,13 @@
+import React from 'react';
+import {afterEach,it,expect,vi} from 'vitest';
+import {render,screen,cleanup} from '@testing-library/react';
+import {Supply} from './Supply';
+import {parsePortalSession} from '@/auth/portal-api';
+const state=vi.hoisted(()=>({session:null as unknown}));
+vi.mock('@/auth/use-portal-session',()=>({usePortalSession:()=>({session:state.session,loading:false})}));
+function session(available=true){const access={id:'supply:7',role:'supply',companyId:null,companyIds:['1'],assignmentId:7,companyName:'MEF',label:'Ruta prueba',href:'/vendedor/solicitudes',available};return parsePortalSession({identityId:'5',name:'Prueba',identityKind:'employee',expiresAt:'2099-01-01T00:00:00Z',csrfToken:'csrf',accesses:[access],activeAccess:access});}
+afterEach(()=>{cleanup();localStorage.clear();vi.unstubAllGlobals();});
+it('does not call supply APIs when the selected access is unavailable',()=>{state.session=session(false);const fetch=vi.fn();vi.stubGlobal('fetch',fetch);render(<Supply/>);expect(screen.getByText(/Estamos preparando este acceso/)).toBeTruthy();expect(fetch).not.toHaveBeenCalled();expect(screen.queryByText('Enviar solicitud')).toBeNull();});
+it('removes the operational form after an authorization rejection',async()=>{state.session=session();vi.stubGlobal('fetch',vi.fn(async()=>({ok:false,status:403,json:async()=>({error:'access_denied'})})));render(<Supply/>);await screen.findByText('Selecciona tu recorrido desde el acceso único.');expect(screen.queryByText('Enviar solicitud')).toBeNull();expect(screen.queryByRole('region',{name:'Preparación de Almacén'})).toBeNull();});
+
+it('allows a newly selected scope after rejecting the old scope',async()=>{state.session=session();let allowed=false;vi.stubGlobal('fetch',vi.fn(async(path:string)=>{if(!allowed)return {ok:false,status:403,json:async()=>({})};let value:unknown={items:[],nextCursor:null};if(path==='/supply/v2/workspace')value={version:2,contractVersion:'2.0.0',enabled:false,capabilities:[],identityId:5,assignmentId:7,portalAccessId:'supply:7',scope:{identityId:5,assignmentId:7,portalAccessId:'supply:7'}};else if(path.includes('workspace'))value={version:1,identityId:5,assignmentId:7,routeName:'Recorrido válido',companyIds:[1]};else if(path.includes('products'))value={identityId:5,assignmentId:7,items:[],nextCursor:null};else if(path.includes('preparation-status'))value={version:1,identityId:5,assignmentId:7,items:[],nextCursor:null};return {ok:true,status:200,json:async()=>value};}));const view=render(<Supply/>);await screen.findByText('Selecciona tu recorrido desde el acceso único.');allowed=true;state.session={...session(),csrfToken:'renewed'};view.rerender(<Supply/>);await screen.findByText('Folios anteriores');});

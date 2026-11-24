@@ -1,0 +1,89 @@
+"use client";
+import { useMemo, useState, Fragment, createContext, type ReactNode } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { portalRoles, type PortalRole, type PortalScope } from "./portal-api";
+import { usePortalSession, announceAccessChange } from "./use-portal-session";
+import styles from "./PortalAccess.module.css";
+import { AppShell } from "@/ui/AppShell";
+import { portalNavigation } from "@/ui/navigation";
+import { SessionExpiryNotice, useSessionKeeper } from "./session-keeper";
+export const PortalScopeContext = createContext<PortalScope | undefined>(
+  undefined,
+);
+export function PortalGuard({
+  role,
+  children,
+}: {
+  role: PortalRole;
+  children?: ReactNode;
+}) {
+  const router = useRouter();
+  const { api, session, setSession, loading, error, setError, busyRef } =
+    usePortalSession();
+  const [working, setWorking] = useState(false);
+  const keeper = useSessionKeeper(api, session, setSession);
+  // Stable scope: a background session check must not make workspaces reload their data.
+  const identityId = session?.identityId, accessId = session?.activeAccess?.id, companyId = session?.activeAccess?.companyId;
+  const scope = useMemo(
+    () => (identityId && accessId && companyId ? { identityId, accessId, companyId } : undefined),
+    [identityId, accessId, companyId],
+  );
+  async function logout() {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setWorking(true);
+    try {
+      await api.logout();
+      setSession(null);
+      announceAccessChange();
+      router.push("/");
+    } catch {
+      setError("No se pudo confirmar el cierre de sesión. Revisa tu conexión.");
+    } finally {
+      busyRef.current = false;
+      setWorking(false);
+    }
+  }
+  if (loading)
+    return (
+      <main className={styles.status}>
+        <p role="status">Verificando acceso…</p>
+      </main>
+    );
+  if (!session || session.activeAccess?.role !== role || session.activeAccess.companyId === null)
+    return (
+      <main className={styles.status}>
+        <h1>Selecciona un acceso autorizado</h1>
+        <p>{error || "Ingresa desde el portal para continuar."}</p>
+        <Link href="/">Ir al acceso único</Link>
+      </main>
+    );
+  const catalog = process.env.NEXT_PUBLIC_CATALOG_LAB === '1' ||
+    (process.env.NEXT_PUBLIC_CATALOG_CONSULTATION === '1' && ['1', '2'].includes(session.activeAccess.companyId));
+  return (
+    <AppShell portalLabel={portalRoles[role].label} companyName={session.activeAccess.companyName} userName={session.name}
+      navigation={portalNavigation(role, {catalog})} working={working} error={error} onLogout={() => void logout()}>
+      <SessionExpiryNotice {...keeper} />
+      <Fragment
+        key={`${session.identityId}:${session.activeAccess.id}:${session.activeAccess.companyId}`}
+      >
+        <PortalScopeContext.Provider value={scope}>
+          {children ?? (
+            <main className={styles.status}>
+              <h1>{portalRoles[role].label}</h1>
+              <p>
+                Tu acceso está autorizado para{" "}
+                {session.activeAccess.companyName}.
+              </p>
+              <p>
+                Las funciones de este módulo están pendientes de conexión. Aquí
+                aparecerán cuando estén habilitadas.
+              </p>
+            </main>
+          )}
+        </PortalScopeContext.Provider>
+      </Fragment>
+    </AppShell>
+  );
+}

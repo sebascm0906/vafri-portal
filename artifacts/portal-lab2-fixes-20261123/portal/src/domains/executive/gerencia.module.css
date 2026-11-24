@@ -1,0 +1,24 @@
+.navigation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+.navigation button {
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius:var(--radius-sm);
+  background: white;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.navigation button[aria-current] {
+  background: var(--ink);
+  color: white;
+}
+.navigation button:focus-visible {
+  outline: 3px solid var(--warning-line);
+  outline-offset: 3px;
+}

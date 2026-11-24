@@ -1,0 +1,130 @@
+'use client';
+import {useContext,useEffect,useMemo,useState,useSyncExternalStore} from 'react';
+import {PortalScopeContext} from '@/auth/PortalGuard';
+import {PortalApi} from '@/auth/portal-api';
+import {ERRORS,REASONS,lineCents,money,parseSales,parseWorkspace,type Customer,type Sale,type Workspace} from './contract';
+import s from './SellerSales.module.css';
+
+const DAYS=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+const dayLabel=(date:string|null)=>date?`${DAYS[new Date(date+'T12:00:00').getDay()]} ${date.slice(8,10)}/${date.slice(5,7)}`:'Sin día';
+const subscribe=(cb:()=>void)=>{window.addEventListener('hashchange',cb);return()=>window.removeEventListener('hashchange',cb);};
+const readView=()=>window.location.hash==='#ventas'?'sales':'sell';
+type Cart=Record<string,{quantity:number;discount:number}>;
+
+export function SellerSales(){
+ const scope=useContext(PortalScopeContext);
+ const view=useSyncExternalStore(subscribe,readView,()=>'sell');
+ const [revision,setRevision]=useState(0);
+ const [loaded,setLoaded]=useState<{revision:number;data:Workspace|null;error:string}|null>(null);
+ const [customerId,setCustomerId]=useState<string|null>(null);
+ const [sales,setSales]=useState<Sale[]|null>(null);
+ useEffect(()=>{
+  if(!scope)return;let active=true;const abort=new AbortController();const requested=revision;
+  fetch('/portal/seller/workspace',{credentials:'same-origin',cache:'no-store',signal:abort.signal})
+   .then(async r=>{if(!r.ok)throw new Error(String(r.status));return parseWorkspace(await r.json(),scope);})
+   .then(data=>{if(active){setLoaded({revision:requested,data,error:''});setSales(null);}})
+   .catch(()=>{if(active&&!abort.signal.aborted)setLoaded({revision:requested,data:null,error:'No fue posible consultar tu carga. Revisa tu conexión e intenta de nuevo.'});});
+  return()=>{active=false;abort.abort();};
+ },[scope,revision]);
+ if(!scope)return null;
+ const data=loaded?.data??null;
+ const reload=()=>setRevision(v=>v+1);
+ const customer=data?.customers.find(c=>c.id===customerId)??null;
+ return <section className={s.page} aria-label="Ventas">
+  <header className={s.heading}><p className={s.eyebrow}>VENTA EN RUTA · {data?.companyName??''}</p>
+   <h1>{view==='sales'?'Ventas de la carga':customer?customer.name:'Vender'}</h1>
+   {data?.load&&<p className={s.hint}>Carga {data.load.routeKey} · {data.load.routeDate}</p>}</header>
+  {!loaded&&<p role="status">Consultando tu carga…</p>}
+  {loaded?.error&&<p role="alert" className={s.error}>{loaded.error} <button type="button" onClick={reload}>Reintentar</button></p>}
+  {data&&data.state!=='ready'&&<div className={s.notice} role="status">{
+   data.state==='no_load'?'No tienes una carga asignada en esta empresa. Cuando Almacén te asigne una y salga, aquí podrás vender.':
+   data.state==='not_departed'?'Tu carga todavía no ha salido del almacén. Podrás vender en cuanto se registre la salida.':
+   'Tienes más de una carga vigente en esta empresa. Avisa a Almacén para resolverlo.'}</div>}
+  {data?.state==='ready'&&(view==='sales'?<SalesList sales={sales??data.sales}/>:
+   customer?<SaleForm key={customer.id} data={data} customer={customer} onBack={()=>setCustomerId(null)} onSold={next=>{setSales(next);}} onReload={reload}/>:
+   <CustomerPicker customers={data.customers} onPick={setCustomerId}/>)}
+ </section>;
+}
+
+function CustomerPicker({customers,onPick}:{customers:Customer[];onPick:(id:string)=>void}){
+ const [query,setQuery]=useState('');
+ const groups=useMemo(()=>{const q=query.trim().toLowerCase();const map=new Map<string,Customer[]>();
+  for(const c of customers.filter(c=>!q||c.name.toLowerCase().includes(q)||c.address.toLowerCase().includes(q))){const k=dayLabel(c.scheduledDate);map.set(k,[...(map.get(k)??[]),c]);}
+  return [...map.entries()];},[customers,query]);
+ if(!customers.length)return <p className={s.notice}>Tu ruta de esta semana no tiene clientes publicados. Pide a Gerencia que publique la semana.</p>;
+ return <>
+  <label className={s.search}>Buscar cliente<input value={query} maxLength={100} placeholder="Nombre o dirección" onChange={e=>setQuery(e.target.value)}/></label>
+  {groups.map(([day,list])=><section key={day} className={s.day} aria-label={day}><h2>{day}</h2><ul className={s.customers}>{list.map(c=><li key={c.id}>
+   <button type="button" disabled={!c.cashAllowed} onClick={()=>onPick(c.id)}>
+    <strong>{c.name}</strong><span>{c.address||'Sin dirección'}</span>
+    <small className={c.cashAllowed?s.okText:s.blocked}>{c.cashAllowed?`${c.priceList} · ${c.accountState}`:REASONS[c.cashReason]??'No disponible para venta'}</small>
+   </button></li>)}</ul></section>)}
+ </>;
+}
+
+function SaleForm({data,customer,onBack,onSold,onReload}:{data:Workspace;customer:Customer;onBack:()=>void;onSold:(sales:Sale[])=>void;onReload:()=>void}){
+ const scope=useContext(PortalScopeContext)!;
+ const [cart,setCart]=useState<Cart>({}),[query,setQuery]=useState(''),[confirming,setConfirming]=useState(false);
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[pending,setPending]=useState<string|null>(null),[receipt,setReceipt]=useState<string|null>(null);
+ const prices=new Map(customer.prices.map(p=>[p.productId,p]));
+ const products=data.products.filter(p=>prices.has(p.id)&&(!query.trim()||p.name.toLowerCase().includes(query.trim().toLowerCase())||p.sku.toLowerCase().includes(query.trim().toLowerCase())));
+ const lines=Object.entries(cart).filter(([,l])=>l.quantity>0).map(([id,l])=>({id,...l,price:prices.get(id)!.unitPrice,name:data.products.find(p=>p.id===id)!.name,cents:lineCents(prices.get(id)!.unitPrice,l.discount,l.quantity)}));
+ const total=lines.reduce((a,l)=>a+l.cents,0);
+ const set=(id:string,patch:Partial<{quantity:number;discount:number}>)=>{if(pending||receipt)return;setCart(c=>({...c,[id]:{...(c[id]??{quantity:0,discount:0}),...patch}}));setConfirming(false);setError('');};
+ async function submit(){
+  if(busy||!lines.length)return;setBusy(true);setError('');
+  const payload=pending??JSON.stringify({operationId:crypto.randomUUID(),createdAt:new Date().toISOString().replace(/\.\d{3}Z$/,'.000Z'),customerId:customer.id,
+   lines:lines.map(l=>({productId:l.id,quantity:l.quantity,discount:l.discount})),expectedTotalCents:total});
+  setPending(payload);
+  try{
+   const session=await new PortalApi().restore();
+   if(session.identityId!==scope.identityId||session.activeAccess?.id!==scope.accessId||String(session.activeAccess.companyId)!==scope.companyId)throw new Error('forbidden');
+   const r=await fetch('/portal/seller/sales',{method:'POST',credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(30000),
+    headers:{'Content-Type':'application/json','X-Vafri-CSRF':session.csrfToken,'X-Vafri-Identity':scope.identityId,'X-Vafri-Access':scope.accessId,'X-Vafri-Company':scope.companyId},body:payload});
+   const body=await r.json().catch(()=>({}));
+   if(!r.ok){if(r.status<500)setPending(null);throw new Error(body?.code||'service');}
+   const result=body?.result;
+   if(result?.code!=='ok'){if(result?.status!=='retryable_error')setPending(null);throw new Error(result?.code||'service');}
+   setReceipt(String(result.orderName));setPending(null);if(body.sales)onSold(parseSales(body.sales));
+  }catch(e){const code=e instanceof Error?e.message:'';setError(ERRORS[code]??'No se confirmó la venta. Puedes reintentar la misma venta sin duplicarla.');}
+  finally{setBusy(false);}
+ }
+ if(receipt)return <div className={s.receipt} role="status"><h2>Venta registrada</h2><p>Pedido <strong>{receipt}</strong> · {money(total)} de contado.</p>
+  <p className={s.hint}>La mercancía quedó apartada de tu carga; la entrega y el cobro se registran aparte.</p>
+  <div className={s.actions}><button type="button" onClick={()=>{onReload();onBack();}}>Vender a otro cliente</button></div></div>;
+ return <div className={s.sale}>
+  <div className={s.products}>
+   <button type="button" className={s.link} onClick={onBack} disabled={busy}>← Cambiar cliente</button>
+   <p className={s.hint}>{customer.address} · {customer.priceList} · {customer.discountsAllowed?'Descuento permitido hasta 19%':'Sin descuento'}</p>
+   <label className={s.search}>Buscar producto<input value={query} maxLength={100} placeholder="Nombre o clave" onChange={e=>setQuery(e.target.value)}/></label>
+   <ul className={s.items}>{products.map(p=>{const line=cart[p.id];const price=prices.get(p.id)!;return <li key={p.id}>
+    <div><strong>{p.name}</strong><small>{p.sku} · Quedan {p.available} de {p.loaded}</small></div>
+    <span className={s.price}>{money(Math.round(price.unitPrice*100))}</span>
+    <label className={s.qty}><span className={s.sr}>Cantidad de {p.name}</span>
+     <input type="number" inputMode="numeric" min={0} max={p.available} value={line?.quantity??0} disabled={!p.available||busy||!!pending}
+      onChange={e=>set(p.id,{quantity:Math.max(0,Math.min(p.available,Math.floor(Number(e.target.value)||0)))})}/></label>
+    {customer.discountsAllowed&&<label className={s.discount}><span className={s.sr}>Descuento de {p.name}</span>
+     <select value={line?.discount??0} disabled={busy||!!pending} onChange={e=>set(p.id,{discount:Number(e.target.value)})}>{Array.from({length:20},(_,i)=><option key={i} value={i}>{i}%</option>)}</select></label>}
+   </li>;})}</ul>
+   {!products.length&&<p>No hay productos de tu carga con precio para este cliente.</p>}
+  </div>
+  <aside className={s.cart} aria-label="Resumen de la venta"><h2>Venta de contado</h2>
+   {!lines.length?<p className={s.hint}>Agrega cantidades para armar la venta.</p>:<ul>{lines.map(l=><li key={l.id}><span>{l.quantity} × {l.name}{l.discount?` (−${l.discount}%)`:''}</span><strong>{money(l.cents)}</strong></li>)}</ul>}
+   <p className={s.total}><span>Total</span><strong>{money(total)}</strong></p>
+   {error&&<p role="alert" className={s.error}>{error}{error.startsWith('Los precios')&&<button type="button" className={s.link} onClick={onReload}>Actualizar</button>}</p>}
+   {!confirming&&!pending?<button type="button" disabled={!lines.length||busy} onClick={()=>setConfirming(true)}>Revisar y confirmar</button>:
+    <div className={s.confirm}><p>¿Confirmas la venta de contado a <strong>{customer.name}</strong> por <strong>{money(total)}</strong>?</p>
+     <div className={s.actions}><button type="button" className={s.secondary} disabled={busy} onClick={()=>{setConfirming(false);setPending(null);setError('');}}>Volver</button>
+      <button type="button" disabled={busy} onClick={()=>void submit()}>{busy?'Registrando…':pending?'Reintentar misma venta':'Confirmar venta'}</button></div></div>}
+  </aside>
+ </div>;
+}
+
+function SalesList({sales}:{sales:Sale[]}){
+ if(!sales.length)return <p className={s.notice}>Todavía no hay ventas registradas en esta carga.</p>;
+ const total=sales.filter(x=>x.state!=='cancel').reduce((a,x)=>a+Math.round(x.total*100),0);
+ return <><p className={s.hint}>{sales.length} ventas · {money(total)}</p><ul className={s.salesList}>{sales.map(x=><li key={x.id}>
+  <div><strong>{x.name}</strong> · {x.customer}<small>{new Date(x.createdAt.replace(' ','T')+'Z').toLocaleString('es-MX')}</small></div>
+  <strong>{money(Math.round(x.total*100))}</strong>
+  <ul>{x.lines.map((l,i)=><li key={i}>{l.quantity} × {l.product}</li>)}</ul></li>)}</ul></>;
+}

@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "identityId": 82,
+  "portalAccessId": "supply:57",
+  "assignmentId": 57,
+  "companyId": null,
+  "route": {
+    "id": 61,
+    "code": "SUPPLY-TEST",
+    "name": "MEF Synthetic Route"
+  },
+  "companies": [
+    {
+      "id": 1,
+      "name": "My Company",
+      "configured": true
+    }
+  ],
+  "links": [
+    {
+      "id": 65,
+      "companyId": 1,
+      "locationId": 175,
+      "locationName": "Synthetic mini root/MEF Synthetic Route"
+    }
+  ],
+  "configurationStatus": "ready",
+  "canAdjust": false,
+  "inventoryState": "available",
+  "rows": [
+    {
+      "quantId": 125,
+      "linkId": 65,
+      "productId": 83,
+      "sku": "",
+      "name": "Synthetic supply article",
+      "uomId": 1,
+      "uom": "Units",
+      "companyId": 1,
+      "companyName": "My Company",
+      "locationId": 175,
+      "location": "Synthetic mini root/MEF Synthetic Route",
+      "lotId": null,
+      "lotName": "",
+      "packageId": null,
+      "packageName": "",
+      "quantity": 12.0,
+      "reserved": 3.0,
+      "available": 9.0,
+      "brand": null
+    }
+  ],
+  "nextCursor": null,
+  "summary": {
+    "version": 1,
+    "scope": "full_query",
+    "piecesComplete": true,
+    "pieceTotals": {
+      "quantity": 12.0,
+      "reserved": 3.0,
+      "available": 9.0
+    },
+    "unconvertedUomIds": [],
+    "byUnit": [
+      {
+        "uomId": 1,
+        "uom": "Units",
+        "quantity": 12.0,
+        "reserved": 3.0,
+        "available": 9.0
+      }
+    ],
+    "byBrand": [
+      {
+        "brand": null,
+        "label": "Sin marca registrada",
+        "pieceTotals": {
+          "quantity": 12.0,
+          "reserved": 3.0,
+          "available": 9.0
+        },
+        "byUnit": [
+          {
+            "uomId": 1,
+            "uom": "Units",
+            "quantity": 12.0,
+            "reserved": 3.0,
+            "available": 9.0
+          }
+        ]
+      }
+    ]
+  }
+}

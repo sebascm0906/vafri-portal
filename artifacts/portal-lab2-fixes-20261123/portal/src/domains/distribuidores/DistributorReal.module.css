@@ -1,0 +1,31 @@
+.portal { max-width:1200px; margin:0 auto; padding:0 24px 64px; gap:20px; color:var(--ink); }
+.portal .navigation { display:flex; gap:24px; overflow-x:auto; border-bottom:1px solid var(--line); }
+.navigation button { flex-shrink:0; border:0; border-bottom:3px solid transparent; border-radius:0; background:transparent; color:var(--muted); min-height:56px; padding:12px 2px; font-size:14px; }
+.navigation button[aria-pressed=true] { border-bottom-color:var(--primary); color:var(--primary); font-weight:700; }
+.portal > section:first-of-type { background:transparent; border:0; border-radius:0; padding:12px 0 0; }
+.portal h1 { font-size:32px; letter-spacing:-.03em; margin:12px 0; }
+.portal h2 { font-size:20px; line-height:1.4; margin:10px 0; }
+.portal p { font-size:14px; color:var(--muted); }
+.portal > section { border-radius:var(--radius-sm); padding:20px 24px; }
+.portal button { color:var(--primary); background:var(--surface); }
+.portal button:disabled { cursor:not-allowed; opacity:.55; }
+.portal .navigation button { background:transparent; }
+.counts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); border-block:1px solid var(--line); padding:20px 0; gap:16px; }
+.counts > div { display:grid; gap:6px; }
+.counts strong { font-size:28px; font-variant-numeric:tabular-nums; }
+.counts span { font-size:13px; color:var(--muted); }
+.portal .state { font-weight:600; color:var(--primary); }
+.portal .state[data-state=attention] { color:var(--warning); }
+.detail { border-top:1px solid var(--primary-soft); }
+.detail summary { cursor:pointer; padding:14px 0; min-height:48px; color:var(--primary); font-size:14px; font-weight:600; }
+.detail ul { padding-left:20px; font-size:14px; line-height:1.65; }
+.portal :focus-visible { outline:3px solid var(--info); outline-offset:3px; }
+@media(max-width:600px){
+ .portal { padding:0 16px 40px; gap:16px; }
+ .portal h1 { font-size:27px; overflow-wrap:anywhere; }
+ .portal h2 { font-size:18px; }
+ .portal > section { padding:16px; }
+ .counts { gap:10px; }
+ .counts strong { font-size:24px; }
+ .counts span { font-size:12px; }
+}

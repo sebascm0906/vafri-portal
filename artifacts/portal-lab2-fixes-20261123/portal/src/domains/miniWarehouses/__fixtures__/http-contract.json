@@ -1,0 +1,177 @@
+{
+  "pending": {
+    "schemaVersion": 1,
+    "portalIdentityId": "22",
+    "portalAccessId": "grant:62",
+    "activeCompanyId": "1",
+    "canAdjust": false,
+    "authorizedCompanies": [
+      {
+        "id": "1",
+        "name": "My Company"
+      },
+      {
+        "id": "42",
+        "name": "Synthetic HTTP owner B"
+      },
+      {
+        "id": "43",
+        "name": "Synthetic HTTP owner C"
+      }
+    ],
+    "warehouses": [
+      {
+        "id": "62",
+        "code": "HTTP-CENTRO",
+        "name": "Centro sint\u00e9tico",
+        "routeName": "Centro sint\u00e9tico",
+        "configured": false,
+        "configurationStatus": "pending",
+        "configuredCompanyCount": 0,
+        "authorizedCompanyCount": 3,
+        "accessLimited": false
+      }
+    ],
+    "selectedWarehouseId": "62",
+    "rows": [],
+    "nextOffset": null,
+    "inventoryState": "pending"
+  },
+  "empty": {
+    "schemaVersion": 1,
+    "portalIdentityId": "22",
+    "portalAccessId": "grant:62",
+    "activeCompanyId": "1",
+    "canAdjust": false,
+    "authorizedCompanies": [
+      {
+        "id": "1",
+        "name": "My Company"
+      },
+      {
+        "id": "42",
+        "name": "Synthetic HTTP owner B"
+      },
+      {
+        "id": "43",
+        "name": "Synthetic HTTP owner C"
+      }
+    ],
+    "warehouses": [
+      {
+        "id": "62",
+        "code": "HTTP-CENTRO",
+        "name": "Centro sint\u00e9tico",
+        "routeName": "Centro sint\u00e9tico",
+        "configured": true,
+        "configurationStatus": "ready",
+        "configuredCompanyCount": 3,
+        "authorizedCompanyCount": 3,
+        "accessLimited": false
+      }
+    ],
+    "selectedWarehouseId": "62",
+    "rows": [],
+    "nextOffset": null,
+    "inventoryState": "empty"
+  },
+  "available": {
+    "schemaVersion": 1,
+    "portalIdentityId": "22",
+    "portalAccessId": "grant:62",
+    "activeCompanyId": "1",
+    "canAdjust": false,
+    "authorizedCompanies": [
+      {
+        "id": "1",
+        "name": "My Company"
+      },
+      {
+        "id": "42",
+        "name": "Synthetic HTTP owner B"
+      },
+      {
+        "id": "43",
+        "name": "Synthetic HTTP owner C"
+      }
+    ],
+    "warehouses": [
+      {
+        "id": "62",
+        "code": "HTTP-CENTRO",
+        "name": "Centro sint\u00e9tico",
+        "routeName": "Centro sint\u00e9tico",
+        "configured": true,
+        "configurationStatus": "ready",
+        "configuredCompanyCount": 3,
+        "authorizedCompanyCount": 3,
+        "accessLimited": false
+      }
+    ],
+    "selectedWarehouseId": "62",
+    "rows": [
+      {
+        "quantId": "19",
+        "companyId": "1",
+        "companyName": "My Company",
+        "productId": "4",
+        "sku": "HTTP-P",
+        "name": "[HTTP-P] Synthetic HTTP product",
+        "uom": "Units",
+        "locationId": "634",
+        "location": "Synthetic root/Centro sint\u00e9tico",
+        "lotId": null,
+        "lotName": "",
+        "packageId": null,
+        "packageName": "",
+        "quantity": 2.0,
+        "reserved": 0.0,
+        "available": 2.0
+      },
+      {
+        "quantId": "20",
+        "companyId": "42",
+        "companyName": "Synthetic HTTP owner B",
+        "productId": "4",
+        "sku": "HTTP-P",
+        "name": "[HTTP-P] Synthetic HTTP product",
+        "uom": "Units",
+        "locationId": "635",
+        "location": "Synthetic root/Centro sint\u00e9tico",
+        "lotId": null,
+        "lotName": "",
+        "packageId": null,
+        "packageName": "",
+        "quantity": 2.0,
+        "reserved": 0.0,
+        "available": 2.0
+      },
+      {
+        "quantId": "21",
+        "companyId": "43",
+        "companyName": "Synthetic HTTP owner C",
+        "productId": "4",
+        "sku": "HTTP-P",
+        "name": "[HTTP-P] Synthetic HTTP product",
+        "uom": "Units",
+        "locationId": "636",
+        "location": "Synthetic root/Centro sint\u00e9tico",
+        "lotId": null,
+        "lotName": "",
+        "packageId": null,
+        "packageName": "",
+        "quantity": 2.0,
+        "reserved": 0.0,
+        "available": 2.0
+      }
+    ],
+    "nextOffset": null,
+    "inventoryState": "available"
+  },
+  "denied": {
+    "status": 403,
+    "body": {
+      "code": "forbidden"
+    }
+  }
+}

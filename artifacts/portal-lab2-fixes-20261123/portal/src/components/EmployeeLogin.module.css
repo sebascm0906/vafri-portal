@@ -1,0 +1,8 @@
+.form { display: grid; width: min(100%, 420px); gap: 16px; padding: 28px; border: 1px solid var(--line); border-radius: 20px; background: var(--card); box-shadow: 0 16px 36px rgb(19 33 59 / 8%); }
+.form h1, .form p { margin: 0; }
+.form > p:not(.eyebrow):not(.error) { color: var(--muted); line-height: 1.45; }
+.eyebrow { color: var(--vafri-red-text); font-size: .78rem; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; }
+.form label { display: grid; gap: 7px; color: var(--ink); font-weight: 800; }
+.form input { width: 100%; border: 1px solid var(--line); border-radius:var(--radius-sm); padding: 0 12px; color: var(--ink); background: #fff; }
+.form button { border: 0; border-radius:var(--radius-sm); color: #fff; background: var(--vafri-red); font-weight: 850; cursor: pointer; }
+.error { margin: 0; color: var(--danger); font-weight: 750; }

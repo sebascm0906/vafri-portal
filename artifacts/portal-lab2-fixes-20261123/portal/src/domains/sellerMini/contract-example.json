@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "identityId": 29,
+  "portalAccessId": "supply:2",
+  "assignmentId": 2,
+  "companyId": null,
+  "route": {
+    "id": 5,
+    "code": "SYNTHETIC",
+    "name": "Ruta sintética"
+  },
+  "companies": [
+    {
+      "id": 1,
+      "name": "Empresa sintética",
+      "configured": true
+    }
+  ],
+  "links": [
+    {
+      "id": 1,
+      "companyId": 1,
+      "locationId": 107,
+      "locationName": "Mini / Ruta sintética"
+    }
+  ],
+  "configurationStatus": "ready",
+  "canAdjust": false,
+  "inventoryState": "available",
+  "rows": [
+    {
+      "quantId": 1,
+      "productId": 1,
+      "sku": "SYN-001",
+      "name": "Producto sintético",
+      "uomId": 1,
+      "uom": "Unidades",
+      "companyId": 1,
+      "companyName": "Empresa sintética",
+      "locationId": 107,
+      "location": "Mini / Ruta sintética",
+      "lotId": null,
+      "lotName": "",
+      "packageId": null,
+      "packageName": "",
+      "quantity": 12,
+      "reserved": 3,
+      "available": 9,
+      "linkId": 1
+    }
+  ],
+  "nextCursor": null
+}

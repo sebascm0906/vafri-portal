@@ -1,0 +1,19 @@
+.loginPage { display: grid; min-height: 100vh; place-items: center; gap: 16px; padding: 24px; }
+.forbidden { width: min(100%, 420px); margin: 0; border: 1px solid var(--danger-line); border-radius:var(--radius-md); padding: 12px; color: var(--danger); background: var(--danger-soft); font-weight: 750; }
+.page { min-height: 100vh; padding: 24px 24px 100px; }
+.header { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 1200px; margin: 0 auto; }
+.brand { margin: 0; color: var(--vafri-blue); font-size: 1.7rem; font-weight: 900; letter-spacing: -.12em; }
+.brand span { color: var(--vafri-red); }
+.brand small { display: block; margin-left: 3px; color: var(--vafri-red); font-size: .42rem; letter-spacing: .58em; }
+.connection { margin: 0; border-radius: 999px; padding: 8px 11px; color: var(--success); background: var(--success-soft); font-weight: 850; }
+.readOnly { max-width: 1200px; margin: 20px auto 0; border-radius:var(--radius-sm); padding: 10px 12px; color: var(--primary); background: var(--primary-soft); font-weight: 800; }
+.workspace { max-width: 1200px; margin: 48px auto; }
+.eyebrow { margin: 0 0 8px; color: var(--vafri-red); font-size: .78rem; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; }
+.workspace h1, .workspace h2, .workspace p { margin-top: 0; }
+.workspace > p:not(.eyebrow) { color: var(--muted); }
+.placeholder { max-width: 700px; margin-top: 30px; border: 1px solid var(--line); border-radius:var(--radius-md); padding: 24px; background: var(--card); }
+.placeholder p { margin-bottom: 0; color: var(--muted); line-height: 1.5; }
+.navigation { position: fixed; right: 0; bottom: 0; left: 0; display: flex; justify-content: center; gap: 8px; border-top: 1px solid var(--line); padding: 10px; background: #fff; }
+.navigation button { min-width: 96px; border: 0; border-radius:var(--radius-sm); color: var(--vafri-blue); background: transparent; font-weight: 800; cursor: pointer; }
+.navigation button:first-child { background: var(--primary-soft); }
+@media (max-width: 640px) { .page { padding: 20px 16px 100px; } .navigation { justify-content: flex-start; overflow-x: auto; } .navigation button { min-width: 88px; } }

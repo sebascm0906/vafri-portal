@@ -1,0 +1,293 @@
+{
+  "scope": {
+    "identityId": "37",
+    "accessId": "grant:40",
+    "companyId": "1"
+  },
+  "routeScope": {
+    "baseRouteIds": [],
+    "assignmentOverview": false
+  },
+  "capabilities": [
+    {
+      "id": "overview",
+      "label": "Resumen",
+      "status": "consultation",
+      "sectionIds": []
+    },
+    {
+      "id": "routes",
+      "label": "Rutas",
+      "status": "consultation",
+      "sectionIds": [
+        "routes",
+        "bases",
+        "physical_routes"
+      ]
+    },
+    {
+      "id": "sales",
+      "label": "Ventas",
+      "status": "consultation",
+      "sectionIds": [
+        "sales"
+      ]
+    },
+    {
+      "id": "warehouse",
+      "label": "Almacén",
+      "status": "consultation",
+      "sectionIds": [
+        "loads",
+        "inventory"
+      ]
+    },
+    {
+      "id": "collections",
+      "label": "Cobros",
+      "status": "pending",
+      "sectionIds": [
+        "receivables"
+      ]
+    },
+    {
+      "id": "assignments",
+      "label": "Asignaciones",
+      "status": "consultation",
+      "sectionIds": [
+        "assignments",
+        "physical_assignments"
+      ]
+    },
+    {
+      "id": "customers",
+      "label": "Clientes",
+      "status": "pending",
+      "sectionIds": []
+    },
+    {
+      "id": "purchasing",
+      "label": "Compras",
+      "status": "pending",
+      "sectionIds": []
+    },
+    {
+      "id": "invoicing",
+      "label": "Facturación",
+      "status": "pending",
+      "sectionIds": []
+    },
+    {
+      "id": "commissions",
+      "label": "Comisiones",
+      "status": "pending",
+      "sectionIds": []
+    },
+    {
+      "id": "closing",
+      "label": "Cierre",
+      "status": "pending",
+      "sectionIds": []
+    },
+    {
+      "id": "authorizations",
+      "label": "Autorizaciones",
+      "status": "pending",
+      "sectionIds": []
+    },
+    {
+      "id": "reports",
+      "label": "Reportes",
+      "status": "pending",
+      "sectionIds": []
+    }
+  ],
+  "companyName": "MEF sintética",
+  "role": "submanagement",
+  "serverNow": "2026-11-04T03:19:49.000Z",
+  "filters": {
+    "start": "2026-11-01",
+    "end": "2026-11-04"
+  },
+  "sections": [
+    {
+      "id": "routes",
+      "title": "Recorridos",
+      "description": "Recorridos que coinciden con el periodo. Paradas planificadas; no representan visitas realizadas.",
+      "columns": [
+        "Recorrido",
+        "Vendedor",
+        "Inicio",
+        "Fin",
+        "Estado",
+        "Paradas planificadas"
+      ],
+      "rows": [],
+      "total": 0,
+      "truncated": false,
+      "status": "consultation"
+    },
+    {
+      "id": "bases",
+      "title": "Rutas base",
+      "description": "Rutas base activas asignadas a este acceso; no dependen del periodo.",
+      "columns": [
+        "Ruta base",
+        "Vendedor",
+        "Paradas habituales"
+      ],
+      "rows": [],
+      "total": 0,
+      "truncated": false,
+      "status": "consultation"
+    },
+    {
+      "id": "loads",
+      "title": "Cargas",
+      "description": "Cargas por fecha de ruta. Documentación registrada no implica una salida confirmada.",
+      "columns": [
+        "Ruta",
+        "Fecha",
+        "Estado",
+        "Origen",
+        "Destino",
+        "Documento de inventario",
+        "Documentación registrada"
+      ],
+      "rows": [],
+      "total": 0,
+      "truncated": false,
+      "status": "consultation"
+    },
+    {
+      "id": "inventory",
+      "title": "Inventario",
+      "description": "Pendiente: no existe una relación exclusiva y comprobable entre ubicaciones de inventario y rutas asignadas.",
+      "columns": [
+        "Producto",
+        "Ubicación",
+        "Lote",
+        "Unidad",
+        "Físico",
+        "Reservado",
+        "Disponible"
+      ],
+      "rows": [],
+      "total": 0,
+      "truncated": false,
+      "status": "pending",
+      "reason": "Pendiente: no existe una relación exclusiva y comprobable entre ubicaciones de inventario y rutas asignadas."
+    },
+    {
+      "id": "sales",
+      "title": "Pedidos confirmados",
+      "description": "Pedidos en estado confirmado por fecha de pedido UTC. Importe total con impuestos, en su moneda; no equivale a facturación ni cobro.",
+      "columns": [
+        "Pedido",
+        "Cliente",
+        "Fecha UTC",
+        "Importe total",
+        "Moneda",
+        "Facturación"
+      ],
+      "rows": [],
+      "total": 0,
+      "truncated": false,
+      "status": "consultation"
+    },
+    {
+      "id": "receivables",
+      "title": "Cartera",
+      "description": "Pendiente: no existe atribución inequívoca de cada documento completo a las cargas de las rutas asignadas.",
+      "columns": [
+        "Documento",
+        "Cliente",
+        "Vencimiento",
+        "Saldo residual",
+        "Moneda",
+        "Días vencidos"
+      ],
+      "rows": [],
+      "total": 0,
+      "truncated": false,
+      "status": "pending",
+      "reason": "Pendiente: no existe atribución inequívoca de cada documento completo a las cargas de las rutas asignadas."
+    },
+    {
+      "id": "assignments",
+      "title": "Asignaciones",
+      "description": "Responsables de rutas. Solo consulta; no incluye clientes, paradas, cargas ni importes.",
+      "columns": [
+        "ID de ruta",
+        "Ruta",
+        "Responsables ejecutivos",
+        "Vendedor habitual"
+      ],
+      "rows": [],
+      "total": 0,
+      "truncated": false,
+      "status": "consultation"
+    },
+    {
+      "id": "physical_routes",
+      "title": "Rutas físicas en preparación",
+      "status": "consultation",
+      "description": "Catálogo en preparación. Los responsables son referencias previstas; no conceden acceso operativo ni acreditan recorridos iniciados.",
+      "columns": [
+        "Código",
+        "Ruta física",
+        "Vendedor de origen",
+        "Referencia de origen",
+        "Responsable previsto",
+        "Rol previsto",
+        "Estado"
+      ],
+      "rows": [
+        [
+          "COSTA",
+          "Costa–Bajío",
+          "Vendedor sintético Costa–Bajío",
+          "Fixture COSTA",
+          "Subgerencia sintética",
+          "Subgerencia",
+          "En preparación"
+        ]
+      ],
+      "total": 1,
+      "truncated": false
+    },
+    {
+      "id": "physical_assignments",
+      "title": "Responsables previstos de rutas físicas",
+      "status": "consultation",
+      "description": "Catálogo en preparación. Los responsables son referencias previstas; no conceden acceso operativo ni acreditan recorridos iniciados.",
+      "columns": [
+        "Código",
+        "Ruta física",
+        "Vendedor de origen",
+        "Referencia de origen",
+        "Responsable previsto",
+        "Rol previsto",
+        "Estado"
+      ],
+      "rows": [
+        [
+          "COSTA",
+          "Costa–Bajío",
+          "Vendedor sintético Costa–Bajío",
+          "Fixture COSTA",
+          "Subgerencia sintética",
+          "Subgerencia",
+          "En preparación"
+        ]
+      ],
+      "total": 1,
+      "truncated": false
+    }
+  ],
+  "pending": [
+    "Cobros de ruta y liquidación semanal: pendiente de conexión.",
+    "Visitas realizadas y avance de recorrido: pendiente de conexión.",
+    "Excepciones, autorizaciones y aplicación fiscal: corresponden a un bloque posterior."
+  ]
+}

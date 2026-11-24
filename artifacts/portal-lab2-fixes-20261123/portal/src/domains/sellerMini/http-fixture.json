@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "identityId": 16,
+  "portalAccessId": "supply:15",
+  "assignmentId": 15,
+  "companyId": null,
+  "route": {
+    "id": 17,
+    "code": "SUPPLY-TEST",
+    "name": "MEF Synthetic Route"
+  },
+  "companies": [
+    {
+      "id": 1,
+      "name": "My Company",
+      "configured": true
+    }
+  ],
+  "links": [
+    {
+      "id": 19,
+      "companyId": 1,
+      "locationId": 79,
+      "locationName": "Synthetic mini root/MEF Synthetic Route"
+    }
+  ],
+  "configurationStatus": "ready",
+  "canAdjust": false,
+  "inventoryState": "available",
+  "rows": [
+    {
+      "quantId": 38,
+      "linkId": 19,
+      "productId": 19,
+      "sku": "",
+      "name": "Synthetic supply article",
+      "uomId": 1,
+      "uom": "Units",
+      "companyId": 1,
+      "companyName": "My Company",
+      "locationId": 79,
+      "location": "Synthetic mini root/MEF Synthetic Route",
+      "lotId": null,
+      "lotName": "",
+      "packageId": null,
+      "packageName": "",
+      "quantity": 12.0,
+      "reserved": 3.0,
+      "available": 9.0
+    }
+  ],
+  "nextCursor": null
+}
