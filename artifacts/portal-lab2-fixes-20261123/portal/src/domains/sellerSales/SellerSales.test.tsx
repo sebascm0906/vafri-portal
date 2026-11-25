@@ -97,3 +97,26 @@ it('lista las ventas de la carga',async()=>{
  render(view());
  expect((await screen.findByText('S00042')).closest('li')!.textContent).toContain('3 × Pasta clutch VFC');
 });
+
+it('envía con o sin factura (por omisión la del cliente) y muestra el documento de cada venta',async()=>{
+ let posted='';
+ const sale={id:'7',name:'S00007',customer:'Refaccionaria Méndez',total:125,state:'sale',createdAt:'2026-11-23 10:00:00',lines:[{product:'Pasta clutch VFC',quantity:1,total:125}],
+  document:{kind:'rif_note',label:'Nota de venta del RIF',invoiceRequested:false,issuer:'Julio César Correa Calvillo',pendingCode:null}};
+ const pending={...sale,id:'8',name:'S00008',document:{kind:'pending',label:'Documento pendiente',invoiceRequested:true,issuer:null,pendingCode:'commercial_configuration_invalid'}};
+ vi.stubGlobal('fetch',vi.fn(async(url:string,init?:RequestInit)=>{
+  if(url==='/portal/seller/sales'){posted=String(init!.body);return ok({result:{code:'ok',status:'confirmed',orderName:'S00009'},sales:[]});}
+  return ok(workspace({customers:[customer('partner:1','Refaccionaria Méndez',{invoiceDefault:true})],sales:[sale,pending]}));}));
+ render(view());
+ fireEvent.click(await screen.findByRole('button',{name:/Refaccionaria Méndez/}));
+ const box=screen.getByLabelText(/Con factura/) as HTMLInputElement;
+ expect(box.checked).toBe(true);
+ fireEvent.change(screen.getByLabelText('Cantidad de Pasta clutch VFC'),{target:{value:'1'}});
+ fireEvent.click(box);
+ fireEvent.click(screen.getByRole('button',{name:'Revisar y confirmar'}));
+ expect(screen.getByText(/sin factura/)).toBeTruthy();
+ await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Confirmar venta'}));});
+ expect(JSON.parse(posted).invoiceRequested).toBe(false);
+ cleanup();window.history.replaceState(null,'','/vendedor/ventas#ventas');render(view());
+ expect((await screen.findByText(/Nota de venta del RIF · Julio César/)).textContent).toBeTruthy();
+ expect(screen.getByText(/Documento pendiente — Falta configuración comercial/)).toBeTruthy();
+});

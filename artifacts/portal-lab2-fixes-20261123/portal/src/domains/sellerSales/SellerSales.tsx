@@ -2,7 +2,7 @@
 import {useContext,useEffect,useMemo,useState,useSyncExternalStore} from 'react';
 import {PortalScopeContext} from '@/auth/PortalGuard';
 import {PortalApi} from '@/auth/portal-api';
-import {ERRORS,REASONS,lineCents,maxDiscount,money,parseSales,parseWorkspace,type Customer,type Sale,type Workspace} from './contract';
+import {ERRORS,PENDING,REASONS,lineCents,maxDiscount,money,parseSales,parseWorkspace,type Customer,type Sale,type Workspace} from './contract';
 import {SaleSettlementActions} from './SaleSettlement';
 import s from './SellerSales.module.css';
 
@@ -65,7 +65,7 @@ function CustomerPicker({customers,onPick}:{customers:Customer[];onPick:(id:stri
 
 function SaleForm({data,customer,onBack,onSold,onReload}:{data:Workspace;customer:Customer;onBack:()=>void;onSold:(sales:Sale[])=>void;onReload:()=>void}){
  const scope=useContext(PortalScopeContext)!;
- const [cart,setCart]=useState<Cart>({}),[query,setQuery]=useState(''),[confirming,setConfirming]=useState(false);
+ const [cart,setCart]=useState<Cart>({}),[query,setQuery]=useState(''),[confirming,setConfirming]=useState(false),[invoice,setInvoice]=useState(customer.invoiceDefault);
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[pending,setPending]=useState<string|null>(null),[receipt,setReceipt]=useState<string|null>(null);
  const prices=new Map(customer.prices.map(p=>[p.productId,p]));
  const products=data.products.filter(p=>prices.has(p.id)&&(!query.trim()||p.name.toLowerCase().includes(query.trim().toLowerCase())||p.sku.toLowerCase().includes(query.trim().toLowerCase())));
@@ -75,7 +75,7 @@ function SaleForm({data,customer,onBack,onSold,onReload}:{data:Workspace;custome
  async function submit(){
   if(busy||!lines.length)return;setBusy(true);setError('');
   const payload=pending??JSON.stringify({operationId:crypto.randomUUID(),createdAt:new Date().toISOString().replace(/\.\d{3}Z$/,'.000Z'),customerId:customer.id,
-   lines:lines.map(l=>({productId:l.id,quantity:l.quantity,discount:l.discount})),expectedTotalCents:total});
+   lines:lines.map(l=>({productId:l.id,quantity:l.quantity,discount:l.discount})),expectedTotalCents:total,invoiceRequested:invoice});
   setPending(payload);
   try{
    const session=await new PortalApi().restore();
@@ -113,9 +113,10 @@ function SaleForm({data,customer,onBack,onSold,onReload}:{data:Workspace;custome
   <aside className={s.cart} aria-label="Resumen de la venta"><h2>Venta de contado</h2>
    {!lines.length?<p className={s.hint}>Agrega cantidades para armar la venta.</p>:<ul>{lines.map(l=><li key={l.id}><span>{l.quantity} × {l.name}{l.discount?` (−${l.discount}%)`:''}</span><strong>{money(l.cents)}</strong></li>)}</ul>}
    <p className={s.total}><span>Total</span><strong>{money(total)}</strong></p>
+   <label className={s.invoice}><input type="checkbox" checked={invoice} disabled={busy||!!pending} onChange={e=>{setInvoice(e.target.checked);setConfirming(false);}}/> Con factura{customer.invoiceDefault?' (el cliente pide factura)':''}</label>
    {error&&<p role="alert" className={s.error}>{error}{error.startsWith('Los precios')&&<button type="button" className={s.link} onClick={onReload}>Actualizar</button>}</p>}
    {!confirming&&!pending?<button type="button" disabled={!lines.length||busy} onClick={()=>setConfirming(true)}>Revisar y confirmar</button>:
-    <div className={s.confirm}><p>¿Confirmas la venta de contado a <strong>{customer.name}</strong> por <strong>{money(total)}</strong>?</p>
+    <div className={s.confirm}><p>¿Confirmas la venta de contado a <strong>{customer.name}</strong> por <strong>{money(total)}</strong>, <strong>{invoice?'con factura':'sin factura'}</strong>?</p>
      <div className={s.actions}><button type="button" className={s.secondary} disabled={busy} onClick={()=>{setConfirming(false);setPending(null);setError('');}}>Volver</button>
       <button type="button" disabled={busy} onClick={()=>void submit()}>{busy?'Registrando…':pending?'Reintentar misma venta':'Confirmar venta'}</button></div></div>}
   </aside>
@@ -128,5 +129,6 @@ function SalesList({sales,onChanged}:{sales:Sale[];onChanged:(sales:Sale[])=>voi
  return <><p className={s.hint}>{sales.length} ventas · {money(total)}</p><ul className={s.salesList}>{sales.map(x=><li key={x.id}>
   <div><strong>{x.name}</strong> · {x.customer}<small>{new Date(x.createdAt.replace(' ','T')+'Z').toLocaleString('es-MX')}</small></div>
   <strong>{money(Math.round(x.total*100))}</strong>
-  <ul>{x.lines.map((l,i)=><li key={i}>{l.quantity} × {l.product}</li>)}</ul><SaleSettlementActions sale={x} onChanged={onChanged}/></li>)}</ul></>;
+  <ul>{x.lines.map((l,i)=><li key={i}>{l.quantity} × {l.product}</li>)}</ul>
+  {x.document&&<p className={x.document.kind==='pending'?s.blocked:s.hint}>{x.document.label}{x.document.issuer?` · ${x.document.issuer}`:''}{x.document.kind==='pending'?` — ${PENDING[x.document.pendingCode]??'Facturación lo resolverá antes de facturar la semana.'}`:''}</p>}<SaleSettlementActions sale={x} onChanged={onChanged}/></li>)}</ul></>;
 }

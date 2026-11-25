@@ -3,9 +3,10 @@ import {parseSettlement,type SaleSettlement} from './settlement';
 
 export type Price={productId:string;unitPrice:number;minimumGross:string};
 export type Customer={id:string;name:string;address:string;scheduledDate:string|null;sequence:number|null;kind:string;priceList:string;
- accountState:string;agingState:string;cashAllowed:boolean;cashReason:string;discountsAllowed:boolean;prices:Price[]};
+ accountState:string;agingState:string;cashAllowed:boolean;cashReason:string;discountsAllowed:boolean;prices:Price[];invoiceDefault:boolean};
 export type Product={id:string;sku:string;name:string;loaded:number;available:number};
-export type Sale={id:string;name:string;customer:string;total:number;state:string;createdAt:string;lines:{product:string;quantity:number;total:number}[];settlement:SaleSettlement|null};
+export type SaleDocument={kind:'fv_invoice'|'rif_note'|'fv_quote'|'pending';label:string;invoiceRequested:boolean;issuer:string;pendingCode:string};
+export type Sale={id:string;name:string;customer:string;total:number;state:string;createdAt:string;lines:{product:string;quantity:number;total:number}[];settlement:SaleSettlement|null;document:SaleDocument|null};
 export type Workspace={state:'ready'|'no_load'|'multiple_loads'|'not_departed';companyName:string;sellerName:string;
  load:{id:string;routeKey:string;routeDate:string;state:string}|null;customers:Customer[];products:Product[];sales:Sale[]};
 
@@ -16,8 +17,11 @@ const opt=(v:unknown):string=>v===undefined||v===null?'':str(v);
 const num=(v:unknown):number=>{if(typeof v!=='number'||!Number.isFinite(v))throw bad();return v;};
 const list=(v:unknown):unknown[]=>{if(!Array.isArray(v))throw bad();return v;};
 const bool=(v:unknown):boolean=>{if(typeof v!=='boolean')throw bad();return v;};
+const KINDS=['fv_invoice','rif_note','fv_quote','pending'];
+const parseDocument=(v:unknown):SaleDocument|null=>{if(v===undefined||v===null)return null;const d=obj(v);const kind=str(d.kind);if(!KINDS.includes(kind))throw bad();
+ return {kind:kind as SaleDocument['kind'],label:str(d.label,false),invoiceRequested:bool(d.invoiceRequested),issuer:opt(d.issuer),pendingCode:opt(d.pendingCode)};};
 export function parseSales(v:unknown):Sale[]{return list(v).map(x=>{const s=obj(x);return {id:str(s.id,false),name:str(s.name,false),customer:str(s.customer),total:num(s.total),state:str(s.state),createdAt:str(s.createdAt),
- lines:list(s.lines).map(y=>{const l=obj(y);return {product:str(l.product),quantity:num(l.quantity),total:num(l.total)};}),settlement:parseSettlement(s)};});}
+ lines:list(s.lines).map(y=>{const l=obj(y);return {product:str(l.product),quantity:num(l.quantity),total:num(l.total)};}),settlement:parseSettlement(s),document:parseDocument(s.document)};});}
 export function parseWorkspace(v:unknown,scope:PortalScope):Workspace{
  const b=obj(v);if(b.identityId!==scope.identityId||b.accessId!==scope.accessId||b.companyId!==scope.companyId)throw bad();
  const state=str(b.state);if(!['ready','no_load','multiple_loads','not_departed'].includes(state))throw bad();
@@ -26,7 +30,8 @@ export function parseWorkspace(v:unknown,scope:PortalScope):Workspace{
   customers:list(b.customers).map(x=>{const c=obj(x);return {id:str(c.id,false),name:str(c.name,false),address:opt(c.address),
    scheduledDate:c.scheduledDate===null||c.scheduledDate===undefined?null:str(c.scheduledDate),sequence:c.sequence===null||c.sequence===undefined?null:num(c.sequence),
    kind:opt(c.kind),priceList:opt(c.priceList),accountState:opt(c.accountState),agingState:opt(c.agingState),cashAllowed:bool(c.cashAllowed),cashReason:opt(c.cashReason),
-   discountsAllowed:bool(c.discountsAllowed),prices:list(c.prices).map(y=>{const p=obj(y);return {productId:str(p.productId,false),unitPrice:num(p.unitPrice),minimumGross:str(p.minimumGross)};})};}),
+   discountsAllowed:bool(c.discountsAllowed),prices:list(c.prices).map(y=>{const p=obj(y);return {productId:str(p.productId,false),unitPrice:num(p.unitPrice),minimumGross:str(p.minimumGross)};}),
+   invoiceDefault:c.invoiceDefault===undefined?false:bool(c.invoiceDefault)};}),
   products:list(b.products).map(x=>{const p=obj(x);return {id:str(p.id,false),sku:opt(p.sku),name:str(p.name,false),loaded:num(p.loaded),available:num(p.available)};}),
   sales:parseSales(b.sales)};
 }
@@ -46,6 +51,10 @@ export const money=(cents:number)=>(cents/100).toLocaleString('es-MX',{style:'cu
 export const REASONS:Record<string,string>={
  customer_not_authorized:'Cliente no autorizado en esta empresa',invoice_date_missing:'Factura sin fecha de emisión',overdue_balance:'Saldo vencido',
  commercial_configuration_invalid:'Sin precio válido en su lista',product_unavailable:'Producto no disponible para venta',quantity_pricing_unsupported:'Precio por volumen no soportado',
+};
+export const PENDING:Record<string,string>={
+ commercial_configuration_invalid:'Falta configuración comercial (rol de empresa, factura obligatoria o RIF de la ruta).',
+ route_missing:'La venta no tiene ruta publicada.',several_documents:'La venta mezcla documentos distintos.',
 };
 export const ERRORS:Record<string,string>={
  stock_insufficient:'No hay suficiente mercancía en la carga para esa cantidad.',
