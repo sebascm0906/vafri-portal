@@ -1,10 +1,11 @@
 import type {PortalScope} from '@/auth/portal-api';
+import {parseSettlement,type SaleSettlement} from './settlement';
 
 export type Price={productId:string;unitPrice:number;minimumGross:string};
 export type Customer={id:string;name:string;address:string;scheduledDate:string|null;sequence:number|null;kind:string;priceList:string;
  accountState:string;agingState:string;cashAllowed:boolean;cashReason:string;discountsAllowed:boolean;prices:Price[]};
 export type Product={id:string;sku:string;name:string;loaded:number;available:number};
-export type Sale={id:string;name:string;customer:string;total:number;state:string;createdAt:string;lines:{product:string;quantity:number;total:number}[]};
+export type Sale={id:string;name:string;customer:string;total:number;state:string;createdAt:string;lines:{product:string;quantity:number;total:number}[];settlement:SaleSettlement|null};
 export type Workspace={state:'ready'|'no_load'|'multiple_loads'|'not_departed';companyName:string;sellerName:string;
  load:{id:string;routeKey:string;routeDate:string;state:string}|null;customers:Customer[];products:Product[];sales:Sale[]};
 
@@ -16,7 +17,7 @@ const num=(v:unknown):number=>{if(typeof v!=='number'||!Number.isFinite(v))throw
 const list=(v:unknown):unknown[]=>{if(!Array.isArray(v))throw bad();return v;};
 const bool=(v:unknown):boolean=>{if(typeof v!=='boolean')throw bad();return v;};
 export function parseSales(v:unknown):Sale[]{return list(v).map(x=>{const s=obj(x);return {id:str(s.id,false),name:str(s.name,false),customer:str(s.customer),total:num(s.total),state:str(s.state),createdAt:str(s.createdAt),
- lines:list(s.lines).map(y=>{const l=obj(y);return {product:str(l.product),quantity:num(l.quantity),total:num(l.total)};})};});}
+ lines:list(s.lines).map(y=>{const l=obj(y);return {product:str(l.product),quantity:num(l.quantity),total:num(l.total)};}),settlement:parseSettlement(s)};});}
 export function parseWorkspace(v:unknown,scope:PortalScope):Workspace{
  const b=obj(v);if(b.identityId!==scope.identityId||b.accessId!==scope.accessId||b.companyId!==scope.companyId)throw bad();
  const state=str(b.state);if(!['ready','no_load','multiple_loads','not_departed'].includes(state))throw bad();

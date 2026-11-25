@@ -3,6 +3,7 @@ import {useContext,useEffect,useMemo,useState,useSyncExternalStore} from 'react'
 import {PortalScopeContext} from '@/auth/PortalGuard';
 import {PortalApi} from '@/auth/portal-api';
 import {ERRORS,REASONS,lineCents,maxDiscount,money,parseSales,parseWorkspace,type Customer,type Sale,type Workspace} from './contract';
+import {SaleSettlementActions} from './SaleSettlement';
 import s from './SellerSales.module.css';
 
 const DAYS=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
@@ -40,7 +41,7 @@ export function SellerSales(){
    data.state==='no_load'?'No tienes una carga asignada en esta empresa. Cuando Almacén te asigne una y salga, aquí podrás vender.':
    data.state==='not_departed'?'Tu carga todavía no ha salido del almacén. Podrás vender en cuanto se registre la salida.':
    'Tienes más de una carga vigente en esta empresa. Avisa a Almacén para resolverlo.'}</div>}
-  {data?.state==='ready'&&(view==='sales'?<SalesList sales={sales??data.sales}/>:
+  {data?.state==='ready'&&(view==='sales'?<SalesList sales={sales??data.sales} onChanged={setSales}/>:
    customer?<SaleForm key={customer.id} data={data} customer={customer} onBack={()=>setCustomerId(null)} onSold={next=>{setSales(next);}} onReload={reload}/>:
    <CustomerPicker customers={data.customers} onPick={setCustomerId}/>)}
  </section>;
@@ -90,7 +91,7 @@ function SaleForm({data,customer,onBack,onSold,onReload}:{data:Workspace;custome
   finally{setBusy(false);}
  }
  if(receipt)return <div className={s.receipt} role="status"><h2>Venta registrada</h2><p>Pedido <strong>{receipt}</strong> · {money(total)} de contado.</p>
-  <p className={s.hint}>La mercancía quedó apartada de tu carga; la entrega y el cobro se registran aparte.</p>
+  <p className={s.hint}>La mercancía quedó apartada de tu carga. Cóbrala y entrégala con firma del cliente en <a href="#ventas">Ventas de la carga</a>.</p>
   <div className={s.actions}><button type="button" onClick={()=>{onReload();onBack();}}>Vender a otro cliente</button></div></div>;
  return <div className={s.sale}>
   <div className={s.products}>
@@ -121,11 +122,11 @@ function SaleForm({data,customer,onBack,onSold,onReload}:{data:Workspace;custome
  </div>;
 }
 
-function SalesList({sales}:{sales:Sale[]}){
+function SalesList({sales,onChanged}:{sales:Sale[];onChanged:(sales:Sale[])=>void}){
  if(!sales.length)return <p className={s.notice}>Todavía no hay ventas registradas en esta carga.</p>;
  const total=sales.filter(x=>x.state!=='cancel').reduce((a,x)=>a+Math.round(x.total*100),0);
  return <><p className={s.hint}>{sales.length} ventas · {money(total)}</p><ul className={s.salesList}>{sales.map(x=><li key={x.id}>
   <div><strong>{x.name}</strong> · {x.customer}<small>{new Date(x.createdAt.replace(' ','T')+'Z').toLocaleString('es-MX')}</small></div>
   <strong>{money(Math.round(x.total*100))}</strong>
-  <ul>{x.lines.map((l,i)=><li key={i}>{l.quantity} × {l.product}</li>)}</ul></li>)}</ul></>;
+  <ul>{x.lines.map((l,i)=><li key={i}>{l.quantity} × {l.product}</li>)}</ul><SaleSettlementActions sale={x} onChanged={onChanged}/></li>)}</ul></>;
 }
