@@ -25,7 +25,8 @@ export function portalNavigation(role:PortalRole,{catalog}:{catalog:boolean}):Na
    {id:'purchasing',label:'Compras',href:`${base}#purchasing`,icon:'purchasing',pending:true},
    {id:'invoicing',label:'Facturación',href:`${base}#invoicing`,icon:'invoice',pending:true},
    {id:'commissions',label:'Comisiones',href:`${base}#commissions`,icon:'commissions',pending:true},
-   {id:'closing',label:'Cierre',href:`${base}#closing`,icon:'closing',pending:true},
+   // Gerencia resolves weekly close locks (count differences, late operations); Subgerencia keeps the placeholder.
+   base==='/gerencia'?{id:'closing',label:'Cierre semanal',href:`${base}/cierre`,icon:'closing'}:{id:'closing',label:'Cierre',href:`${base}#closing`,icon:'closing',pending:true},
   ]},
   {label:'Control',items:[
    {id:'assignments',label:'Asignaciones',href:`${base}#assignments`,icon:'assignments'},
