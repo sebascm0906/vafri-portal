@@ -51,7 +51,7 @@ it('keeps physical preparation separate from operational counts and displays its
  data.sections.push({...section('physical_assignments'),title:'Responsables previstos',rows:[['Responsable sintético']]});
  vi.mocked(fetch).mockResolvedValue({ok:true,json:async()=>data} as Response);mount();
  await screen.findByText('0 rutas operativas asignadas a tu acceso');
- expect(screen.getByText('Catálogo físico: 1 ruta en preparación')).toBeTruthy();
+ expect(screen.queryByText(/Catálogo físico:/)).toBeNull();
  const overview=screen.getByRole('heading',{name:'Tu operación asignada'}).closest('section')!.querySelector('dl')!;
  expect(overview.textContent).not.toContain('Catálogo físico');
  expect(overview.textContent).not.toContain('Responsables previstos');
@@ -66,29 +66,16 @@ it('rejects physical catalog sections attached to operational sales capabilities
  data.capabilities.push({id:'sales',label:'Ventas',status:'consultation',sectionIds:['physical_routes']});
  vi.mocked(fetch).mockResolvedValue({ok:true,json:async()=>data} as Response);mount();await screen.findByRole('alert');
 });
-it('shows feature plans only within server-granted modules without executing commands',async()=>{
- mount();await screen.findByRole('heading',{name:'Resumen'});await go('customers');
- const feature=await screen.findByText('Altas y aprobación');
- expect(feature.closest('details')?.textContent).toContain('En preparación');
- expect(screen.queryByText('Doble captura de pedimentos')).toBeNull();
- expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1);
+it('shows no unfinished feature plans, scope notes or internal ids',async()=>{
+ const data=workspace();data.capabilities.push({id:'assignments',label:'Asignaciones',status:'consultation',sectionIds:['assignments']});
+ data.sections.push({...section('assignments'),columns:['ID de ruta','Ruta','Inicio'],rows:[['643f07e1-c272-4286-8706-55a4dded85dc','CENTRO · Vafri · 2026-11-23','2026-11-23']],total:1});
+ vi.mocked(fetch).mockResolvedValue({ok:true,json:async()=>data} as Response);mount();
+ await screen.findByRole('heading',{name:'Resumen'});
+ expect(screen.queryByText(/UTC/)).toBeNull();expect(screen.queryByText('Alcance y pendientes de esta consulta')).toBeNull();
+ await go('customers');expect(screen.queryByText('Altas y aprobación')).toBeNull();expect(screen.queryByText('Opciones del módulo')).toBeNull();
  expect(screen.queryByRole('button',{name:/Aprobar alta|Guardar cliente/})).toBeNull();
-});
-it('does not mark pending stock as consultation just because warehouse module is granted',async()=>{
- mount();await screen.findByRole('heading',{name:'Resumen'});await go('warehouse');
- const feature=await screen.findByText('Existencias por ruta');
- expect(feature.closest('details')?.textContent).toContain('En preparación');
- expect(feature.closest('details')?.textContent).not.toContain('Sólo consulta');
-});
-it('keeps the new feature map scoped to submanagement and clears it when access changes',async()=>{
- const subScope={...scope,accessId:'submanagement:2'};const data=workspace();
- data.role='submanagement';data.scope=subScope;data.routeScope.assignmentOverview=false;
- vi.mocked(fetch).mockResolvedValue({ok:true,json:async()=>data} as Response);
- const view=render(<PortalScopeContext.Provider value={subScope}><ExecutiveReal role="submanagement"/></PortalScopeContext.Provider>);
- await screen.findByRole('heading',{name:'Resumen'});await go('customers');await screen.findByText('Altas y aprobación');
- vi.mocked(fetch).mockImplementation(()=>new Promise(()=>{}));
- view.rerender(<PortalScopeContext.Provider value={{...subScope,companyId:'3'}}><ExecutiveReal role="submanagement"/></PortalScopeContext.Provider>);
- expect(screen.queryByText('Altas y aprobación')).toBeNull();
+ await go('assignments');await screen.findByText('CENTRO · Vafri · 23/11/2026');
+ expect(screen.getByText('23/11/2026')).toBeTruthy();expect(screen.queryByText('ID de ruta')).toBeNull();expect(screen.queryByText(/643f07e1/)).toBeNull();
 });
 
 it('opens physical warehouses inside inventory while keeping route inventory pending',async()=>{

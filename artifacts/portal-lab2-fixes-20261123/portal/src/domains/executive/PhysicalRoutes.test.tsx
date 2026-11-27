@@ -19,7 +19,7 @@ for(const [role,data,count,visible,hidden] of [
   fireEvent.click(await screen.findByRole('button',{name:'Rutas físicas en preparación'}));
   expect(await screen.findByText(visible)).toBeTruthy();expect(screen.queryByText(hidden)).toBeNull();
   expect(screen.getByText('0 rutas operativas asignadas a tu acceso')).toBeTruthy();
-  expect(screen.getByText(`Catálogo físico: ${count} ${count===1?'ruta':'rutas'} en preparación`)).toBeTruthy();
+  expect(count).toBeGreaterThan(0);expect(screen.queryByText(/Catálogo físico:/)).toBeNull();
   // Module navigation lives in the shared portal menu (#hash links).
   act(()=>{window.history.replaceState(null,'','/gerencia#assignments');fireEvent(window,new HashChangeEvent('hashchange'));});
   fireEvent.click(await screen.findByRole('button',{name:'Responsables previstos de rutas físicas'}));

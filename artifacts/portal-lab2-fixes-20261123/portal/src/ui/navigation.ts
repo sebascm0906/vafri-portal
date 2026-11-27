@@ -5,6 +5,7 @@ export type NavGroup={label:string;items:NavItem[]};
 
 /** One menu definition per portal. Sections inside a page use #hash links so state stays mounted. */
 export function portalNavigation(role:PortalRole,{catalog}:{catalog:boolean}):NavGroup[]{
+ // Only connected modules are listed: pending modules stay out of the menu until they work (owner 2026-11-27).
  const exec=(base:string):NavGroup[]=>[
   {label:'Inicio',items:[{id:'overview',label:'Resumen',href:`${base}#overview`,icon:'overview'}]},
   {label:'Clientes y rutas',items:[
@@ -15,23 +16,15 @@ export function portalNavigation(role:PortalRole,{catalog}:{catalog:boolean}):Na
   ]},
   {label:'Operación',items:[
    {id:'sales',label:'Ventas',href:`${base}#sales`,icon:'sales'},
-   {id:'collections',label:'Cobros',href:`${base}#collections`,icon:'collections',pending:true},
    {id:'warehouse',label:'Almacén',href:`${base}#warehouse`,icon:'warehouse'},
    {id:'physical',label:'Bodegas físicas',href:`${base}/bodegas`,icon:'boxes'},
    {id:'mini',label:'Mini almacenes',href:`${base}/mini-almacenes`,icon:'truck'},
    ...(catalog?[{id:'catalog',label:'Catálogo',href:`${base}/catalogo`,icon:'catalog'}]:[]),
   ]},
-  {label:'Administración',items:[
-   {id:'purchasing',label:'Compras',href:`${base}#purchasing`,icon:'purchasing',pending:true},
-   {id:'invoicing',label:'Facturación',href:`${base}#invoicing`,icon:'invoice',pending:true},
-   {id:'commissions',label:'Comisiones',href:`${base}#commissions`,icon:'commissions',pending:true},
-   // Gerencia resolves weekly close locks (count differences, late operations); Subgerencia keeps the placeholder.
-   base==='/gerencia'?{id:'closing',label:'Cierre semanal',href:`${base}/cierre`,icon:'closing'}:{id:'closing',label:'Cierre',href:`${base}#closing`,icon:'closing',pending:true},
-  ]},
   {label:'Control',items:[
+   // Gerencia resolves weekly close locks (count differences, late operations).
+   ...(base==='/gerencia'?[{id:'closing',label:'Cierre semanal',href:`${base}/cierre`,icon:'closing'}]:[]),
    {id:'assignments',label:'Asignaciones',href:`${base}#assignments`,icon:'assignments'},
-   {id:'authorizations',label:'Autorizaciones',href:`${base}#authorizations`,icon:'shield',pending:true},
-   {id:'reports',label:'Reportes',href:`${base}#reports`,icon:'reports',pending:true},
   ]},
  ];
  switch(role){

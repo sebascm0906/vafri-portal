@@ -55,7 +55,7 @@ function WarehouseView({scope,showSupplyRequests}:{scope:PortalScope;showSupplyR
   {data&&<>
    <div className={styles.grid}>{data.warehouses.map(item=><article className={styles.card} key={item.id}>
     <p className={styles.eyebrow}>{item.code}</p><h3>{item.name}</h3><p>Uso principal: {item.primaryUse||'Sin especificar'}</p>
-    <p>{data.companyName}</p><p className={styles.state}>{item.configured?'Vínculo configurado':'Pendiente de configuración'}</p>
+    <p>{data.companyName}</p>{!item.configured&&<p className={styles.state}>Pendiente de configuración</p>}
     {item.configured&&<button disabled={!!adjusting} aria-pressed={selected===item.id} onClick={()=>{setData(null);setBusy(true);setError(false);setSelected(item.id);setAdjusting(null);setOffset(0);setHistory([]);setRevision(value=>value+1);}}>Consultar {item.name}</button>}
    </article>)}</div>
    {!data.warehouses.length&&<p>No hay bodegas autorizadas en este acceso.</p>}

@@ -22,7 +22,7 @@ it('marca el módulo activo según la ruta y el #, y cambia de sección en la mi
  await waitFor(()=>expect(menu.getByRole('link',{name:'Ventas'}).getAttribute('aria-current')).toBe('page'));
  expect(menu.getByRole('link',{name:'Resumen'}).getAttribute('aria-current')).toBeNull();
  expect(menu.getByRole('link',{name:'Clientes'}).getAttribute('href')).toBe('/gerencia/clientes');
- expect(menu.getByRole('link',{name:'Cobros · Pendiente de conexión'})).toBeTruthy();
+ expect(menu.queryByRole('link',{name:/Cobros|Compras|Comisiones|Reportes/})).toBeNull();
 });
 
 it('en una subpágina marca su módulo y los # apuntan de regreso al panel',()=>{

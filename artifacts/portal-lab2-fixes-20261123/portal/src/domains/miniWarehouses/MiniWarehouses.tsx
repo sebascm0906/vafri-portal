@@ -43,8 +43,8 @@ function MiniWarehouseView({scope}:{scope:PortalScope}){
    {!data.warehouses.length&&<p className={styles.notice}>No tienes mini almacenes de ruta asignados.</p>}
    <div className={styles.grid}>{data.warehouses.map(w=><article className={styles.card} key={w.id}>
     <p className={styles.eyebrow}>{w.code}</p><h3>{w.name}</h3><p>Ruta: {w.routeName}</p>
-    <p className={styles.state}>{w.configurationStatus==='pending'?'Pendiente de configuración':w.configurationStatus==='partial'?'Configuración parcial':'Configurado'}</p>
-    <p>{w.configuredCompanyCount} de {w.authorizedCompanyCount} empresas autorizadas con ubicación configurada</p>
+    {w.configurationStatus!=='ready'&&<p className={styles.state}>{w.configurationStatus==='pending'?'Pendiente de configuración':'Configuración parcial'}</p>}
+    <p>{w.configuredCompanyCount===w.authorizedCompanyCount?`${w.authorizedCompanyCount} ${w.authorizedCompanyCount===1?'empresa':'empresas'}`:`${w.configuredCompanyCount} de ${w.authorizedCompanyCount} empresas configuradas`}</p>
     {w.accessLimited&&<small>Se muestran únicamente las empresas permitidas para tu acceso.</small>}
     <button disabled={!w.configured} aria-pressed={selected===w.id} onClick={()=>select(w.id)}>Consultar {w.name}</button>
    </article>)}</div>

@@ -59,8 +59,9 @@ export function PortalGuard({
         <Link href="/">Ir al acceso único</Link>
       </main>
     );
-  const catalog = process.env.NEXT_PUBLIC_CATALOG_LAB === '1' ||
-    (process.env.NEXT_PUBLIC_CATALOG_CONSULTATION === '1' && ['1', '2'].includes(session.activeAccess.companyId));
+  // Production catalog consultation stays hidden: its Odoo integrity check fails since the catalog became
+  // shared (2026-11-25/27) and every request answers «forbidden». Re-enable once Odoo is adapted.
+  const catalog = process.env.NEXT_PUBLIC_CATALOG_LAB === '1';
   return (
     <AppShell portalLabel={portalRoles[role].label} companyName={session.activeAccess.companyName} userName={session.name}
       navigation={portalNavigation(role, {catalog})} working={working} error={error} onLogout={() => void logout()}>

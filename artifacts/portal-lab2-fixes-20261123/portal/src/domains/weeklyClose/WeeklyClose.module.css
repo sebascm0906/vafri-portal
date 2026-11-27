@@ -1,0 +1,23 @@
+/* Same page language as Bodegas físicas: eyebrow, title, intro, toolbar and solid primary buttons. */
+.page{max-width:1160px;margin:0 auto;padding:32px 24px 64px;color:var(--ink)}
+.page h1{font-size:clamp(28px,4vw,40px);margin:8px 0 16px}
+.page p{line-height:1.6}
+.eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:.08em;font-weight:700;color:var(--primary);margin:0}
+.intro{max-width:760px}
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:24px 0}
+.toolbar h2{font-size:22px;margin:0}
+.page button{background:var(--primary-strong);color:white;border:0;border-radius:var(--radius-sm);padding:12px 20px;min-height:44px;font-weight:700;cursor:pointer}
+.page button:disabled{opacity:.5;cursor:default}
+.empty{padding:32px 24px;border:1px dashed var(--line-strong);border-radius:var(--radius-md);background:white;color:var(--muted);text-align:center}
+.card{background:white;border:1px solid var(--line);border-radius:var(--radius-md);padding:24px;margin:18px 0;overflow-wrap:anywhere}
+.card h3{font-size:20px;margin:0 0 4px}
+.card table{border-collapse:collapse;width:100%;margin:12px 0;overflow-wrap:normal}
+.card th,.card td{text-align:left;padding:12px;border-bottom:1px solid var(--primary-soft)}
+.card th{background:var(--primary-soft);font-size:13px;overflow-wrap:normal;word-break:normal}
+.card td:not(:first-child),.card th:not(:first-child){white-space:nowrap}
+.card summary{cursor:pointer;font-weight:600}
+.page fieldset{display:grid;gap:16px;border:1px solid var(--line-strong);border-radius:var(--radius-md);padding:20px;margin:20px 0}
+.page label{display:grid;gap:6px}
+.page textarea{min-height:72px}
+.page :focus-visible{outline:3px solid var(--info);outline-offset:3px}
+@media(max-width:540px){.page{padding:24px 16px 40px}.card{padding:16px}.toolbar h2{font-size:19px}}
