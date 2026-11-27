@@ -52,7 +52,8 @@ it('keeps physical preparation separate from operational counts and displays its
  vi.mocked(fetch).mockResolvedValue({ok:true,json:async()=>data} as Response);mount();
  await screen.findByText('0 rutas operativas asignadas a tu acceso');
  expect(screen.queryByText(/Catálogo físico:/)).toBeNull();
- const overview=screen.getByRole('heading',{name:'Tu operación asignada'}).closest('section')!.querySelector('dl')!;
+ // Without operational routes the summary explains it instead of showing zero counters.
+ const overview=screen.getByRole('heading',{name:'Esta empresa no opera rutas propias'}).closest('section')!;
  expect(overview.textContent).not.toContain('Catálogo físico');
  expect(overview.textContent).not.toContain('Responsables previstos');
  await go('routes');
@@ -104,4 +105,11 @@ it('links to the shared route mini warehouses within inventory without granting 
  window.history.replaceState(null,'','/gerencia#warehouse/inventory');mount();
  expect((await screen.findByRole('link',{name:'Abrir mini almacenes'})).getAttribute('href')).toBe('/gerencia/mini-almacenes');
  await go('routes');await screen.findByText('routes privado');expect(screen.queryByRole('link',{name:'Abrir mini almacenes'})).toBeNull();
+});
+it('shows a no-routes message instead of zero counters when the company has no routes for the access',async()=>{
+ const data=workspace();data.routeScope.baseRouteIds=[];data.companyName='MEF';
+ vi.mocked(fetch).mockResolvedValue({ok:true,json:async()=>data} as Response);mount();
+ expect(await screen.findByRole('heading',{name:'Esta empresa no opera rutas propias'})).toBeTruthy();
+ expect(screen.getByText(/MEF no tiene rutas asignadas a tu acceso/)).toBeTruthy();
+ expect(screen.queryByRole('heading',{name:'Tu operación asignada'})).toBeNull();
 });
