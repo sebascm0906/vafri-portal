@@ -9,21 +9,22 @@ export function CatalogConsultation(){
  const companyId=scope?.companyId,accessId=scope?.accessId,identityId=scope?.identityId;
  const [data,setData]=useState<Catalog|null>(null),[error,setError]=useState(false),[busy,setBusy]=useState(true);
  const [revision,setRevision]=useState(0),[query,setQuery]=useState('');
- const background=useRef(false);
+ const background=useRef(false),loaded=useRef(false);
  const [category,setCategory]=useState('all'),[brand,setBrand]=useState(''),[formula,setFormula]=useState(''),[limit,setLimit]=useState(24);
  useEffect(()=>{setCategory('all');setBrand('');setFormula('');setQuery('');setLimit(24);},[companyId,accessId,identityId]);
  useEffect(()=>{setLimit(24);},[category,brand,formula,query]);
  useEffect(()=>{
   let active=true;const abort=new AbortController();const quiet=background.current;
-  if(!quiet){setData(null);setError(false);setBusy(true);}
-  const timeout=setTimeout(()=>abort.abort(),10000);
+  if(!quiet){setData(null);setError(false);setBusy(true);loaded.current=false;}
+  // The full catalog takes several seconds (more right after an Odoo restart).
+  const timeout=setTimeout(()=>abort.abort(),30000);
   async function load(){try{
    if(!companyId||!accessId||!identityId)throw new Error('scope');
    const response=await fetch('/portal/catalog-consultation',{credentials:'same-origin',cache:'no-store',headers:{'X-Vafri-Catalog-Batches':'1'},signal:abort.signal});
    if(!response.ok)throw new Error('unavailable');
    const result=parseCatalogConsultation(await response.json(),companyId,{accessId,identityId});
-   if(active)setData(result);
-  }catch{if(active&&!quiet)setError(true);}finally{clearTimeout(timeout);background.current=false;if(active)setBusy(false);}}
+   if(active){setData(result);setError(false);loaded.current=true;}
+  }catch{if(active&&(!quiet||!loaded.current))setError(true);}finally{clearTimeout(timeout);background.current=false;if(active)setBusy(false);}}
   void load();
   // Background refresh keeps the catalog in place; nothing is hidden when the tab is in the background.
   const refresh=()=>{background.current=true;setRevision(value=>value+1);};

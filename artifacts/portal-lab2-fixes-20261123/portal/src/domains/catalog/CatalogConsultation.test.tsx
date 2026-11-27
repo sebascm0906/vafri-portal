@@ -114,3 +114,13 @@ it('muestra sólo el nombre: sin referencia interna ni leyenda Única',async()=>
  expect(screen.queryByText('CAT-VAFRI-6-FR-00831941')).toBeNull();
  expect(screen.getByText('Delantera')).toBeTruthy();
 });
+
+it('muestra el error si una actualización en segundo plano falla antes de tener datos',async()=>{
+ // First load never answers (slow Odoo); a visibility refresh replaces it and fails: the page must not stay blank.
+ const fetcher=vi.fn().mockImplementationOnce(()=>new Promise(()=>{})).mockRejectedValueOnce(new Error('timeout'));
+ vi.stubGlobal('fetch',fetcher);
+ render(<PortalScopeContext.Provider value={scope}><CatalogConsultation/></PortalScopeContext.Provider>);
+ document.dispatchEvent(new Event('visibilitychange'));
+ await waitFor(()=>expect(screen.getByRole('alert')).toBeTruthy());
+ expect(screen.getByRole('button',{name:'Reintentar'})).toBeTruthy();
+});
