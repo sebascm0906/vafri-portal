@@ -1,5 +1,6 @@
 "use client";
 import {useCallback,useContext,useEffect,useRef,useState,type FormEvent} from 'react';
+import {mxDateTime} from '@/lib/mx-datetime';
 import {PortalScopeContext} from '@/auth/PortalGuard';
 import {parsePortalSession,type PortalScope} from '@/auth/portal-api';
 import styles from './FiscalAssignment.module.css';
@@ -84,7 +85,7 @@ export function FiscalAssignment({role}:{role:Role}){
    {data.requests.map(r=><article className={styles.card} key={r.id}><h3>{r.customerName}</h3><p>{r.kind==='company'?'S.A. de C.V.':'RESICO'} · <strong>{states[r.state]}</strong> · Solicitud {r.id} · Revisión {r.revision}</p><p>{r.oldDestinationName} → {r.newDestinationName}</p><p>Motivo: {r.reason}</p><p>Evidencia: {r.evidence}</p>
     {((role==='management'&&r.state==='requested')||(role==='accounting'&&r.state==='approved'))&&<form onSubmit={e=>e.preventDefault()}><fieldset disabled={busy||!online}><label>Motivo de la acción {r.id}<textarea name="actionReason" required maxLength={2000}/></label>
      {(role==='management'?['approve','reject']:['apply']).map(action=><button type="button" key={action} onClick={e=>{const form=e.currentTarget.form;if(form?.reportValidity())void mutate(`/fiscal/requests/${r.id}/${action}`,{expectedRevision:r.revision,reason:new FormData(form).get('actionReason')});}}>{action==='approve'?'Aprobar':action==='reject'?'Rechazar':'Aplicar aprobación'}</button>)}</fieldset></form>}
-    <details><summary>Historial ({r.events.length})</summary><ol>{r.events.map((e,i)=><li key={i}>{actions[e.action]??e.action} · {e.actor} · {e.at} · {e.reason}</li>)}</ol></details>
+    <details><summary>Historial ({r.events.length})</summary><ol>{r.events.map((e,i)=><li key={i}>{actions[e.action]??e.action} · {e.actor} · {mxDateTime(e.at)} · {e.reason}</li>)}</ol></details>
    </article>)}
   </>}
  </section>;

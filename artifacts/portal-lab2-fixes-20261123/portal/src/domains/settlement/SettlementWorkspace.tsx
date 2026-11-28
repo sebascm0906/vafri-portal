@@ -2,6 +2,7 @@
 import {useCallback,useContext,useEffect,useRef,useState} from 'react';
 import {PortalScopeContext} from '@/auth/PortalGuard';
 import {parsePortalSession,type PortalScope} from '@/auth/portal-api';
+import {mxDateTime} from '@/lib/mx-datetime';
 import styles from '../fiscal/FiscalAssignment.module.css';
 import presentation from '../accounting/AccountingWorkspace.module.css';
 type Role='accounting'|'management'|'submanagement';
@@ -85,7 +86,7 @@ export function SettlementWorkspace({role,view='all'}:{role:Role;view?:'all'|'co
    {data.collections.map(c=><article className={styles.card} key={c.id}><h3>{c.customerName}</h3><p>{c.orderName} · {c.sellerName} · Cobro {c.id} · Revisión {c.revision}</p><p><strong>{states[c.state]}</strong> · Registrado: {money(c.amountCents)} · {c.method==='cash'?'Efectivo':'Transferencia'}</p><p>{c.delivered?'Entregado':'Entrega pendiente'}{c.delivered&&c.state==='returned'?' · Excepción: cobro devuelto después de entregar; requiere corrección.':''}</p>{c.reference&&<p>Referencia: {c.reference}</p>}{c.validationEvidence&&<p>Validación: {c.validationEvidence}</p>}{c.reason&&<p>Motivo: {c.reason}</p>}
     {c.proofAvailable&&<a href={`/settlement/collections/${encodeURIComponent(c.id)}/proof?${new URLSearchParams({identityId:data.scope.identityId,accessId:data.scope.accessId,companyId:data.scope.companyId})}`} target="_blank" rel="noopener noreferrer">Ver comprobante protegido</a>}
     {role==='accounting'&&(c.state==='pending'||c.state==='validated')&&<form onSubmit={e=>e.preventDefault()}><fieldset disabled={busy||!online||!!pending}><label>Motivo {c.id}<textarea name="reason" required maxLength={2000}/></label>{c.state==='pending'&&<label>Evidencia de validación {c.id}<textarea aria-label={`Evidencia de validación ${c.id}`} name="validationEvidence" maxLength={2000}/><span>{c.method==='cash'?'Referencia de recepción de efectivo o corte documentado.':'Referencia de comprobación de la transferencia.'}</span></label>}{(c.state==='pending'?['validate','return']:['apply','return']).map(a=><button type="button" key={a} onClick={e=>{if(e.currentTarget.form)act(c,a as Action,e.currentTarget.form);}}>{a==='validate'?'Validar cobro':a==='apply'?'Aplicar cobro':'Devolver cobro'}</button>)}</fieldset></form>}
-    <details><summary>Historial ({c.events.length})</summary><ol>{c.events.map((e,i)=><li key={i}>{actions[e.action]??e.action} · {e.actor} · {e.at} · {e.reason}</li>)}</ol></details>
+    <details><summary>Historial ({c.events.length})</summary><ol>{c.events.map((e,i)=><li key={i}>{actions[e.action]??e.action} · {e.actor} · {mxDateTime(e.at)} · {e.reason}</li>)}</ol></details>
    </article>)}
   </div></>}
  </section>;

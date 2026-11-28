@@ -1,7 +1,8 @@
 import type {PortalScope} from '@/auth/portal-api';
 export type CloseRole='warehouse'|'accounting'|'management'|'submanagement';
 export type Dossier={loadId:string;routeId:string;routeName?:string;companyId:string;sellerName:string;state:'active'|'return_requested'|'difference'|'received'|'closed';revision:number;expected:{productId:string;name:string;quantity:number}[];counts:{productId:string;quantity:number}[];differences:{productId:string;expected:number;counted:number;difference:number}[];blockers:string[];collections:{cashCents:number;transferCents:number;unappliedCount:number};manifestDigest:string|null;returnPickingId:string|null;events:{action:string;actor:string;at:string;evidence:string}[]};
-export type Workspace={schemaVersion:1;scope:PortalScope;role?:CloseRole;dossiers:Dossier[]};
+export type Unsupplied={journeyId:string;routeName:string;at:string;actor:string};
+export type Workspace={schemaVersion:1;scope:PortalScope;role?:CloseRole;dossiers:Dossier[];unsupplied?:Unsupplied[]};
 const obj=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x);
 const str=(x:unknown):x is string=>typeof x==='string'&&x.length>0;
 const num=(x:unknown)=>Number.isSafeInteger(x)&&Number(x)>=0;
@@ -10,6 +11,7 @@ export function parseWorkspace(value:unknown,scope:PortalScope):Workspace{
  const fail=():never=>{throw new Error('No se pudo validar la empresa o el corte recibido de Odoo.');};
  if(!obj(value)||value.schemaVersion!==1||!obj(value.scope)||!sameScope(value.scope as PortalScope,scope)||!Array.isArray(value.dossiers))return fail();
  if(value.role!==undefined&&!['warehouse','accounting','management','submanagement'].includes(String(value.role)))return fail();
+ if(value.unsupplied!==undefined&&(!Array.isArray(value.unsupplied)||!value.unsupplied.every(u=>obj(u)&&['journeyId','routeName','at'].every(k=>str(u[k]))&&typeof u.actor==='string')))return fail();
  const seen=new Set();
  for(const d of value.dossiers){
   if(!obj(d)||!['loadId','routeId','companyId','sellerName'].every(k=>str(d[k]))||d.companyId!==scope.companyId||seen.has(d.loadId)||!['active','return_requested','difference','received','closed'].includes(String(d.state))||!num(d.revision))return fail();
@@ -26,4 +28,8 @@ export function parseWorkspace(value:unknown,scope:PortalScope):Workspace{
 }
 export const stateLabels:Record<Dossier['state'],string>={active:'En recorrido',return_requested:'Regreso solicitado',difference:'Diferencia pendiente',received:'Sobrante recibido · pendiente de cierre',closed:'Semana cerrada'};
 export const eventLabels:Record<string,string>={return_requested:'Regreso solicitado',difference:'Diferencia en el conteo',received:'Sobrante recibido',closed:'Semana cerrada',adjusted:'Ajuste autorizado por Gerencia',late_conflict:'Operación recibida después del corte',late_conflict_reviewed:'Operación tardía revisada por Gerencia'};
-export const blockerLabels:Record<string,string>={pending_deliveries:'Hay ventas pendientes de entregar',stock_reserved:'Hay mercancía reservada',unapplied_collections:'Hay cobros sin aplicar',late_conflict:'Hay operaciones recibidas después del corte',stock_difference:'El conteo no coincide con Odoo',not_received:'Falta recibir el sobrante'};
+export const blockerLabels:Record<string,string>={pending_deliveries:'Hay ventas pendientes de entregar',stock_reserved:'Hay mercancía reservada',unapplied_collections:'Hay ventas con saldo por cobrar',late_conflict:'Hay operaciones recibidas después del corte',stock_difference:'El conteo no coincide con Odoo',not_received:'Falta recibir el sobrante'};
+// «Cobros registrados sin aplicar» counts registered collections; this blocker also covers sales with no collection yet.
+export const blockerText=(b:string,d:Pick<Dossier,'collections'>)=>b==='unapplied_collections'&&d.collections.unappliedCount>0
+ ?`Hay ${d.collections.unappliedCount} ${d.collections.unappliedCount===1?'cobro registrado':'cobros registrados'} sin aplicar`
+ :blockerLabels[b]??'Pendiente que requiere revisión en Odoo';
