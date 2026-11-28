@@ -8,7 +8,7 @@ import s from './CustomerApplication.module.css';
 const EMPTY:ApplicationDraft={businessName:'',contactName:'',phone:'',address:'',routeNotes:''};
 const STEPS=['Negocio','Contacto','Para Atención','Revisar'] as const;
 const FIELDS:Record<number,(keyof ApplicationDraft)[]>={0:['businessName','address'],1:['contactName','phone'],2:['routeNotes']};
-const ERRORS:Record<string,string>={forbidden:'Tu acceso no permite registrar altas en esta empresa.',assignment_required:'Necesitas una carga vigente en esta empresa para registrar altas.',
+const ERRORS:Record<string,string>={revision_conflict:'Tu acceso cambió. Actualiza la página y vuelve a intentar.',idempotency_conflict:'Esta solicitud ya se envió con otros datos. Actualiza la lista.',invalid_transition:'Esa solicitud ya no se puede corregir. Actualiza la lista.',scope_mismatch:'La solicitud no corresponde a tu ruta. Actualiza la lista.',forbidden:'Tu acceso no permite registrar altas en esta empresa.',assignment_required:'Necesitas una carga vigente en esta empresa para registrar altas.',
  weekly_close_conflict:'La semana de tu carga ya está en cierre; registra el alta la próxima semana.',version_conflict:'La solicitud cambió. Actualiza y vuelve a intentar.',invalid_request:'Odoo no aceptó los datos. Revisa los campos.'};
 
 /** Steps keep the form short on a phone; nothing reloads while typing (refresh only after sending or «Actualizar»). */
@@ -38,7 +38,7 @@ export function CustomerApplication(){
    const body={operationId:operation.current,...Object.fromEntries(Object.entries(draft).map(([k,v])=>[k,v.trim()])),
     ...(correcting?{previousApplicationId:correcting.id,expectedRevision:correcting.revision}:{})};
    const r=await fetch('/portal/seller/customer-applications',{method:'POST',credentials:'same-origin',cache:'no-store',
-    headers:{'Content-Type':'application/json','X-Vafri-CSRF':session.csrfToken},body:JSON.stringify(body)});
+    headers:{'Content-Type':'application/json','X-Vafri-CSRF':session.csrfToken,'X-Vafri-Identity':scope.identityId,'X-Vafri-Access':scope.accessId,'X-Vafri-Company':scope.companyId},body:JSON.stringify(body)});
    const v=await r.json().catch(()=>({}));
    if(!r.ok||v.status!=='confirmed'){setError(ERRORS[v.code]??'No se pudo enviar. Revisa tu conexión y vuelve a intentar; no se duplicará.');return;}
    setSent(draft.businessName.trim());setDraft(EMPTY);setStep(0);setTouched(false);setCorrecting(null);operation.current=null;setRevision(n=>n+1);
