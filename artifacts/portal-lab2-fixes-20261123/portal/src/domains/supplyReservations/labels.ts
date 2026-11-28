@@ -1,0 +1,1 @@
+export function blockingLabel(code:string){return ({draft_configuration_required:'Falta configuración para confirmar el movimiento. Revisa el destino y las reglas de almacén.',forbidden:'El permiso vigente no permite confirmar esta fracción.',invalid_state:'El estado actual no permite confirmar.'} as Record<string,string>)[code]??`Confirmación bloqueada: ${code}`;}

@@ -11,12 +11,13 @@ const messages:Record<string,string>={
  draft_configuration_required:'Falta configuración para confirmar el movimiento. Almacén debe revisarla.',
  parcel_not_configured:'La paquetería no está configurada en esa bodega. Almacén debe darla de alta; nada quedó reservado.',
  product_not_enabled:'Uno de los productos no está dado de alta para solicitudes. Avisa a Almacén; nada quedó reservado.',
+ exceeds_available:'Una cantidad a surtir es mayor que lo disponible en la bodega. Actualiza y revisa los productos marcados.',
  invalid_request:'Revisa los datos de la solicitud.',unsupported_version:'Este acceso requiere una versión compatible del portal.',
 };
 export async function reservationRequest(scope:ReservationScope,path:string,body?:Record<string,unknown>,signal?:AbortSignal):Promise<unknown>{
  assertScope(scope);
  const [endpoint,query]=path.split('?');
- const allowed=scope.role==='seller'?['workspace','products','customers','requests','cancel']:['warehouse/workspace','warehouse/products','warehouse/requests','warehouse/start','warehouse/draft','warehouse/confirm'];
+ const allowed=scope.role==='seller'?['workspace','products','customers','requests','cancel']:['warehouse/workspace','warehouse/products','warehouse/requests','warehouse/summary','warehouse/start','warehouse/draft','warehouse/confirm','warehouse/finish'];
  if(!allowed.includes(endpoint)||path.split('?').length>2||query?.includes('#')||query?.includes('\\'))throw Error('Ruta de solicitud inválida.');
  const headers:Record<string,string>={'X-Vafri-Capability':'supply-reservations/2','X-Vafri-Identity':String(scope.identityId)};
  if(scope.role==='seller')headers['X-Vafri-Assignment']=String(scope.assignmentId);
@@ -33,7 +34,7 @@ export async function reservationRequest(scope:ReservationScope,path:string,body
  const value=await response.json().catch(()=>{throw new ReservationRequestError('invalid_response',true);});
  if(!response.ok){
   const code=value&&typeof value==='object'&&typeof value.code==='string'?value.code:'service_unavailable';
-  const definite=(response.status===422&&['invalid_request','unsupported_version'].includes(code))||(response.status===409&&['stock_insufficient','idempotency_conflict','stale_revision','invalid_state','uom_conflict','draft_configuration_required','parcel_not_configured','product_not_enabled'].includes(code));
+  const definite=(response.status===422&&['invalid_request','unsupported_version'].includes(code))||(response.status===409&&['stock_insufficient','idempotency_conflict','stale_revision','invalid_state','uom_conflict','draft_configuration_required','parcel_not_configured','product_not_enabled','exceeds_available'].includes(code));
   throw new ReservationRequestError(code,!definite);
  }
  return value;

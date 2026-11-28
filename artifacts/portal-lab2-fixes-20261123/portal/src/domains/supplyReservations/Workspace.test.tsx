@@ -22,8 +22,9 @@ it('seller chooses purpose, no acceptance action',async()=>{
 it('warehouse shows explicit block and never claims customer delivery',async()=>{
  const fraction={...requestFixture.fractions[0],state:'preparing',canDraft:true,blockingReason:'draft_configuration_required',destination:null};
  const r={...requestFixture,canCancel:false,scope:response(warehouseScope).scope,fractions:[fraction]};
- mock.mockImplementation(async(_s,path)=>path==='warehouse/workspace'?{...response(warehouseScope),enabled:true,capabilities:['supply.start','supply.draft','supply.confirm']}:{...response(warehouseScope),items:[r],nextCursor:null});
- render(<ReservationWorkspace scope={warehouseScope}/>);await screen.findByText(/Falta configuración/);expect(screen.getByRole('button',{name:'Revisar confirmación final'})).toHaveProperty('disabled',true);
+ mock.mockImplementation(async(_s,path)=>path==='warehouse/workspace'?{...response(warehouseScope),enabled:true,capabilities:['supply.start','supply.draft','supply.confirm']}:path==='warehouse/summary'?{...response(warehouseScope),received:0,preparing:1,done:0,doneDays:7}:{...response(warehouseScope),items:String(path).includes('stage=preparing')?[r]:[],nextCursor:null});
+ render(<ReservationWorkspace scope={warehouseScope}/>);await userEvent.click(await screen.findByRole('tab',{name:/En preparación/}));await userEvent.click(await screen.findByRole('button',{name:/Ruta/}));
+ await screen.findByText(/Falta configuración/);expect(screen.getByRole('button',{name:'Terminar solicitud'})).toHaveProperty('disabled',true);
 });
 it('selecting product with Tab focuses quantity without creating a request',async()=>{
  mock.mockImplementation(async(_s,path)=>path==='workspace'?{...response(),enabled:true,capabilities:['supply.reserve','supply.read']}:{...response(),items:path.startsWith('products')?[{id:81,name:'Sin stock',code:'ZERO',uom:'Unidades',rounding:1,companyId:1,available:0}]:[],nextCursor:null});
@@ -41,20 +42,30 @@ it('uncertain request preserves UUID on explicit retry and never submits from se
  render(<ReservationWorkspace scope={sellerScope}/>);await userEvent.click(await screen.findByRole('combobox',{name:'Buscar por nombre o clave'}));await screen.findByRole('option',{name:/P.*Unidades/});await userEvent.tab();await userEvent.type(screen.getByLabelText('Cantidad de P'),'2');await userEvent.click(screen.getByText('Reservar solicitud completa'));
  await screen.findByText('Resultado por confirmar');await userEvent.click(screen.getByText('Reintentar mismo folio'));await waitFor(()=>expect(bodies).toHaveLength(2));expect(bodies[0]).toEqual(bodies[1]);
 });
-it('saving draft sends explicit zero with reason and never confirms movement',async()=>{
+function preparingFixture(revision=0){
+ const fraction={...requestFixture.fractions[0],revision,state:'preparing',canDraft:true,canConfirm:true,availability:{'81':12}};
+ return {...requestFixture,state:'preparing',canCancel:false,scope:response(warehouseScope).scope,fractions:[fraction]};
+}
+it('«Terminar solicitud» waits for every «Listo», shows a review and sends one finish with the saved revision',async()=>{
  Object.defineProperty(navigator,'locks',{configurable:true,value:{request:async(_k:string,work:()=>unknown)=>work()}});
- const fraction={...requestFixture.fractions[0],state:'preparing',canDraft:true,canConfirm:true};
- const r={...requestFixture,state:'preparing',canCancel:false,scope:response(warehouseScope).scope,fractions:[fraction]};
- mock.mockImplementation(async(_s,path,body)=>{if(body)throw Error('Resultado incierto');return path==='warehouse/workspace'?{...response(warehouseScope),enabled:true,capabilities:['supply.draft','supply.confirm']}:{...response(warehouseScope),items:path.startsWith('warehouse/products')?[]:[r],nextCursor:null};});
- render(<ReservationWorkspace scope={warehouseScope}/>);const qty=await screen.findByLabelText('Producto · Unidades');await userEvent.clear(qty);await userEvent.type(qty,'0');await userEvent.type(screen.getByLabelText('Motivo de ajuste de Producto'),'Retirar de esta entrega');await userEvent.click(screen.getByText('Guardar borrador sin movimiento'));
- await screen.findByText('Resultado por confirmar');const writes=mock.mock.calls.filter(([, ,b])=>b);expect(writes).toHaveLength(1);expect(writes[0][1]).toBe('warehouse/draft');expect(writes[0][2]).toMatchObject({revision:0,lines:[{productId:81,quantity:0,reason:'Retirar de esta entrega'}]});
+ const r=preparingFixture(3);
+ mock.mockImplementation(async(_s,path,body)=>{if(body)throw Error('Resultado incierto');return path==='warehouse/workspace'?{...response(warehouseScope),enabled:true,capabilities:['supply.start','supply.draft','supply.confirm']}:path==='warehouse/summary'?{...response(warehouseScope),received:0,preparing:1,done:0,doneDays:7}:{...response(warehouseScope),items:String(path).includes('stage=preparing')?[r]:[],nextCursor:null};});
+ render(<ReservationWorkspace scope={warehouseScope}/>);await userEvent.click(await screen.findByRole('tab',{name:/En preparación/}));await userEvent.click(await screen.findByRole('button',{name:/Ruta/}));
+ const finish=await screen.findByRole('button',{name:'Terminar solicitud'});expect(finish).toHaveProperty('disabled',true);
+ await userEvent.click(screen.getByRole('button',{name:'Listo'}));expect(finish).toHaveProperty('disabled',false);
+ await userEvent.click(finish);expect(mock.mock.calls.filter(([, ,b])=>b)).toHaveLength(0);
+ await userEvent.click(screen.getByText('Confirmar y mover mercancía'));await screen.findByText('Resultado por confirmar');
+ const writes=mock.mock.calls.filter(([, ,b])=>b);expect(writes).toHaveLength(1);expect(writes[0][1]).toBe('warehouse/finish');
+ expect(writes[0][2]).toMatchObject({revision:3,linkId:91,requestId:requestFixture.requestId,lines:[{productId:81,quantity:12,reason:''}]});
 });
-it('warehouse requires explicit review before final confirmation and sends saved revision',async()=>{
- Object.defineProperty(navigator,'locks',{configurable:true,value:{request:async(_k:string,work:()=>unknown)=>work()}});
- const fraction={...requestFixture.fractions[0],revision:3,state:'preparing',canDraft:true,canConfirm:true};
- const r={...requestFixture,state:'preparing',canCancel:false,scope:response(warehouseScope).scope,fractions:[fraction]};
- mock.mockImplementation(async(_s,path,body)=>{if(body)throw Error('Resultado incierto');return path==='warehouse/workspace'?{...response(warehouseScope),enabled:true,capabilities:['supply.draft','supply.confirm']}:{...response(warehouseScope),items:path.startsWith('warehouse/products')?[]:[r],nextCursor:null};});
- render(<ReservationWorkspace scope={warehouseScope}/>);await screen.findByText('Revisar confirmación final');expect(screen.queryByText('Confirmar y mover mercancía')).toBeNull();await userEvent.click(screen.getByText('Revisar confirmación final'));expect(mock.mock.calls.filter(([, ,b])=>b)).toHaveLength(0);await userEvent.click(screen.getByText('Confirmar y mover mercancía'));await screen.findByText('Resultado por confirmar');expect(mock.mock.calls.find(([,path,b])=>path==='warehouse/confirm'&&b)?.[2]).toMatchObject({revision:3,linkId:91,requestId:requestFixture.requestId});
+it('Surtir above Disponible shows a message and goes back to the default; a shortage starts at Disponible with «Faltante»',async()=>{
+ const r=preparingFixture();r.fractions[0].availability={'81':8};
+ mock.mockImplementation(async(_s,path)=>path==='warehouse/workspace'?{...response(warehouseScope),enabled:true,capabilities:['supply.draft','supply.confirm']}:path==='warehouse/summary'?{...response(warehouseScope),received:0,preparing:1,done:0,doneDays:7}:{...response(warehouseScope),items:String(path).includes('stage=preparing')?[r]:[],nextCursor:null});
+ render(<ReservationWorkspace scope={warehouseScope}/>);await userEvent.click(await screen.findByRole('tab',{name:/En preparación/}));await userEvent.click(await screen.findByRole('button',{name:/Ruta/}));
+ const input=await screen.findByLabelText('Surtir Producto');expect(input).toHaveProperty('value','8');expect(screen.getAllByText('Faltante').length).toBeGreaterThan(0);
+ expect(screen.getByLabelText('Motivo')).toHaveProperty('value','Sin existencia suficiente');
+ await userEvent.clear(input);await userEvent.type(input,'9');
+ expect(await screen.findByText(/No puedes surtir más de lo disponible: hay 8 Unidades/)).toBeTruthy();expect(input).toHaveProperty('value','8');
 });
 it('keeps successful receipt until explicit continue so another tab cannot silently start a new UUID',async()=>{
  Object.defineProperty(navigator,'locks',{configurable:true,value:{request:async(_k:string,work:()=>unknown)=>work()}});
@@ -65,8 +76,8 @@ it('keeps successful receipt until explicit continue so another tab cannot silen
 it('rejects warehouse receipt with matching UUID but another assignment',async()=>{
  Object.defineProperty(navigator,'locks',{configurable:true,value:{request:async(_k:string,work:()=>unknown)=>work()}});
  const r={...requestFixture,canCancel:false,scope:response(warehouseScope).scope,fractions:[{...requestFixture.fractions[0],canStart:true}]};
- mock.mockImplementation(async(_s,path,body)=>body?{...r,assignmentId:52}:path==='warehouse/workspace'?{...response(warehouseScope),enabled:true,capabilities:['supply.start']}:{...response(warehouseScope),items:[r],nextCursor:null});
- render(<ReservationWorkspace scope={warehouseScope}/>);await userEvent.click(await screen.findByText('Comenzar preparación'));
+ mock.mockImplementation(async(_s,path,body)=>body?{...r,assignmentId:52}:path==='warehouse/workspace'?{...response(warehouseScope),enabled:true,capabilities:['supply.start']}:path==='warehouse/summary'?{...response(warehouseScope),received:1,preparing:0,done:0,doneDays:7}:{...response(warehouseScope),items:[r],nextCursor:null});
+ render(<ReservationWorkspace scope={warehouseScope}/>);await userEvent.click(await screen.findByRole('button',{name:/Ruta/}));await userEvent.click(await screen.findByText('Comenzar preparación'));
  await screen.findByText('Resultado por confirmar');expect(screen.queryByText('Solicitud enviada a Almacén')).toBeNull();
 });
 it('failed refresh after confirmed receipt keeps the original journal blocking further writes',async()=>{
