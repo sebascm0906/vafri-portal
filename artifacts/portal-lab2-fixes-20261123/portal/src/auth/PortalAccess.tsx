@@ -125,7 +125,7 @@ export function PortalEntry({
                   <strong>{combined && a.role === "seller" ? "Vendedor" : a.id.endsWith(":all") ? a.label : grouped.has(a.id) ? a.companyName : `${a.companyName} · ${portalRoles[a.role].label}`}</strong>
                   <span>
                     {combined && a.role === "seller"
-                      ? `Vender · Solicitar mercancía · ${a.companies?.map((c) => c.name).join(", ") ?? a.companyName}`
+                      ? "Inicio · Vender · Solicitar mercancía · Alta de cliente"
                       : a.id.endsWith(":all")
                       ? `${a.id === UNIFIED_ACCESS ? "Solicitudes y existencias" : "Todas tus empresas"} · ${a.companies?.map((c) => c.name).join(", ") ?? ""}`
                       : a.available ? "Abrir operación" : "Consultar estado de habilitación"}{" "}

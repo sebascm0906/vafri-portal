@@ -29,7 +29,7 @@ export function SellerHome(){
  const returned=(apps??[]).filter(a=>a.state==='returned');const reviewing=(apps??[]).filter(a=>a.state==='received');
  return <section className={s.page} aria-label="Inicio">
   <header className={s.hero}>
-   <div><p className={s.eyebrow}>{w?.companyName??scope.companyId}{w?.load?` · Ruta ${w.load.routeKey}`:''}{w?.load?.routeDate?` · ${w.load.routeDate}`:''}</p>
+   <div><p className={s.eyebrow}>{w?.load?`Ruta ${w.load.routeKey} · semana del ${w.load.routeDate.slice(8,10)}/${w.load.routeDate.slice(5,7)}`:'Tu ruta'}</p>
     <h1>Tu día de venta</h1></div>
    <div className={s.heroActions}><span className={`${s.chip} ${s[chip.tone]}`}>{chip.label}</span>
     <button type="button" className={s.refresh} onClick={()=>setRevision(n=>n+1)} disabled={!!data&&data.revision!==revision}>Actualizar</button></div>

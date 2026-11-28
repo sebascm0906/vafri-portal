@@ -73,7 +73,7 @@ export function AppShell({portalLabel,companyName,userName,navigation,working,er
    {hasMenu&&<button ref={opener} type="button" className={s.menuButton} aria-label="Abrir menú" aria-expanded={open} onClick={()=>setOpen(true)}>
     <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>}
    <Link className={s.brand} href="/"><CompanyBrand companyName={companyName} fallback="Vafri"/><span>{portalLabel}</span></Link>
-   <strong className={s.company}>{companyName}</strong>
+   {companyName&&<strong className={s.company}>{companyName}</strong>}
    <details className={s.account}><summary aria-label={`Cuenta de ${userName}`}><span className={s.userName}>{userName}</span>
     <span className={s.initials} aria-hidden="true">{userName.split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()}</span></summary><div>
     <Link href="/">Cambiar acceso</Link>

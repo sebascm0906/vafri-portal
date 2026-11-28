@@ -70,7 +70,7 @@ export function PortalGuard({
   const catalog = process.env.NEXT_PUBLIC_CATALOG_LAB === '1' ||
     (process.env.NEXT_PUBLIC_CATALOG_CONSULTATION === '1' && ['1', '2'].includes(session.activeAccess.companyId));
   return (
-    <AppShell portalLabel={role === "seller" && isCombinedSeller(session) ? "Vendedor" : portalRoles[role].label} companyName={session.activeAccess.companyName} userName={session.name}
+    <AppShell portalLabel={role === "seller" && isCombinedSeller(session) ? "Vendedor" : portalRoles[role].label} companyName={role === "seller" ? "" : session.activeAccess.companyName} userName={session.name}
       navigation={portalNavigation(role, {catalog, supply: role === "seller" && isCombinedSeller(session)})} working={working} error={error} onLogout={() => void logout()}>
       <SessionExpiryNotice {...keeper} />
       <Fragment

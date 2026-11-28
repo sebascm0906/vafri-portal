@@ -23,6 +23,6 @@ function CombinedSupply(){
  const screen=<Supply/>;
  if(!session||session.activeAccess?.role!=='supply'||!isCombinedSeller(session))return screen;
  async function logout(){if(busyRef.current)return;busyRef.current=true;setWorking(true);try{await api.logout();setSession(null);announceAccessChange();window.location.assign('/');}finally{busyRef.current=false;setWorking(false);}}
- return <AppShell portalLabel="Vendedor" companyName={session.activeAccess.companyName} userName={session.name}
+ return <AppShell portalLabel="Vendedor" companyName="" userName={session.name}
   navigation={portalNavigation('seller',{catalog:false,supply:true})} working={working} error={error} onLogout={()=>void logout()}>{screen}</AppShell>;
 }

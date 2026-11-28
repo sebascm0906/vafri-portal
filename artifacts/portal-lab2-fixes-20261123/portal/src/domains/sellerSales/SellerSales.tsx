@@ -2,7 +2,7 @@
 import {useContext,useEffect,useMemo,useState,useSyncExternalStore} from 'react';
 import {PortalScopeContext} from '@/auth/PortalGuard';
 import {PortalApi} from '@/auth/portal-api';
-import {ERRORS,PENDING,REASONS,lineCents,maxDiscount,money,parseSales,parseWorkspace,type Customer,type Sale,type Workspace} from './contract';
+import {ERRORS,REASONS,lineCents,maxDiscount,money,parseSales,parseWorkspace,type Customer,type Sale,type Workspace} from './contract';
 import {SaleSettlementActions} from './SaleSettlement';
 import s from './SellerSales.module.css';
 
@@ -33,7 +33,7 @@ export function SellerSales(){
  const reload=()=>setRevision(v=>v+1);
  const customer=data?.customers.find(c=>c.id===customerId)??null;
  return <section className={s.page} aria-label="Ventas">
-  <header className={s.heading}><p className={s.eyebrow}>VENTA EN RUTA · {data?.companyName??''}</p>
+  <header className={s.heading}><p className={s.eyebrow}>VENTA EN RUTA{data?.load?` · ${data.load.routeKey}`:''}</p>
    <h1>{view==='sales'?'Ventas de la carga':customer?customer.name:'Vender'}</h1>
    {data?.load&&<p className={s.hint}>Carga {data.load.routeKey} · {data.load.routeDate}</p>}</header>
   {!loaded&&<p role="status">Consultando tu carga…</p>}
@@ -131,5 +131,5 @@ function SalesList({sales,onChanged}:{sales:Sale[];onChanged:(sales:Sale[])=>voi
   <div><strong>{x.name}</strong> · {x.customer}<small>{new Date(x.createdAt.replace(' ','T')+'Z').toLocaleString('es-MX')}</small></div>
   <strong>{money(Math.round(x.total*100))}</strong>
   <ul>{x.lines.map((l,i)=><li key={i}>{l.quantity} × {l.product}</li>)}</ul>
-  {x.document&&<p className={x.document.kind==='pending'?s.blocked:s.hint}>{x.document.label}{x.document.issuer?` · ${x.document.issuer}`:''}{x.document.kind==='pending'?` — ${PENDING[x.document.pendingCode]??'Facturación lo resolverá antes de facturar la semana.'}`:''}</p>}<SaleSettlementActions sale={x} onChanged={onChanged}/></li>)}</ul></>;
+  {x.document&&<p className={x.document.kind==='pending'?s.blocked:s.hint}>{/* The document and its issuer stay in the back (owner 2026-11-28): the seller sees only con/sin factura. */}{x.document.invoiceRequested?'Con factura':'Sin factura'}{x.document.kind==='pending'?' — Facturación lo revisa antes de cerrar la semana.':''}</p>}<SaleSettlementActions sale={x} onChanged={onChanged}/></li>)}</ul></>;
 }

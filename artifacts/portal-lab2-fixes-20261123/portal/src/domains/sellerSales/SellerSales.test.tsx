@@ -117,6 +117,8 @@ it('envía con o sin factura (por omisión la del cliente) y muestra el document
  await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Confirmar venta'}));});
  expect(JSON.parse(posted).invoiceRequested).toBe(false);
  cleanup();window.history.replaceState(null,'','/vendedor/ventas#ventas');render(view());
- expect((await screen.findByText(/Nota de venta del RIF · Julio César/)).textContent).toBeTruthy();
- expect(screen.getByText(/Documento pendiente — Falta configuración comercial/)).toBeTruthy();
+ // The seller sees only con/sin factura; the document and its issuer stay in the back (owner 2026-11-28).
+ expect((await screen.findByText('S00007')).closest('li')!.textContent).toContain('Sin factura');
+ expect(screen.getByText('S00008').closest('li')!.textContent).toContain('Con factura — Facturación lo revisa');
+ expect(document.body.textContent).not.toMatch(/RIF|Julio César|Fricciones|Vafri/);
 });
