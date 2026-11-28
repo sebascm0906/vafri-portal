@@ -8,6 +8,7 @@ import {ScopeFlight} from './scope-flight';
 import {VendorRequests,stateLabel} from './VendorRequests';
 import {WarehouseReservations} from './WarehouseReservations';
 import styles from '../supply/Supply.module.css';
+import req from './Requests.module.css';
 export type Command=(action:string,payload:Record<string,unknown>)=>Promise<void>;
 export function ReservationWorkspace({scope,legacy,onAccessDenied}:{scope:ReservationScope;legacy?:ReactNode;onAccessDenied?:()=>void}){
  const [workspace,setWorkspace]=useState<Workspace|null>(null),[rows,setRows]=useState<Reservation[]>([]),[cursor,setCursor]=useState<number|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(true),[denied,setDenied]=useState(false),[pending,setPending]=useState<Attempt|null>(null),[reload,setReload]=useState(0);
@@ -63,20 +64,28 @@ export function ReservationWorkspace({scope,legacy,onAccessDenied}:{scope:Reserv
  async function more(){if(cursor===null||busy)return;const ticket=flights.current.begin(authority);setBusy(true);try{const p=parseRequests(await reservationRequest(scope,prefix+'requests?after='+cursor+'&limit=50',undefined,ticket.signal),scope);if(ticket.current()){if(p.nextCursor!==null&&p.nextCursor<=cursor)throw Error('Paginación inválida.');setRows(old=>[...old,...p.items.filter(x=>!old.some(y=>y.requestId===x.requestId))]);setCursor(p.nextCursor);}}catch(e){if(ticket.current()){if(e instanceof ReservationAccessError){ticket.deny();setDenied(true);setRows([]);}else setError('No se pudo consultar la siguiente página.');}}finally{if(ticket.current())setBusy(false);}}
  if(denied)return <main className={styles.page}><h1>Acceso por verificar</h1><p>Tu sesión o permiso cambió. Vuelve al acceso único.</p><Link href="/">Ir al acceso único</Link></main>;
  if(workspace&&!workspace.enabled)return <>{legacy??<p>Este flujo aún no está habilitado.</p>}</>;
- return <main className={styles.page}><header className={styles.header}><Link href="/">VAFRI · Cambiar acceso</Link>{scope.role==='seller'&&<Link href="/vendedor/minialmacen">Mi minialmacén</Link>}</header>
- <div className={styles.heading}><p className={styles.eyebrow}>ABASTECIMIENTO · RESERVA COMPLETA</p><h1>{scope.role==='seller'?'Solicitar mercancía':'Solicitudes reservadas'}</h1><p>{workspace?.routeName}</p></div>
- {error&&<p role="alert" className={styles.notice}>{error}</p>}{busy&&<p role="status">Consultando o guardando…</p>}
- <button disabled={busy} onClick={()=>setReload(n=>n+1)}>Actualizar consulta</button>
- {pending&&<section className={styles.panel}><h2>{pending.conflictCode?'Folio en conflicto':pending.status==='pending'?'Resultado por confirmar':'Resultado conservado'}</h2><code>{pending.id}</code>{pending.conflictCode?<p>El folio corresponde a otra operación o versión. Conservamos el intento original. Revisa el folio anterior con Almacén antes de continuar; no se creará ni reenviará otra solicitud automáticamente. ({pending.conflictCode})</p>:pending.status!=='pending'&&<p>{retainedResult(pending)}</p>}<p>{pending.status==='pending'?'El mismo folio y las mismas cantidades se conservan. No crees otra operación.':'Revisa el resultado y consulta la versión vigente antes de continuar.'}</p>{!pending.conflictCode&&<button disabled={busy} onClick={()=>void recover().catch(e=>setError(String(e)))}>{pending.status==='pending'?'Reintentar mismo folio':'Consultar y continuar'}</button>}</section>}
+ return <main className={`${styles.page} ${req.page}`}><header className={styles.header}><Link href="/">VAFRI · Cambiar acceso</Link>{scope.role==='seller'&&<Link href="/vendedor/minialmacen">Mi minialmacén</Link>}</header>
+ <div className={req.pageHead}><div><h1>{scope.role==='seller'?'Solicitar mercancía':'Solicitudes para preparar'}</h1>{workspace?.routeName?<p>{workspace.routeName}</p>:scope.role==='warehouse'&&<p>Tus bodegas autorizadas</p>}</div><button type="button" className={req.refresh} disabled={busy} onClick={()=>setReload(n=>n+1)}>{busy?'Actualizando…':'Actualizar'}</button></div>
+ {busy&&<p role="status" className={req.srOnly}>Consultando o guardando…</p>}
+ {error&&<p role="alert" className={styles.notice}>{error}</p>}
+ {pending&&(()=>{const ok=pending.status==='confirmed'&&!pending.conflictCode;const no=pending.status==='rejected'&&!pending.conflictCode;const sent=pending.action==='requests';
+  const title=pending.conflictCode?'Folio en conflicto':pending.status==='pending'?(busy?'Enviando…':'Resultado por confirmar'):ok?(sent?'Solicitud enviada a Almacén':'Cambio registrado'):'No se aplicó';
+  return <section className={req.pending} data-tone={ok?'ok':no||pending.conflictCode?'bad':'wait'} aria-live="polite"><h2>{title}</h2>
+  {pending.conflictCode?<p>El folio corresponde a otra operación o versión. Conservamos el intento original. Revisa el folio anterior con Almacén antes de continuar; no se creará ni reenviará otra solicitud automáticamente. ({pending.conflictCode})</p>
+   :pending.status==='pending'?<p>{busy?'Enviando a Odoo…':'No sabemos si llegó. Reintenta: se usa el mismo folio y las mismas cantidades, así no se duplica.'}</p>
+   :<p>{retainedResult(pending)}</p>}
+  {!pending.conflictCode&&<button type="button" className={ok?req.submit:req.secondary} disabled={busy} onClick={()=>void recover().catch(e=>setError(String(e)))}>{pending.status==='pending'?'Reintentar mismo folio':'Continuar'}</button>}
+  <details className={req.folio}><summary>Folio</summary><code>{pending.id}</code></details></section>;})()}
  {workspace?.enabled&&(scope.role==='seller'?<VendorRequests scope={scope} capabilities={workspace.capabilities} rows={rows} command={command} disabled={busy||!!pending} onDenied={()=>{setDenied(true);setRows([]);}}/>:<WarehouseReservations scope={scope} capabilities={workspace.capabilities} rows={rows} command={command} disabled={busy||!!pending} onDenied={()=>{setDenied(true);setRows([]);}}/>)}
- {legacy&&<details><summary>Consultar y recuperar folios anteriores</summary>{legacy}</details>}
- {cursor!==null&&<button disabled={busy} onClick={()=>void more()}>Ver más solicitudes</button>}
+ {legacy&&<details className={req.folio} style={{marginTop:24}}><summary>Consultar y recuperar folios anteriores</summary>{legacy}</details>}
+ {cursor!==null&&<button type="button" className={req.quiet} disabled={busy} onClick={()=>void more()}>Ver más solicitudes</button>}
  </main>;
 }
 
 function retainedResult(attempt:Attempt){
  const receipt=attempt.receipt;if(!receipt||typeof receipt!=='object')return 'Resultado guardado; consulta la versión vigente.';
  const row=receipt as Record<string,unknown>;
- if(attempt.status==='rejected'&&typeof row.code==='string')return new ReservationRequestError(row.code,false).message+' ('+row.code+')';
- return 'Resultado confirmado por el servidor: '+(typeof row.state==='string'?(stateLabel[row.state]??row.state):'registrado')+'.';
+ if(attempt.status==='rejected'&&typeof row.code==='string')return new ReservationRequestError(row.code,false).message+(attempt.action==='requests'?' Nada quedó reservado; corrige y vuelve a enviar.':'')+' ('+row.code+')';
+ const state=typeof row.state==='string'?(stateLabel[row.state]??row.state):'registrada';
+ return attempt.action==='requests'?`Quedó ${state.toLowerCase()}. Almacén la prepara y confirma las cantidades finales.`:`Estado actual: ${state}.`;
 }

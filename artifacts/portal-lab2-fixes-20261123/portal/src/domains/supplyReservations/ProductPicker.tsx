@@ -1,6 +1,7 @@
 'use client';
 import {useEffect, useId, useRef, useState} from 'react';
 import styles from './ProductPicker.module.css';
+import {splitProduct} from './Slip';
 
 export type PickerProduct = {id:number; name:string; code:string; uom:string; available?:number};
 export type ProductPickerProps<T extends PickerProduct> = {
@@ -53,7 +54,7 @@ export function ProductPicker<T extends PickerProduct>({query,resultsQuery,optio
   <ul id={`${id}-list`} role="listbox" aria-label="Productos" hidden={!visible||!options.length} className={styles.list}>
    {visible&&options.map((product,i)=><li key={product.id} id={`${id}-option-${product.id}`} role="option" ref={index===i?activeOption:undefined} aria-selected={index===i}
     onMouseDown={e=>e.preventDefault()} onClick={()=>choose(product)} className={styles.option}>
-    <strong>{product.name}</strong><span>{product.code||'Sin clave'} · {product.uom}</span>
+    {(()=>{const p=splitProduct(product.name,product.code);return <><span className={styles.clave}>{p.clave||'Sin clave'}</span><strong>{p.name}</strong><span className={styles.uom}>{product.uom}</span></>;})()}
     {product.available!==undefined&&<small>{product.available<=0?'Sin existencia':`Disponible: ${product.available}`}</small>}
    </li>)}
   </ul>

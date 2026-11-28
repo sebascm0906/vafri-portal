@@ -3,8 +3,9 @@ import {useEffect,useRef,useState} from 'react';
 import {parseProducts,parseCustomers,ReservationAccessError,type ReservationScope,type Reservation,type Product,type Customer} from './contract';
 import {reservationRequest} from './client';
 import type {Command} from './Workspace';
-import styles from '../supply/Supply.module.css';
 import {ProductPicker} from './ProductPicker';
+import req from './Requests.module.css';
+import {Clave,Track,qty,when} from './Slip';
 export function VendorRequests({scope,capabilities,rows,command,disabled,onDenied}:{scope:ReservationScope;capabilities:string[];rows:Reservation[];command:Command;disabled:boolean;onDenied:()=>void}){
  const [purpose,setPurpose]=useState('resupply'),[customer,setCustomer]=useState(''),[mode,setMode]=useState('truck'),[query,setQuery]=useState(''),[customerQuery,setCustomerQuery]=useState('');
  const [products,setProducts]=useState<Product[]>([]),[customers,setCustomers]=useState<Customer[]>([]),[selected,setSelected]=useState<Record<number,{product:Product;quantity:string}>>({}),[error,setError]=useState(''),[loading,setLoading]=useState(false),[cursor,setCursor]=useState<number|null>(null),[customerCursor,setCustomerCursor]=useState<number|null>(null);
@@ -25,15 +26,49 @@ export function VendorRequests({scope,capabilities,rows,command,disabled,onDenie
   if(purpose==='customer'&&(!customer||!customers.some(c=>c.id===Number(customer)))){setError('Selecciona un cliente autorizado para esta solicitud.');return;}
   await command('requests',{purpose,lines,...(purpose==='customer'?{customerId:Number(customer),fulfillment:mode}:{})});
  }
- return <>
- <section className={styles.panel}><h2>Nueva solicitud</h2><p>Enviar reserva todas las cantidades o ninguna. Almacén define las cantidades finales y confirma el movimiento; no necesitas aceptar una carga.</p>
- <fieldset disabled={disabled||!capabilities.includes('supply.reserve')}><label>Tipo de solicitud<select value={purpose} onChange={e=>{setPurpose(e.target.value);setCustomer('');setCustomerQuery('');}}><option value="resupply">Resurtido de ruta</option><option value="customer">Para un cliente</option></select></label>
- {purpose==='customer'&&<><label>Buscar cliente<input value={customerQuery} onChange={e=>{customerGeneration.current++;setCustomerQuery(e.target.value);setCustomer('');}}/></label><label>Cliente autorizado<select value={customer} onChange={e=>setCustomer(e.target.value)}><option value="">Selecciona un cliente</option>{customers.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>{customerCursor!==null&&<button disabled={pagingBusy} onClick={()=>void more('customers')}>Más clientes</button>}<label>Modalidad<select value={mode} onChange={e=>setMode(e.target.value)}><option value="truck">Camioneta</option><option value="parcel">Paquetería</option></select></label><p>Paquetería registra la salida de almacén; no confirma entrega al cliente.</p></>}
+ const items=Object.values(selected);
+ const pieces=items.reduce((n,{quantity})=>n+(Number(quantity)||0),0);
+ const step=(product:Product,quantity:string,dir:number)=>{const n=Number(quantity)||0;const next=Math.max(0,Math.round((n+dir*product.rounding)/product.rounding)*product.rounding);setSelected(old=>({...old,[product.id]:{product,quantity:next?String(next):''}}));};
+ const choosePurpose=(value:string)=>{setPurpose(value);setCustomer('');setCustomerQuery('');};
+ const finalFor=(r:Reservation,productId:number)=>{const rows=r.fractions.flatMap(f=>f.finalLines??[]).filter(l=>l.productId===productId);return rows.length?rows.reduce((n,l)=>n+l.quantity,0):null;};
+ return <div className={req.stack}>
+ <section className={req.sheet} aria-labelledby="nueva-solicitud"><h2 id="nueva-solicitud" className={req.sectionTitle}>Nueva solicitud</h2>
+ <p className={req.intro}>Almacén revisa las cantidades y confirma la salida a tu camioneta. Se reservan todas las cantidades o ninguna.</p>
+ <fieldset className={req.form} disabled={disabled||!capabilities.includes('supply.reserve')}>
+ <div role="radiogroup" aria-label="Tipo de solicitud" className={req.segment}>
+  {[['resupply','Mi camioneta'],['customer','Para un cliente']].map(([value,label])=><label key={value} className={req.segmentItem}><input type="radio" name="purpose" value={value} checked={purpose===value} onChange={()=>choosePurpose(value)}/><span>{label}</span></label>)}
+ </div>
+ {purpose==='customer'&&<div className={req.customer}>
+  <label className={req.field}>Buscar cliente<input value={customerQuery} placeholder="Nombre del cliente" onChange={e=>{customerGeneration.current++;setCustomerQuery(e.target.value);setCustomer('');}}/></label>
+  <label className={req.field}>Cliente autorizado<select value={customer} onChange={e=>setCustomer(e.target.value)}><option value="">Selecciona un cliente</option>{customers.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+  {customerCursor!==null&&<button type="button" className={req.quiet} disabled={pagingBusy} onClick={()=>void more('customers')}>Más clientes</button>}
+  <div role="radiogroup" aria-label="Modalidad" className={req.segment}>
+   {[['truck','En mi camioneta'],['parcel','Paquetería']].map(([value,label])=><label key={value} className={req.segmentItem}><input type="radio" name="mode" value={value} checked={mode===value} onChange={()=>setMode(value)}/><span>{label}</span></label>)}
+  </div>
+  {mode==='parcel'&&<p className={req.note}>Paquetería registra la salida de almacén; no confirma la entrega al cliente.</p>}
+ </div>}
  <ProductPicker query={query} resultsQuery={resultsQuery} options={products} loading={loading} disabled={disabled} error={productError} onQueryChange={value=>{generation.current++;setLoading(true);setQuery(value);}} onSelect={product=>{focusProduct.current=product.id;setSelected(old=>old[product.id]?{...old}:{...old,[product.id]:{product,quantity:''}});}}/>
- {cursor!==null&&<button disabled={pagingBusy} onClick={()=>void more('products')}>Más productos</button>}
- <h3>Productos seleccionados</h3>{Object.values(selected).map(({product,quantity})=><div key={product.id}><label>{product.name} · {product.uom}<input ref={node=>{if(node)quantityInputs.current.set(product.id,node);else quantityInputs.current.delete(product.id);}} aria-label={`Cantidad de ${product.name}`} type="number" min={product.rounding} step={product.rounding} value={quantity} onChange={e=>setSelected(old=>({...old,[product.id]:{product,quantity:e.target.value}}))}/></label><button onClick={()=>setSelected(old=>{const next={...old};delete next[product.id];return next;})}>Quitar {product.name}</button></div>)}
- <button onClick={()=>void send()}>Reservar solicitud completa</button></fieldset>{error&&<p role="alert">{error}</p>}</section>
- <section className={styles.panel}><h2>Mis solicitudes</h2>{!rows.length&&<p>No hay solicitudes reservadas en este recorrido.</p>}{rows.map(r=><article key={r.requestId}><h3>{r.routeName} · {stateLabel[r.state]}</h3><code>{r.requestId}</code><p>{r.purpose==='resupply'?'Resurtido':`${r.customerName} · ${r.fulfillment==='parcel'?'Paquetería':'Camioneta'}`}</p><ul>{r.originalLines.map(l=><li key={`${l.linkId}:${l.productId}`}>{l.productName}: {l.quantity} {l.uom} solicitadas</li>)}</ul>{r.fractions.map(f=><div key={f.linkId}><strong>{f.physicalWarehouseName} · {stateLabel[f.state]}</strong>{f.finalLines&&<ul>{f.finalLines.map(l=><li key={l.productId}>{l.productName}: {l.quantity} {l.uom} finales</li>)}</ul>}{f.pickingId&&<p>Movimiento confirmado por Almacén #{f.pickingId}</p>}</div>)}{r.canCancel&&capabilities.includes('supply.cancel-own')&&<button disabled={disabled} onClick={()=>void command('cancel',{requestId:r.requestId,revision:r.revision})}>Cancelar solicitud y liberar su reserva</button>}</article>)}</section>
- </>;
+ {cursor!==null&&<button type="button" className={req.quiet} disabled={pagingBusy} onClick={()=>void more('products')}>Más productos</button>}
+ <div className={req.slip}>
+  <h3 className={req.slipTitle}>Tu solicitud</h3>
+  {!items.length?<p className={req.empty}>Busca un producto por nombre o clave y agrégalo aquí.</p>:<ul className={req.slipLines}>{items.map(({product,quantity})=><li key={product.id} className={req.slipLine}>
+   <div className={req.product}><Clave name={product.name} code={product.code}/><span className={req.uom}>{product.uom}</span></div>
+   <div className={req.stepper}><button type="button" aria-label={`Menos ${product.name}`} onClick={()=>step(product,quantity,-1)}>−</button><input ref={node=>{if(node)quantityInputs.current.set(product.id,node);else quantityInputs.current.delete(product.id);}} aria-label={`Cantidad de ${product.name}`} type="number" inputMode="decimal" placeholder="0" min={product.rounding} step={product.rounding} value={quantity} onChange={e=>setSelected(old=>({...old,[product.id]:{product,quantity:e.target.value}}))}/><button type="button" aria-label={`Más ${product.name}`} onClick={()=>step(product,quantity,1)}>+</button></div>
+   <button type="button" className={req.remove} aria-label={`Quitar ${product.name}`} onClick={()=>setSelected(old=>{const next={...old};delete next[product.id];return next;})}>Quitar</button>
+  </li>)}</ul>}
+ </div>
+ <div className={req.submitBar}>{items.length>0&&<p className={req.total}><strong>{items.length} {items.length===1?'producto':'productos'}</strong><span>{qty(pieces)} en total</span></p>}<button type="button" className={req.submit} onClick={()=>void send()}>Reservar solicitud completa</button></div>
+ </fieldset>{error&&<p role="alert" className={req.error}>{error}</p>}</section>
+ <section aria-labelledby="mis-solicitudes"><h2 id="mis-solicitudes" className={req.sectionTitle}>Mis solicitudes</h2>{!rows.length?<p className={req.empty}>Aún no hay solicitudes en este recorrido. La primera que envíes aparecerá aquí con su avance.</p>:<ul className={req.requests}>{rows.map(r=>{const done=r.state==='completed';return <li key={r.requestId} className={req.request} data-state={r.state}>
+  <div className={req.requestTop}><h3>{r.purpose==='resupply'?'Resurtido de camioneta':`Para ${r.customerName}`}</h3><p>{when(r.createdAt)}{r.purpose==='customer'?(r.fulfillment==='parcel'?', por paquetería':', en tu camioneta'):''}</p></div>
+  <Track state={r.state}/>
+  <table className={req.table}><thead><tr><th scope="col">Producto</th><th scope="col">Pedido</th>{done&&<th scope="col">Surtido</th>}</tr></thead><tbody>{r.originalLines.map(l=>{const fin=finalFor(r,l.productId);return <tr key={`${l.linkId}:${l.productId}`} data-short={done&&fin!==null&&fin<l.quantity||undefined}><th scope="row"><Clave name={l.productName} code={l.productCode}/></th><td>{qty(l.quantity)} <span className={req.uom}>{l.uom}</span></td>{done&&<td>{fin===null?'—':qty(fin)}</td>}</tr>;})}</tbody></table>
+  {r.fractions.length>1&&<ul className={req.fractions}>{r.fractions.map(f=><li key={f.linkId}>{f.physicalWarehouseName}: {stateLabel[f.state]??f.state}</li>)}</ul>}
+  <div className={req.requestFoot}>
+   <details className={req.folio}><summary>Folio</summary><code>{r.requestId}</code></details>
+   {r.canCancel&&capabilities.includes('supply.cancel-own')&&<button type="button" className={req.cancel} disabled={disabled} onClick={()=>void command('cancel',{requestId:r.requestId,revision:r.revision})}>Cancelar solicitud y liberar su reserva</button>}
+  </div>
+ </li>;})}</ul>}</section>
+ </div>;
 }
-export const stateLabel:Record<string,string>={reserved:'Reservada',preparing:'En preparación',completed:'Completada',cancelled:'Cancelada',released:'Liberada',confirmed:'Movimiento confirmado'};
+export const stateLabel:Record<string,string>={reserved:'Reservada',preparing:'En preparación',completed:'Surtida',cancelled:'Cancelada',released:'Liberada',confirmed:'Movimiento confirmado'};

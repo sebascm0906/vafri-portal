@@ -17,7 +17,7 @@ it('requires server capability and does not expose legacy writing when disabled'
 it('seller chooses purpose, no acceptance action',async()=>{
  mock.mockImplementation(async(_s,path)=>path==='workspace'?{...response(),enabled:true,capabilities:['supply.reserve','supply.read','supply.cancel-own']}:{...response(),items:path==='requests'?[requestFixture]:[],nextCursor:null});
  render(<ReservationWorkspace scope={sellerScope}/>);await screen.findByText('Reservar solicitud completa');
- expect(screen.queryByRole('button',{name:/aceptar/i})).toBeNull();await userEvent.selectOptions(screen.getByLabelText('Tipo de solicitud'),'customer');expect(screen.getByLabelText('Modalidad')).toBeTruthy();
+ expect(screen.queryByRole('button',{name:/aceptar/i})).toBeNull();expect(screen.getByRole('radiogroup',{name:'Tipo de solicitud'})).toBeTruthy();await userEvent.click(screen.getByRole('radio',{name:'Para un cliente'}));expect(screen.getByRole('radiogroup',{name:'Modalidad'})).toBeTruthy();expect(screen.getByRole('radio',{name:'En mi camioneta'})).toHaveProperty('checked',true);
 });
 it('warehouse shows explicit block and never claims customer delivery',async()=>{
  const fraction={...requestFixture.fractions[0],state:'preparing',canDraft:true,blockingReason:'draft_configuration_required',destination:null};
@@ -60,14 +60,14 @@ it('keeps successful receipt until explicit continue so another tab cannot silen
  Object.defineProperty(navigator,'locks',{configurable:true,value:{request:async(_k:string,work:()=>unknown)=>work()}});
  mock.mockImplementation(async(_s,path,body)=>body?{...requestFixture,requestId:body.requestId}:path==='workspace'?{...response(),enabled:true,capabilities:['supply.reserve','supply.read']}:{...response(),items:path.startsWith('products')?[{id:81,name:'P',code:'P',uom:'Unidades',rounding:1,companyId:1}]:[],nextCursor:null});
  render(<ReservationWorkspace scope={sellerScope}/>);await userEvent.click(await screen.findByRole('combobox',{name:'Buscar por nombre o clave'}));await screen.findByRole('option',{name:/P.*Unidades/});await userEvent.tab();await userEvent.type(screen.getByLabelText('Cantidad de P'),'12');await userEvent.click(screen.getByText('Reservar solicitud completa'));
- await screen.findByText('Resultado conservado');expect(screen.getByText('Reservar solicitud completa').closest('fieldset')).toHaveProperty('disabled',true);
+ await screen.findByText('Solicitud enviada a Almacén');expect(screen.getByText('Reservar solicitud completa').closest('fieldset')).toHaveProperty('disabled',true);
 });
 it('rejects warehouse receipt with matching UUID but another assignment',async()=>{
  Object.defineProperty(navigator,'locks',{configurable:true,value:{request:async(_k:string,work:()=>unknown)=>work()}});
  const r={...requestFixture,canCancel:false,scope:response(warehouseScope).scope,fractions:[{...requestFixture.fractions[0],canStart:true}]};
  mock.mockImplementation(async(_s,path,body)=>body?{...r,assignmentId:52}:path==='warehouse/workspace'?{...response(warehouseScope),enabled:true,capabilities:['supply.start']}:{...response(warehouseScope),items:[r],nextCursor:null});
  render(<ReservationWorkspace scope={warehouseScope}/>);await userEvent.click(await screen.findByText('Comenzar preparación'));
- await screen.findByText('Resultado por confirmar');expect(screen.queryByText('Resultado conservado')).toBeNull();
+ await screen.findByText('Resultado por confirmar');expect(screen.queryByText('Solicitud enviada a Almacén')).toBeNull();
 });
 it('failed refresh after confirmed receipt keeps the original journal blocking further writes',async()=>{
  Object.defineProperty(navigator,'locks',{configurable:true,value:{request:async(_k:string,work:()=>unknown)=>work()}});
@@ -76,8 +76,8 @@ it('failed refresh after confirmed receipt keeps the original journal blocking f
   return path==='workspace'?{...response(),enabled:true,capabilities:['supply.reserve','supply.read']}:{...response(),items:path.startsWith('products')?[{id:81,name:'P',code:'P',uom:'Unidades',rounding:1,companyId:1}]:[],nextCursor:null};
  });
  render(<ReservationWorkspace scope={sellerScope}/>);await userEvent.click(await screen.findByRole('combobox',{name:'Buscar por nombre o clave'}));await screen.findByRole('option',{name:/P.*Unidades/});await userEvent.tab();await userEvent.type(screen.getByLabelText('Cantidad de P'),'12');await userEvent.click(screen.getByText('Reservar solicitud completa'));
- await screen.findByText('Resultado conservado');await waitFor(()=>expect(screen.getByText('Consultar y continuar')).toHaveProperty('disabled',false));failRefresh=true;await userEvent.click(screen.getByText('Consultar y continuar'));await screen.findByRole('alert');
- expect(screen.getByText('Resultado conservado')).toBeTruthy();const {readAttempt}=await import('./journal');expect(readAttempt(localStorage,sellerScope)?.status).toBe('confirmed');
+ await screen.findByText('Solicitud enviada a Almacén');await waitFor(()=>expect(screen.getByText('Continuar')).toHaveProperty('disabled',false));failRefresh=true;await userEvent.click(screen.getByText('Continuar'));await screen.findByRole('alert');
+ expect(screen.getByText('Solicitud enviada a Almacén')).toBeTruthy();const {readAttempt}=await import('./journal');expect(readAttempt(localStorage,sellerScope)?.status).toBe('confirmed');
 });
 it('serializes catalog pagination while preserving cart',async()=>{
  let pages=0;mock.mockImplementation(async(_s,path)=>{

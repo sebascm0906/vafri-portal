@@ -31,5 +31,5 @@ it('retains a cross-version conflict across reload without offering new UUID or 
  }));
  const view=render(<ReservationWorkspace scope={seller}/>);await screen.findByText('Resultado por confirmar');await waitFor(()=>expect(screen.getByText('Reintentar mismo folio')).toHaveProperty('disabled',false));await userEvent.click(screen.getByText('Reintentar mismo folio'));
  await screen.findByText('Folio en conflicto');expect(writes).toBe(1);expect(readAttempt(localStorage,seller)?.id).toBe(saved.id);
- view.unmount();render(<ReservationWorkspace scope={seller}/>);await screen.findByText('Folio en conflicto');expect(screen.queryByText('Consultar y continuar')).toBeNull();expect(screen.queryByText('Reintentar mismo folio')).toBeNull();expect(writes).toBe(1);expect(readAttempt(localStorage,seller)?.id).toBe(saved.id);
+ view.unmount();render(<ReservationWorkspace scope={seller}/>);await screen.findByText('Folio en conflicto');expect(screen.queryByText('Continuar')).toBeNull();expect(screen.queryByText('Reintentar mismo folio')).toBeNull();expect(writes).toBe(1);expect(readAttempt(localStorage,seller)?.id).toBe(saved.id);
 });

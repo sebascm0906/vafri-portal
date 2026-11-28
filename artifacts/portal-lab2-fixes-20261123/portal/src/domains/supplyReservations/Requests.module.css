@@ -1,0 +1,158 @@
+/* Supply requests (seller + Almacén). Phone first: a seller on the route, often outdoors.
+   Signature: the request is a warehouse pick slip (clave column, big quantities, a real 3-step track). */
+.page{max-width:760px}
+.srOnly{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* Page head: title + route, quiet refresh on the right */
+.pageHead{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--space-4);margin:var(--space-6) 0 var(--space-5)}
+.pageHead h1{margin:0;font-size:30px;line-height:1.08;letter-spacing:-.025em;text-wrap:balance}
+.pageHead p{margin:6px 0 0;color:var(--muted);font-size:var(--font-md)}
+.page .refresh,.page .quiet{min-height:40px;padding:0 14px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--card);color:var(--primary);font-weight:700;font-size:var(--font-sm);cursor:pointer;touch-action:manipulation}
+.page .quiet{justify-self:start}
+.page .refresh:disabled,.page .quiet:disabled{opacity:.55;cursor:default}
+
+.stack{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-6)}
+.sectionTitle{margin:0 0 var(--space-2);font-size:var(--font-lg);line-height:1.25;letter-spacing:-.01em}
+.intro{margin:0 0 var(--space-5);color:var(--muted);font-size:var(--font-md);line-height:1.5;max-width:58ch;text-wrap:pretty}
+.note{margin:0;font-size:var(--font-sm);color:var(--muted);line-height:1.5}
+.empty{margin:0;padding:var(--space-4);border:1px dashed var(--line-strong);border-radius:var(--radius-sm);color:var(--muted);font-size:var(--font-sm);line-height:1.5}
+
+/* The one card on the page: the new request */
+.sheet{background:var(--card);border:1px solid var(--line);border-radius:var(--radius-md);padding:var(--space-5)}
+.form{border:0;padding:0;margin:0;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-5)}
+.field{display:grid;gap:var(--space-2);font-size:var(--font-sm);font-weight:700;color:var(--ink)}
+.page .field input,.page .field select{font:inherit;font-size:16px;font-weight:500;min-height:48px;padding:0 12px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:white;color:var(--ink);width:100%}
+.customer{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-4);padding-left:var(--space-4);border-left:2px solid var(--primary-soft)}
+
+/* Two-way choices as a segmented control (big targets, one tap) */
+.segment{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line-strong);border-radius:var(--radius-sm);overflow:hidden;background:var(--card)}
+.segmentItem{position:relative;display:flex}
+.segmentItem+.segmentItem{border-left:1px solid var(--line-strong)}
+.page .segmentItem input{position:absolute;opacity:0;inset:0;margin:0;min-height:0;cursor:pointer}
+.segmentItem span{flex:1;display:flex;align-items:center;justify-content:center;min-height:48px;padding:0 10px;text-align:center;font-weight:700;font-size:var(--font-md);color:var(--primary);transition:background-color .15s ease,color .15s ease}
+.page .segmentItem input:checked+span{background:var(--primary);color:white}
+.page .segmentItem input:focus-visible+span{outline:3px solid var(--vafri-blue);outline-offset:-3px}
+.form:disabled .segmentItem span{opacity:.6}
+
+/* Pick slip: torn-ticket top edge, clave column, large quantities */
+.slip{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-3);padding-top:var(--space-4);border-top:2px dashed var(--line-strong)}
+.slipTitle{margin:0;font-size:var(--font-md);font-weight:800}
+.slipLines{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr)}
+.slipLine{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px var(--space-4);padding:var(--space-3) 0;border-bottom:1px solid var(--line)}
+.slipLine:last-child{border-bottom:0}
+.product{display:grid;grid-template-columns:6.6em minmax(0,1fr);column-gap:var(--space-3);align-items:baseline;min-width:0}
+.clave{font-size:var(--font-sm);font-weight:800;letter-spacing:.01em;font-variant-numeric:tabular-nums;color:var(--primary-strong);overflow-wrap:anywhere}
+.pname{font-size:var(--font-md);line-height:1.35;overflow-wrap:anywhere}
+.uom{grid-column:2;font-size:var(--font-sm);color:var(--muted);font-weight:500}
+.stepper{display:flex;align-items:center;gap:6px}
+.page .stepper button{min-width:44px;min-height:44px;padding:0;border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--primary-soft);color:var(--primary);font-size:22px;font-weight:700;line-height:1;cursor:pointer;touch-action:manipulation}
+.page .stepper button:active{transform:scale(.96)}
+.page .stepper input{width:76px;min-height:44px;padding:0 6px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);text-align:center;font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--ink);-moz-appearance:textfield;appearance:textfield}
+.page .stepper input::-webkit-outer-spin-button,.page .stepper input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.page .remove{grid-column:1/-1;justify-self:start;min-height:32px;padding:0;border:0;background:none;color:var(--danger);font-size:var(--font-sm);font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+
+.submitBar{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-3)}
+.total{margin:0;display:flex;justify-content:space-between;align-items:baseline;gap:var(--space-3);font-size:var(--font-md)}
+.total span{color:var(--muted);font-variant-numeric:tabular-nums}
+.page .submit{width:100%;min-height:52px;border:0;border-radius:var(--radius-sm);background:var(--primary);color:white;font-size:16px;font-weight:800;cursor:pointer;touch-action:manipulation}
+.page .submit:active{transform:scale(.98)}
+.form:disabled .submit{opacity:.55;cursor:default}
+.error{margin:var(--space-4) 0 0;padding:var(--space-3) var(--space-4);border:1px solid var(--danger-line);background:var(--danger-soft);color:var(--danger);border-radius:var(--radius-sm);font-size:var(--font-sm);line-height:1.5}
+
+/* My requests: one block per request, no cards inside cards */
+.requests{list-style:none;margin:var(--space-3) 0 0;padding:0;display:grid;gap:var(--space-4)}
+.request{display:grid;gap:var(--space-4);padding:var(--space-4) var(--space-5);background:var(--card);border:1px solid var(--line);border-radius:var(--radius-md)}
+.request[data-state=cancelled],.request[data-state=released]{background:transparent}
+.requestTop h3{margin:0;font-size:var(--font-md);line-height:1.35}
+.requestTop p{margin:2px 0 0;color:var(--muted);font-size:var(--font-sm)}
+
+/* Reserved → preparing → completed */
+.track{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.track li{padding-top:10px;border-top:4px solid var(--line);font-size:12px;font-weight:600;color:var(--muted);line-height:1.3}
+.track li[data-done],.track li[data-current]{border-top-color:var(--primary)}
+.track li[data-current]{color:var(--ink);font-weight:800}
+.request[data-state=completed] .track li{border-top-color:var(--success)}
+.request[data-state=completed] .track li[data-current]{color:var(--success)}
+.ended{margin:0;font-size:var(--font-sm);color:var(--muted)}
+
+.table{width:100%;border-collapse:collapse;font-size:var(--font-sm)}
+.table thead th{padding:0 0 6px;font-size:12px;font-weight:600;color:var(--muted);text-align:right;border-bottom:1px solid var(--line)}
+.table thead th:first-child{text-align:left}
+.table tbody th{font-weight:500;text-align:left;padding:8px var(--space-3) 8px 0}
+.table td{padding:8px 0 8px var(--space-3);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:700;vertical-align:top}
+.table tbody tr+tr th,.table tbody tr+tr td{border-top:1px solid var(--line)}
+.table tbody th .clave{display:block}
+.table tbody th .pname{display:block;font-size:var(--font-sm)}
+.table td .uom{font-weight:500}
+.table tr[data-short] td:last-child{color:var(--warning)}
+.fractions{margin:0;padding-left:1.1em;font-size:var(--font-sm);color:var(--muted)}
+
+.requestFoot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-3)}
+.folio{font-size:12px;color:var(--muted)}
+.folio summary{cursor:pointer;min-height:32px;display:flex;align-items:center}
+.folio code{display:block;overflow-wrap:anywhere;padding-top:4px}
+.page .cancel{min-height:40px;padding:0 14px;border:1px solid var(--danger-line);border-radius:var(--radius-sm);background:var(--card);color:var(--danger);font-weight:700;font-size:var(--font-sm);cursor:pointer}
+
+
+/* Almacén: one fraction per physical warehouse inside the request */
+.requestTitle{margin:0;font-size:var(--font-lg);line-height:1.3}
+.fraction{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-3);padding-top:var(--space-4);border-top:2px dashed var(--line-strong)}
+.fractionHead{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3)}
+.fractionHead h3{margin:0;font-size:var(--font-md)}
+.chip{flex-shrink:0;padding:3px 10px;border-radius:var(--radius-pill);font-size:12px;font-weight:750;background:var(--primary-soft);color:var(--primary)}
+.chip[data-state=preparing]{background:var(--warning-soft);color:var(--warning)}
+.chip[data-state=confirmed]{background:var(--success-soft);color:var(--success)}
+.chip[data-state=cancelled],.chip[data-state=released]{background:var(--surface);color:var(--muted)}
+.legend{padding:0;margin-bottom:var(--space-2);font-size:var(--font-sm);font-weight:800;color:var(--warning)}
+.draftLine{display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:var(--space-2) var(--space-3);align-items:center;padding:var(--space-3) 0;border-bottom:1px solid var(--line)}
+.draftLine:last-child{border-bottom:0}
+.page .draftQty{min-height:48px;padding:0 8px;text-align:center;font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;border:1px solid var(--line-strong);border-radius:var(--radius-sm)}
+.page .reason{grid-column:1/-1;min-height:40px;font-size:16px;padding:0 10px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface)}
+.draftLine[data-changed] .draftQty{border-color:var(--warning);background:var(--warning-soft)}
+.draftLine[data-changed] .reason{border-color:var(--warning-line);background:white}
+.addList{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:var(--radius-sm)}
+.addList li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--space-3);padding:var(--space-2) var(--space-3)}
+.addList li+li{border-top:1px solid var(--line)}
+.page .secondary{min-height:48px;width:100%;border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--card);color:var(--primary);font-weight:800;font-size:var(--font-md);cursor:pointer}
+.review{display:grid;gap:var(--space-3);padding:var(--space-4);border:2px solid var(--primary);border-radius:var(--radius-md);background:var(--primary-soft)}
+.review h4{margin:0;font-size:var(--font-md)}
+.review p{margin:0;font-size:var(--font-sm);line-height:1.5}
+.review .table{background:var(--card);border-radius:var(--radius-sm)}
+.review .table th,.review .table td{padding-left:var(--space-3);padding-right:var(--space-3)}
+.reviewActions{display:grid;gap:var(--space-2)}
+.table tbody th .uom{display:block;font-size:12px}
+@media (min-width:601px){.reviewActions{grid-template-columns:2fr 1fr}}
+
+/* Uncertain result kept by the journal */
+.pending{margin-bottom:var(--space-5);padding:var(--space-4) var(--space-5);border:2px solid var(--warning-line);background:var(--warning-soft);border-radius:var(--radius-md);display:grid;gap:var(--space-2)}
+.pending h2{margin:0;font-size:var(--font-md)}
+.pending p{margin:0;font-size:var(--font-sm);line-height:1.5}
+.pending[data-tone=ok]{border-color:var(--success-line);background:var(--success-soft)}
+.pending[data-tone=ok] h2{color:var(--success)}
+.pending[data-tone=bad]{border-color:var(--danger-line);background:var(--danger-soft)}
+.pending[data-tone=bad] h2{color:var(--danger)}
+.pending .folio code{font-size:12px}
+
+@media (hover:hover) and (pointer:fine){
+ .page .refresh:hover:not(:disabled),.page .quiet:hover:not(:disabled){border-color:var(--primary)}
+ .page .stepper button:hover{background:#e2e9f7}
+ .page .submit:hover{background:var(--primary-strong)}
+}
+@media (max-width:600px){
+ .pageHead{margin-top:var(--space-5)}
+ .pageHead h1{font-size:26px}
+ .sheet{padding:var(--space-4)}
+ .request{padding:var(--space-4)}
+ .slipLine{grid-template-columns:minmax(0,1fr)}
+ .stepper{justify-content:space-between}
+ .page .stepper input{flex:1;width:auto;min-width:0}
+ .page .remove{grid-column:1}
+ .submitBar{position:sticky;bottom:0;margin:0 calc(-1 * var(--space-4)) calc(-1 * var(--space-4));padding:var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);border-radius:0 0 var(--radius-md) var(--radius-md);z-index:2}
+}
+@media (prefers-reduced-motion:reduce){.page .stepper button:active,.page .submit:active{transform:none}}
+
+/* The picker's keyboard hint is noise on a phone */
+@media (pointer:coarse){.form :global(small[id$="-help"]){display:none}}
+.stack>.intro{margin:0}
+.stack>.requests{margin-top:0}
+@media (max-width:600px){.draftLine .product{grid-template-columns:minmax(0,1fr)}.draftLine .uom{grid-column:1}}
