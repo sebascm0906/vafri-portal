@@ -8,7 +8,7 @@ import type { PortalAccess, PortalSession } from "./portal-api";
  * same-origin call names the company in X-Vafri-Company (Odoo then uses that company's
  * own grant). «Almacén» (`warehouses:all`) keeps its own in-page tabs.
  */
-export const SHELL_UNIFIED = new Set(["management:all", "submanagement:all", "accounting:all"]);
+export const SHELL_UNIFIED = new Set(["management:all", "submanagement:all", "accounting:all", "seller:all"]);
 export const COMPANY_EVENT = "vafri-company-changed";
 const KEY = "vafri-unified-company";
 
