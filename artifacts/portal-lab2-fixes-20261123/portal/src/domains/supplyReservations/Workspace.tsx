@@ -10,7 +10,7 @@ import {WarehouseReservations} from './WarehouseReservations';
 import styles from '../supply/Supply.module.css';
 import req from './Requests.module.css';
 export type Command=(action:string,payload:Record<string,unknown>)=>Promise<void>;
-export function ReservationWorkspace({scope,legacy,onAccessDenied}:{scope:ReservationScope;legacy?:ReactNode;onAccessDenied?:()=>void}){
+export function ReservationWorkspace({scope,legacy,onAccessDenied,companyTabs}:{scope:ReservationScope;legacy?:ReactNode;onAccessDenied?:()=>void;companyTabs?:ReactNode}){
  const [workspace,setWorkspace]=useState<Workspace|null>(null),[rows,setRows]=useState<Reservation[]>([]),[cursor,setCursor]=useState<number|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(true),[denied,setDenied]=useState(false),[pending,setPending]=useState<Attempt|null>(null),[reload,setReload]=useState(0);
  const flights=useRef(new ScopeFlight()),working=useRef(false),mounted=useRef(true);
  // Expiry is excluded: the sliding session must not reset the list. Global session expiry unmounts this view.
@@ -65,7 +65,8 @@ export function ReservationWorkspace({scope,legacy,onAccessDenied}:{scope:Reserv
  if(denied)return <main className={styles.page}><h1>Acceso por verificar</h1><p>Tu sesión o permiso cambió. Vuelve al acceso único.</p><Link href="/">Ir al acceso único</Link></main>;
  if(workspace&&!workspace.enabled)return <>{legacy??<p>Este flujo aún no está habilitado.</p>}</>;
  return <main className={`${styles.page} ${req.page}`}><header className={styles.header}><Link href="/">VAFRI · Cambiar acceso</Link>{scope.role==='seller'&&<Link href="/vendedor/minialmacen">Mi minialmacén</Link>}</header>
- <div className={req.pageHead}><div><h1>{scope.role==='seller'?'Solicitar mercancía':'Solicitudes para preparar'}</h1>{workspace?.routeName?<p>{workspace.routeName}</p>:scope.role==='warehouse'&&<p>Tus bodegas autorizadas</p>}</div><button type="button" className={req.refresh} disabled={busy} onClick={()=>setReload(n=>n+1)}>{busy?'Actualizando…':'Actualizar'}</button></div>
+ <div className={req.pageHead}><div><h1>{scope.role==='seller'?'Solicitar mercancía':'Solicitudes para preparar'}</h1>{workspace?.routeName?<p>{workspace.routeName}</p>:scope.role==='warehouse'&&<p>{companyTabs?'Todas tus bodegas, por empresa':'Tus bodegas autorizadas'}</p>}</div><button type="button" className={req.refresh} disabled={busy} onClick={()=>setReload(n=>n+1)}>{busy?'Actualizando…':'Actualizar'}</button></div>
+ {companyTabs}
  {busy&&<p role="status" className={req.srOnly}>Consultando o guardando…</p>}
  {error&&<p role="alert" className={styles.notice}>{error}</p>}
  {pending&&(()=>{const ok=pending.status==='confirmed'&&!pending.conflictCode;const no=pending.status==='rejected'&&!pending.conflictCode;const sent=pending.action==='requests';

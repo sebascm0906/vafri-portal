@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { PortalError, portalRoles, type PortalSession } from "./portal-api";
 import { usePortalSession, announceAccessChange } from "./use-portal-session";
+import {UNIFIED_ACCESS} from "@/domains/warehouseScope/CompanyTabs";
 import styles from "./PortalAccess.module.css";
 import { entryDestination } from "@/domains/vafri/entry";
 export function PortalEntry({
@@ -100,27 +101,39 @@ export function PortalEntry({
                 : "EQUIPO VAFRI"}
             </p>
             <h2>Hola, {session.name}</h2>
-            <p>Selecciona la empresa y función que vas a utilizar.</p>
-            <div className={styles.choices}>
-              {session.accesses.map((a) => (
-                <button
-                  className={styles.choice}
-                  key={a.id}
-                  disabled={working}
-                  onClick={() => void choose(a.id)}
-                >
-                  <strong>
-                    {a.companyName} · {portalRoles[a.role].label}
-                  </strong>
+            <p>{session.accesses.some((a) => a.id === UNIFIED_ACCESS) ? "Selecciona lo que vas a hacer; la empresa la define el sistema." : "Selecciona la empresa y función que vas a utilizar."}</p>
+            {(() => {
+              // One «Almacén» over every company (owner 2026-11-28): per-company warehouse
+              // consultation is hidden, and per-company load operations are tucked away.
+              const unified = session.accesses.find((a) => a.id === UNIFIED_ACCESS);
+              const visible = unified
+                ? session.accesses.filter((a) => a.role !== "warehouse_view" || a.id === unified.id)
+                : session.accesses;
+              const operations = unified ? visible.filter((a) => a.role === "warehouse") : [];
+              const primary = (unified ? [unified, ...visible.filter((a) => a !== unified && a.role !== "warehouse")] : visible);
+              const card = (a: (typeof session.accesses)[number]) => (
+                <button className={styles.choice} key={a.id} disabled={working} onClick={() => void choose(a.id)}>
+                  <strong>{a.id === UNIFIED_ACCESS ? a.label : `${a.companyName} · ${portalRoles[a.role].label}`}</strong>
                   <span>
-                    {a.available
-                      ? "Abrir operación"
-                      : "Consultar estado de habilitación"}{" "}
+                    {a.id === UNIFIED_ACCESS
+                      ? `Solicitudes y existencias · ${a.companies?.map((c) => c.name).join(", ") ?? "todas las empresas"}`
+                      : a.available ? "Abrir operación" : "Consultar estado de habilitación"}{" "}
                     →
                   </span>
                 </button>
-              ))}
-            </div>
+              );
+              return (
+                <>
+                  <div className={styles.choices}>{primary.map(card)}</div>
+                  {operations.length > 0 && (
+                    <details className={styles.more}>
+                      <summary>Cargas y devoluciones por empresa</summary>
+                      <div className={styles.choices}>{operations.map(card)}</div>
+                    </details>
+                  )}
+                </>
+              );
+            })()}
             {!session.accesses.length && (
               <p>
                 No tienes accesos vigentes. Contacta a la persona que administra

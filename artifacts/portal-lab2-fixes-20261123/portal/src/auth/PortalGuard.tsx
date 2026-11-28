@@ -25,9 +25,12 @@ export function PortalGuard({
   const keeper = useSessionKeeper(api, session, setSession);
   // Stable scope: a background session check must not make workspaces reload their data.
   const identityId = session?.identityId, accessId = session?.activeAccess?.id, companyId = session?.activeAccess?.companyId;
+  const companies = session?.activeAccess?.companies;
+  const companyKey = companies?.map((c) => `${c.id}:${c.name}`).join("|") ?? "";
   const scope = useMemo(
-    () => (identityId && accessId && companyId ? { identityId, accessId, companyId } : undefined),
-    [identityId, accessId, companyId],
+    () => (identityId && accessId && companyId ? { identityId, accessId, companyId, ...(companies?.length ? { companies } : {}) } : undefined),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [identityId, accessId, companyId, companyKey],
   );
   async function logout() {
     if (busyRef.current) return;

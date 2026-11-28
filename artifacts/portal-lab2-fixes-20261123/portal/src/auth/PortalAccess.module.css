@@ -199,3 +199,38 @@
     width: 100%;
   }
 }
+
+/* Per-company load operations, tucked under the single «Almacén» (owner 2026-11-28). */
+.more {
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.more summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  color: var(--muted);
+  font-size: var(--font-sm);
+  font-weight: 700;
+}
+.more summary::after {
+  content: "›";
+  margin-left: 8px;
+  font-size: 18px;
+  transition: transform .15s ease;
+}
+.more[open] summary::after {
+  transform: rotate(90deg);
+}
+.more summary::-webkit-details-marker {
+  display: none;
+}
+.more summary:focus-visible {
+  outline: 3px solid var(--vafri-red);
+  outline-offset: 3px;
+}
+.more .choices {
+  margin-top: 8px;
+}

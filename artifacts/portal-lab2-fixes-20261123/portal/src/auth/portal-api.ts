@@ -10,8 +10,8 @@ export const portalRoles = {
   distributor: { label: "Distribuidores", href: "/distribuidores" },
 } as const;
 export type PortalRole = keyof typeof portalRoles;
-export type PortalAccess = {id:string;companyName:string;label:string;href:string;available:boolean} & (
- {role:Exclude<PortalRole,'supply'>;companyId:string;companyIds?:never;assignmentId?:never} |
+export type PortalAccess = {id:string;companyName:string;label:string;href:string;available:boolean;companies?:{id:string;name:string}[]} & (
+ {role:Exclude<PortalRole,'supply'>;companyId:string;companyIds?:string[];assignmentId?:never} |
  {role:'supply';companyId:null;companyIds:string[];assignmentId:number});
 export type PortalSession = {
   identityId: string;
@@ -148,6 +148,8 @@ export type PortalScope = {
   identityId: string;
   accessId: string;
   companyId: string;
+  /** Unified «Almacén» only: the companies it covers (each call names one). */
+  companies?: readonly {id: string; name: string}[];
 };
 // Recover only reads of a rejected child cookie. Never pass an operational mutation.
 export async function recoverOperationalSession<T>(

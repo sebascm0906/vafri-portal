@@ -9,12 +9,22 @@ import {AdjustmentForm} from './AdjustmentForm';
 import {emptyFilters,stockQuery,type StockFilters} from './adjustment';
 import styles from './PhysicalWarehouses.module.css';
 import {productName} from '../productName';
+import {CompanyTabs,UNIFIED_ACCESS,type ScopeCompany} from '../warehouseScope/CompanyTabs';
+import type {ReactNode} from 'react';
 export function PhysicalWarehouses({showSupplyRequests=false}:{showSupplyRequests?:boolean}){
  const scope=useContext(PortalScopeContext);
  if(!scope)return <main className={styles.page}><p role="alert">Selecciona un acceso autorizado para consultar bodegas.</p></main>;
- return <WarehouseView key={`${scope.identityId}:${scope.accessId}:${scope.companyId}`} scope={scope} showSupplyRequests={showSupplyRequests}/>;
+ return <ScopedWarehouses scope={scope} showSupplyRequests={showSupplyRequests}/>;
 }
-function WarehouseView({scope,showSupplyRequests}:{scope:PortalScope;showSupplyRequests:boolean}){
+function ScopedWarehouses({scope,showSupplyRequests}:{scope:PortalScope;showSupplyRequests:boolean}){
+ const companies:readonly ScopeCompany[]|undefined=scope.accessId===UNIFIED_ACCESS?scope.companies:undefined;
+ const [selected,setSelected]=useState<string|null>(null);
+ if(!companies?.length)return <WarehouseView key={`${scope.identityId}:${scope.accessId}:${scope.companyId}`} scope={scope} showSupplyRequests={showSupplyRequests}/>;
+ const current=selected??companies[0].id;
+ return <WarehouseView key={`${scope.identityId}:${scope.accessId}:${current}`} scope={{identityId:scope.identityId,accessId:scope.accessId,companyId:current}} showSupplyRequests={showSupplyRequests}
+  tabs={<CompanyTabs companies={companies} selected={current} onSelect={setSelected}/>}/>;
+}
+function WarehouseView({scope,showSupplyRequests,tabs}:{scope:PortalScope;showSupplyRequests:boolean;tabs?:ReactNode}){
  const [filters,setFilters]=useState<StockFilters>(emptyFilters),[draft,setDraft]=useState<StockFilters>(emptyFilters),[adjusting,setAdjusting]=useState<StockRow|null>(null);
  const editing=useRef(false);editing.current=!!adjusting;
  const [data,setData]=useState<WarehouseResult|null>(null);
@@ -27,7 +37,7 @@ function WarehouseView({scope,showSupplyRequests}:{scope:PortalScope;showSupplyR
   const timeout=setTimeout(()=>controller.abort(),10000);
   async function load(){try{
    const query=stockQuery(selected,offset,filters);
-   const response=await fetch(`/portal/physical-warehouses${query}`,{credentials:'same-origin',cache:'no-store',signal:controller.signal});
+   const response=await fetch(`/portal/physical-warehouses${query}`,{credentials:'same-origin',cache:'no-store',signal:controller.signal,headers:{'X-Vafri-Company':companyId}});
    if(!response.ok)throw new Error('unavailable');
    const result=parseWarehouses(await response.json(),{companyId,identityId,accessId},selected,offset);
    if(active)setData(result);
@@ -46,8 +56,9 @@ function WarehouseView({scope,showSupplyRequests}:{scope:PortalScope;showSupplyR
  return <main className={styles.page}>
   <p className={styles.eyebrow}>Inventario · {data?.canAdjust?'Ajustes con motivo':'Sólo consulta'}</p>
   <h1>Bodegas físicas</h1>
+  {tabs}
   {showSupplyRequests&&<nav className={styles.notice} aria-label="Abastecimiento de rutas"><Link href="/bodegas/solicitudes">Solicitudes de mercancía →</Link><p>Revisa las solicitudes dirigidas a tus bodegas. Preparar mercancía requiere un permiso operativo adicional al acceso de consulta.</p></nav>}
-  <p className={styles.intro}>Consulta las bodegas autorizadas para la empresa de tu acceso. Para consultar otra empresa, utiliza «Cambiar acceso».</p>
+  <p className={styles.intro}>{tabs?'Elige la empresa arriba: cada una tiene su propio inventario.':'Consulta las bodegas autorizadas para la empresa de tu acceso. Para consultar otra empresa, utiliza «Cambiar acceso».'}</p>
   <aside className={styles.notice}>Inventario propio por empresa. No incluye mercancía consignada. {data?.canAdjust?'Los ajustes requieren conteo y motivo.':'Este acceso es de consulta.'}</aside>
   <div className={styles.toolbar}><h2>{data?.companyName??'Consulta de inventario'}</h2><button disabled={busy||!!adjusting} onClick={()=>{setData(null);setBusy(true);setError(false);setRevision(value=>value+1);}}>{error?'Reintentar':'Actualizar'}</button></div>
   {busy&&<p role="status">Consultando Odoo…</p>}
