@@ -25,6 +25,8 @@ export function portalNavigation(role:PortalRole,{catalog}:{catalog:boolean}):Na
    // Gerencia resolves weekly close locks (count differences, late operations).
    ...(base==='/gerencia'?[{id:'closing',label:'Cierre semanal',href:`${base}/cierre`,icon:'closing'}]:[]),
    {id:'assignments',label:'Asignaciones',href:`${base}#assignments`,icon:'assignments'},
+   // Owner 2026-11-28: Gerencia and Subgerencia view and create in Inventario facturación too.
+   {id:'billing-inventory',label:'Inventario facturación',href:`${base}/inventario-facturacion`,icon:'invoice'},
   ]},
  ];
  switch(role){
