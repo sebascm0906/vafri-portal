@@ -49,3 +49,29 @@ it('Gerencia revisa una operación tardía; Facturación sólo ve que Gerencia d
  expect((await screen.findByRole('alert')).textContent).toContain('Gerencia debe autorizar el ajuste');
  expect(screen.queryByRole('button',{name:/Autorizar ajuste|Cerrar semana/})).toBeNull();
 });
+
+it('el bloqueo de cobros coincide con el contador y el historial usa hora de México',async()=>{
+ const open={...base,state:'return_requested',counts:[],differences:[],blockers:['unapplied_collections','not_received'],events:[{action:'return_requested',actor:'Luis Ramírez',at:'2026-11-27T18:36:48.000Z',evidence:'Regreso'}]};
+ vi.stubGlobal('fetch',vi.fn(async()=>ok({schemaVersion:1,scope,role:'accounting',dossiers:[open,{...open,loadId:'L2',collections:{cashCents:5000,transferCents:0,unappliedCount:2}}]})));
+ mount('accounting');
+ const [first,second]=await screen.findAllByRole('article');
+ expect(first.textContent).toContain('Cobros registrados sin aplicar: 0');
+ expect(first.textContent).toContain('Hay ventas con saldo por cobrar');
+ expect(first.textContent).not.toContain('Hay cobros sin aplicar');
+ expect(second.textContent).toContain('Hay 2 cobros registrados sin aplicar');
+ expect(first.textContent).toContain('27/11/2026 12:36');
+ expect(first.textContent).not.toContain('T18:36');
+});
+
+it('muestra la empresa cerrada sin surtir',async()=>{
+ vi.stubGlobal('fetch',vi.fn(async()=>ok({schemaVersion:1,scope,role:'management',dossiers:[],unsupplied:[{journeyId:'J7',routeName:'MORELIA · 2026-11-23',at:'2026-11-25T14:00:00.000Z',actor:'Gabriel Gutiérrez'}]})));
+ mount();
+ const section=await screen.findByRole('region',{name:'Cerrados sin surtir'});
+ expect(section.textContent).toContain('MORELIA · 23/11/2026 · Sin surtir · cerrado el 25/11/2026 08:00 · Gabriel Gutiérrez');
+});
+
+it('rechaza un bloque sin surtir mal formado',async()=>{
+ vi.stubGlobal('fetch',vi.fn(async()=>ok({schemaVersion:1,scope,role:'management',dossiers:[],unsupplied:[{journeyId:'J7'}]})));
+ mount();
+ expect((await screen.findByRole('alert')).textContent).toContain('No se pudo validar');
+});
