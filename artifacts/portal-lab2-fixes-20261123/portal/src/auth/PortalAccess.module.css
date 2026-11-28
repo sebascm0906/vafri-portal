@@ -234,3 +234,13 @@
 .more .choices {
   margin-top: 8px;
 }
+
+/* Company tabs of a single access per role (owner 2026-11-28), above every screen of the role. */
+.shellTabs {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 16px 24px 0;
+}
+@media (max-width: 760px) {
+  .shellTabs { padding: 12px 16px 0; }
+}

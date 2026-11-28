@@ -1,6 +1,7 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PortalApi, PortalError, type PortalSession } from "./portal-api";
+import { COMPANY_EVENT, installCompanyFetch, projectSession } from "./company-scope";
 export const ACCESS_EVENT = "vafri-access-changed";
 export function announceAccessChange() {
   window.dispatchEvent(new Event(ACCESS_EVENT));
@@ -12,7 +13,16 @@ export function announceAccessChange() {
 }
 export function usePortalSession() {
   const [api] = useState(() => new PortalApi());
-  const [session, setSession] = useState<PortalSession | null>(null);
+  const [raw, setSession] = useState<PortalSession | null>(null);
+  const [companyTick, setCompanyTick] = useState(0);
+  installCompanyFetch();
+  useEffect(() => {
+    const changed = () => setCompanyTick((n) => n + 1);
+    window.addEventListener(COMPANY_EVENT, changed);
+    return () => window.removeEventListener(COMPANY_EVENT, changed);
+  }, []);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const session = useMemo(() => projectSession(raw), [raw, companyTick]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const initial = useRef<Promise<PortalSession> | null>(null);

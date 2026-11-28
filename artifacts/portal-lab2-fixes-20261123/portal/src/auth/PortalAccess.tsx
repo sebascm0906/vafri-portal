@@ -101,22 +101,22 @@ export function PortalEntry({
                 : "EQUIPO VAFRI"}
             </p>
             <h2>Hola, {session.name}</h2>
-            <p>{session.accesses.some((a) => a.id === UNIFIED_ACCESS) ? "Selecciona lo que vas a hacer; la empresa la define el sistema." : "Selecciona la empresa y función que vas a utilizar."}</p>
+            <p>{session.accesses.some((a) => a.id.endsWith(":all")) ? "Selecciona lo que vas a hacer; la empresa la define el sistema." : "Selecciona la empresa y función que vas a utilizar."}</p>
             {(() => {
               // One «Almacén» over every company (owner 2026-11-28): per-company warehouse
               // consultation is hidden, and per-company load operations are tucked away.
               const unified = session.accesses.find((a) => a.id === UNIFIED_ACCESS);
-              const visible = unified
-                ? session.accesses.filter((a) => a.role !== "warehouse_view" || a.id === unified.id)
-                : session.accesses;
+              const singles = session.accesses.filter((a) => a.id.endsWith(":all"));
+              const coveredRoles = new Set(singles.map((a) => a.role));
+              const visible = session.accesses.filter((a) => a.id.endsWith(":all") || !coveredRoles.has(a.role));
               const operations = unified ? visible.filter((a) => a.role === "warehouse") : [];
-              const primary = (unified ? [unified, ...visible.filter((a) => a !== unified && a.role !== "warehouse")] : visible);
+              const primary = [...singles, ...visible.filter((a) => !a.id.endsWith(":all") && !(unified && a.role === "warehouse"))];
               const card = (a: (typeof session.accesses)[number]) => (
                 <button className={styles.choice} key={a.id} disabled={working} onClick={() => void choose(a.id)}>
-                  <strong>{a.id === UNIFIED_ACCESS ? a.label : `${a.companyName} · ${portalRoles[a.role].label}`}</strong>
+                  <strong>{a.id.endsWith(":all") ? a.label : `${a.companyName} · ${portalRoles[a.role].label}`}</strong>
                   <span>
-                    {a.id === UNIFIED_ACCESS
-                      ? `Solicitudes y existencias · ${a.companies?.map((c) => c.name).join(", ") ?? "todas las empresas"}`
+                    {a.id.endsWith(":all")
+                      ? `${a.id === UNIFIED_ACCESS ? "Solicitudes y existencias" : "Todas tus empresas"} · ${a.companies?.map((c) => c.name).join(", ") ?? ""}`
                       : a.available ? "Abrir operación" : "Consultar estado de habilitación"}{" "}
                     →
                   </span>

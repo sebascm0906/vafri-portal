@@ -8,6 +8,8 @@ import styles from "./PortalAccess.module.css";
 import { AppShell } from "@/ui/AppShell";
 import { portalNavigation } from "@/ui/navigation";
 import { SessionExpiryNotice, useSessionKeeper } from "./session-keeper";
+import { isShellUnified, selectCompany } from "./company-scope";
+import { CompanyTabs } from "@/domains/warehouseScope/CompanyTabs";
 export const PortalScopeContext = createContext<PortalScope | undefined>(
   undefined,
 );
@@ -71,6 +73,12 @@ export function PortalGuard({
       <Fragment
         key={`${session.identityId}:${session.activeAccess.id}:${session.activeAccess.companyId}`}
       >
+        {isShellUnified(session.activeAccess) && (
+          <div className={styles.shellTabs}>
+            <CompanyTabs companies={session.activeAccess.companies!} selected={session.activeAccess.companyId}
+              onSelect={(id) => selectCompany(session.activeAccess!.id, id)} />
+          </div>
+        )}
         <PortalScopeContext.Provider value={scope}>
           {children ?? (
             <main className={styles.status}>
