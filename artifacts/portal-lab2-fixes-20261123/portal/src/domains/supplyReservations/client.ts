@@ -35,7 +35,7 @@ export async function reservationRequest(scope:ReservationScope,path:string,body
  const value=await response.json().catch(()=>{throw new ReservationRequestError('invalid_response',true);});
  if(!response.ok){
   const code=value&&typeof value==='object'&&typeof value.code==='string'?value.code:'service_unavailable';
-  const definite=(response.status===422&&['invalid_request','unsupported_version'].includes(code))||(response.status===409&&['stock_insufficient','idempotency_conflict','stale_revision','invalid_state','uom_conflict','draft_configuration_required','parcel_not_configured','product_not_enabled','exceeds_available'].includes(code));
+  const definite=(response.status===422&&['invalid_request','unsupported_version'].includes(code))||(response.status===409&&['stock_insufficient','idempotency_conflict','stale_revision','invalid_state','uom_conflict','draft_configuration_required','parcel_not_configured','product_not_enabled','exceeds_available','minimum_configuration_invalid'].includes(code));
   throw new ReservationRequestError(code,!definite);
  }
  return value;
