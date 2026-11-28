@@ -4,7 +4,7 @@ export type NavItem={id:string;label:string;href:string;icon:string;pending?:boo
 export type NavGroup={label:string;items:NavItem[]};
 
 /** One menu definition per portal. Sections inside a page use #hash links so state stays mounted. */
-export function portalNavigation(role:PortalRole,{catalog,supply=false}:{catalog:boolean;supply?:boolean}):NavGroup[]{
+export function portalNavigation(role:PortalRole,{catalog,supply=false,loads=false}:{catalog:boolean;supply?:boolean;loads?:boolean}):NavGroup[]{
  // Only connected modules are listed: pending modules stay out of the menu until they work (owner 2026-11-27).
  const exec=(base:string):NavGroup[]=>[
   {label:'Inicio',items:[{id:'overview',label:'Resumen',href:`${base}#overview`,icon:'overview'}]},
@@ -68,7 +68,10 @@ export function portalNavigation(role:PortalRole,{catalog,supply=false}:{catalog
   case 'warehouse_view':return [{label:'Bodegas',items:[
    {id:'physical',label:'Bodegas físicas',href:'/bodegas',icon:'boxes'},
    ...(process.env.NEXT_PUBLIC_ROUTE_SUPPLY==='1'?[{id:'requests',label:'Solicitudes de ruta',href:'/bodegas/solicitudes',icon:'inbox'}]:[]),
-  ]}];
+  ]},...(loads?[{label:'Operación',items:[
+   // The per-company loads/returns app, inside the single «Almacén» access (owner 2026-11-28).
+   {id:'loads',label:'Cargas y devoluciones',href:'/bodegas/cargas',icon:'truck'},
+  ]}]:[])];
   case 'seller':return [{label:'Ventas',items:[
    {id:'sell',label:'Vender',href:'/vendedor/ventas#vender',icon:'sales'},
    {id:'sales',label:'Ventas de la carga',href:'/vendedor/ventas#ventas',icon:'notes'},
