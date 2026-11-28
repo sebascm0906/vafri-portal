@@ -17,7 +17,8 @@ export function SellerSales(){
  const view=useSyncExternalStore(subscribe,readView,()=>'sell');
  const [revision,setRevision]=useState(0);
  const [loaded,setLoaded]=useState<{revision:number;data:Workspace|null;error:string}|null>(null);
- const [customerId,setCustomerId]=useState<string|null>(null);
+ // «Inicio» opens a sale for one agenda customer with ?cliente=<id>.
+ const [customerId,setCustomerId]=useState<string|null>(()=>typeof window==='undefined'?null:new URLSearchParams(window.location.search).get('cliente'));
  const [sales,setSales]=useState<Sale[]|null>(null);
  useEffect(()=>{
   if(!scope)return;let active=true;const abort=new AbortController();const requested=revision;

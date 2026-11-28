@@ -1,6 +1,6 @@
 export const portalRoles = {
   supply: {label: "Vendedor · Solicitudes", href: "/vendedor/solicitudes"},
-  seller: {label: "Vender", href: "/vendedor/ventas"},
+  seller: {label: "Vender", href: "/vendedor"},
   warehouse_view: { label: "Consulta de bodegas", href: "/bodegas" },
   warehouse: { label: "Almacén", href: "/almacen-operativo/index.html" },
   attention: { label: "Atención a Clientes", href: "/atencion" },

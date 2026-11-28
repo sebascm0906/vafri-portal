@@ -69,12 +69,15 @@ export function portalNavigation(role:PortalRole,{catalog,supply=false}:{catalog
    {id:'physical',label:'Bodegas físicas',href:'/bodegas',icon:'boxes'},
    ...(process.env.NEXT_PUBLIC_ROUTE_SUPPLY==='1'?[{id:'requests',label:'Solicitudes de ruta',href:'/bodegas/solicitudes',icon:'inbox'}]:[]),
   ]}];
-  case 'seller':return [{label:'Ventas',items:[
+  case 'seller':return [...(supply?[{label:'Inicio',items:[{id:'home',label:'Inicio',href:'/vendedor',icon:'overview'}]}]:[]),{label:'Ventas',items:[
    {id:'sell',label:'Vender',href:'/vendedor/ventas#vender',icon:'sales'},
    {id:'sales',label:'Ventas de la carga',href:'/vendedor/ventas#ventas',icon:'notes'},
   ]},...(supply?[{label:'Mi carga',items:[
    // Same seller, its own «Solicitar mercancía» access (owner 2026-11-28: one «Vendedor» access).
    {id:'supply',label:'Solicitar mercancía',href:'/vendedor/solicitudes',icon:'truck'},
+  ]},{label:'Clientes',items:[
+   // Same customer application as the app; Atención authorizes it as today (owner 2026-11-28).
+   {id:'applications',label:'Alta de cliente',href:'/vendedor/clientes',icon:'customers'},
   ]}]:[])];
   default:return [];
  }
