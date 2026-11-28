@@ -11,6 +11,7 @@ const messages:Record<string,string>={
  draft_configuration_required:'Falta configuración para confirmar el movimiento. Almacén debe revisarla.',
  parcel_not_configured:'La paquetería no está configurada en esa bodega. Almacén debe darla de alta; nada quedó reservado.',
  product_not_enabled:'Uno de los productos no está dado de alta para solicitudes. Avisa a Almacén; nada quedó reservado.',
+ minimum_configuration_invalid:'Un producto no tiene precio mínimo dado de alta y la carga no puede salir. Quítalo o pide que lo den de alta; no se movió nada.',
  exceeds_available:'Una cantidad a surtir es mayor que lo disponible en la bodega. Actualiza y revisa los productos marcados.',
  invalid_request:'Revisa los datos de la solicitud.',unsupported_version:'Este acceso requiere una versión compatible del portal.',
 };
