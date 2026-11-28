@@ -15,7 +15,7 @@ export function WeeklyInvoicing(){
    .then(w=>{if(live){setError('');setData(w);}}).catch(e=>{if(live){setData(null);setError(e instanceof Error?e.message:'No fue posible consultar la facturación.');}});
   return()=>{live=false;};},[scope,revision]);
  return <section className={styles.page} aria-label="Facturación semanal"><h2>Facturación semanal</h2>
-  <p>Al cerrar la semana de cada ruta se preparan en borrador: la factura de Fricciones a cada cliente que pidió factura, la de Vafri a Fricciones por lo internacional y la de Vafri a cada RIF por la pasta sin factura. Las cotizaciones y notas de venta sólo se listan. Aún no se confirman ni se timbran desde aquí.</p>
+  <p>La factura de Fricciones a cada cliente que pidió factura se crea en borrador al momento de la venta y aquí se confirma y timbra. Lo que Vafri le factura a Fricciones y a cada RIF ya no se genera solo al cierre: se decide en «Inventario facturación». Las cotizaciones y notas de venta se listan como referencia.</p>
   {error&&<p role="alert">{error} <button type="button" onClick={()=>{setError('');setRevision(v=>v+1);}}>Reintentar</button></p>}
   {!data&&!error&&<p role="status">Consultando…</p>}
   {data&&!data.batches.length&&<p>Todavía no hay semanas cerradas con facturación.</p>}

@@ -39,6 +39,7 @@ export function portalNavigation(role:PortalRole,{catalog}:{catalog:boolean}):Na
    {label:'Facturación',items:[
     {id:'rif',label:'RIF por ruta',href:'/contabilidad#rif',icon:'routes'},
     {id:'weekly-invoicing',label:'Facturación semanal',href:'/contabilidad/facturacion-semanal',icon:'invoice'},
+    {id:'billing-inventory',label:'Inventario facturación',href:'/contabilidad/inventario-facturacion',icon:'invoice'},
     {id:'invoices',label:'Facturas borrador',href:'/contabilidad#invoices',icon:'invoice'},
     {id:'discount',label:'Descuento Mercado Libre',href:'/contabilidad#discount',icon:'percent'},
    ]},
