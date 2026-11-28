@@ -76,7 +76,9 @@ export function ReservationWorkspace({scope,legacy,onAccessDenied,companyTabs}:{
    :pending.status==='pending'?<p>{busy?'Enviando a Odoo…':'No sabemos si llegó. Reintenta: se usa el mismo folio y las mismas cantidades, así no se duplica.'}</p>
    :<p>{retainedResult(pending)}</p>}
   {!pending.conflictCode&&<button type="button" className={ok?req.submit:req.secondary} disabled={busy} onClick={()=>void recover().catch(e=>setError(String(e)))}>{pending.status==='pending'?'Reintentar mismo folio':'Continuar'}</button>}
-  <details className={req.folio}><summary>Folio</summary><code>{pending.id}</code></details></section>;})()}
+  {(()=>{const r=pending.receipt as {folio?:unknown}|undefined;const folio=typeof r?.folio==='string'?r.folio:rows.find(x=>x.requestId===String(pending.body.requestId??''))?.folio;
+   return ok&&folio?<p className={req.folioLabel}><strong>Folio {folio}</strong></p>:null;})()}
+  <details className={req.folio}><summary>Código interno</summary><code>{pending.id}</code></details></section>;})()}
  {workspace?.enabled&&(scope.role==='seller'?<VendorRequests scope={scope} capabilities={workspace.capabilities} rows={rows} command={command} disabled={busy||!!pending} onDenied={()=>{setDenied(true);setRows([]);}}/>:<WarehouseReservations scope={scope} capabilities={workspace.capabilities} rows={rows} command={command} disabled={busy||!!pending} onDenied={()=>{setDenied(true);setRows([]);}}/>)}
  {legacy&&<details className={req.folio} style={{marginTop:24}}><summary>Consultar y recuperar folios anteriores</summary>{legacy}</details>}
  {cursor!==null&&<button type="button" className={req.quiet} disabled={busy} onClick={()=>void more()}>Ver más solicitudes</button>}

@@ -26,6 +26,7 @@ export function CustomerApplication(){
   return()=>{active=false;abort.abort();};},[scope,revision]);
  useEffect(()=>{heading.current?.focus();},[step]);
  if(!scope)return null;
+ const page=scope;
  const errors=draftErrors(draft);const stepFields=FIELDS[step]??[];const stepOk=stepFields.every(k=>!errors[k]);
  const set=(k:keyof ApplicationDraft)=>(e:{target:{value:string}})=>{setDraft(d=>({...d,[k]:e.target.value}));operation.current=null;};
  const field=(k:keyof ApplicationDraft,label:string,props:Record<string,unknown>={},area=false)=><label className={s.field}>{label}
@@ -38,7 +39,7 @@ export function CustomerApplication(){
    const body={operationId:operation.current,...Object.fromEntries(Object.entries(draft).map(([k,v])=>[k,v.trim()])),
     ...(correcting?{previousApplicationId:correcting.id,expectedRevision:correcting.revision}:{})};
    const r=await fetch('/portal/seller/customer-applications',{method:'POST',credentials:'same-origin',cache:'no-store',
-    headers:{'Content-Type':'application/json','X-Vafri-CSRF':session.csrfToken,'X-Vafri-Identity':scope.identityId,'X-Vafri-Access':scope.accessId,'X-Vafri-Company':scope.companyId},body:JSON.stringify(body)});
+    headers:{'Content-Type':'application/json','X-Vafri-CSRF':session.csrfToken,'X-Vafri-Identity':page.identityId,'X-Vafri-Access':page.accessId,'X-Vafri-Company':page.companyId},body:JSON.stringify(body)});
    const v=await r.json().catch(()=>({}));
    if(!r.ok||v.status!=='confirmed'){setError(ERRORS[v.code]??'No se pudo enviar. Revisa tu conexión y vuelve a intentar; no se duplicará.');return;}
    setSent(draft.businessName.trim());setDraft(EMPTY);setStep(0);setTouched(false);setCorrecting(null);operation.current=null;setRevision(n=>n+1);

@@ -1,6 +1,8 @@
 'use client';
 // The request reads like a warehouse pick slip: clave first, then the name, then the quantity.
-import type {Reservation} from './contract';
+import {useState} from 'react';
+import type {Reservation,ReservationScope} from './contract';
+import {downloadRequestPdf} from './client';
 import req from './Requests.module.css';
 
 /** Odoo display names repeat the clave as "[FRT-0057] Balata …": show it once, in its own column. */
@@ -30,3 +32,15 @@ export function Track({state}:{state:Reservation['state']}){
 
 export const when=(iso:string)=>{const d=new Date(iso);return Number.isFinite(d.getTime())?d.toLocaleString('es-MX',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';};
 export const qty=(n:number)=>Number.isInteger(n)?String(n):n.toFixed(3).replace(/0+$/,'').replace(/\.$/,'');
+
+/** Readable folio plus its PDF; the UUID stays available for support. */
+export function FolioBar({scope,request}:{scope:ReservationScope;request:Reservation}){
+ const [busy,setBusy]=useState(false);const [error,setError]=useState('');
+ const folio=request.folio;
+ return <div className={req.folioBar}>
+  {folio?<strong className={req.folioLabel}>Folio {folio}</strong>:<span className={req.folioLabel}>Folio en proceso</span>}
+  {folio&&<button type="button" className={req.secondary} disabled={busy} onClick={()=>{setBusy(true);setError('');void downloadRequestPdf(scope,request.requestId,folio).catch(e=>setError(e instanceof Error?e.message:'No se pudo generar el PDF.')).finally(()=>setBusy(false));}}>{busy?'Generando…':'Descargar PDF'}</button>}
+  {error&&<span role="alert" className={req.folioError}>{error}</span>}
+  <details className={req.folio}><summary>Código interno</summary><code>{request.requestId}</code></details>
+ </div>;
+}

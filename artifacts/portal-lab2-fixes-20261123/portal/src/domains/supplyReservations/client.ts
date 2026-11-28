@@ -9,6 +9,8 @@ const messages:Record<string,string>={
  idempotency_conflict:'Este folio ya corresponde a otra operación. Revisa el intento conservado.',
  uom_conflict:'Revisa la unidad y las cantidades de los productos.',
  draft_configuration_required:'Falta configuración para confirmar el movimiento. Almacén debe revisarla.',
+ parcel_not_configured:'La paquetería no está configurada en esa bodega. Almacén debe darla de alta; nada quedó reservado.',
+ product_not_enabled:'Uno de los productos no está dado de alta para solicitudes. Avisa a Almacén; nada quedó reservado.',
  invalid_request:'Revisa los datos de la solicitud.',unsupported_version:'Este acceso requiere una versión compatible del portal.',
 };
 export async function reservationRequest(scope:ReservationScope,path:string,body?:Record<string,unknown>,signal?:AbortSignal):Promise<unknown>{
@@ -31,9 +33,23 @@ export async function reservationRequest(scope:ReservationScope,path:string,body
  const value=await response.json().catch(()=>{throw new ReservationRequestError('invalid_response',true);});
  if(!response.ok){
   const code=value&&typeof value==='object'&&typeof value.code==='string'?value.code:'service_unavailable';
-  const definite=(response.status===422&&['invalid_request','unsupported_version'].includes(code))||(response.status===409&&['stock_insufficient','idempotency_conflict','stale_revision','invalid_state','uom_conflict','draft_configuration_required'].includes(code));
+  const definite=(response.status===422&&['invalid_request','unsupported_version'].includes(code))||(response.status===409&&['stock_insufficient','idempotency_conflict','stale_revision','invalid_state','uom_conflict','draft_configuration_required','parcel_not_configured','product_not_enabled'].includes(code));
   throw new ReservationRequestError(code,!definite);
  }
  return value;
  }finally{clearTimeout(timeout);signal?.removeEventListener('abort',abort);}
+}
+
+/** Folio PDF (owner 2026-11-28): the seller's never names a company; Almacén's shows its warehouses. */
+export async function downloadRequestPdf(scope:ReservationScope,requestId:string,folio:string):Promise<void>{
+ assertScope(scope);
+ const headers:Record<string,string>={'X-Vafri-Capability':'supply-reservations/2','X-Vafri-Identity':String(scope.identityId)};
+ if(scope.role!=='seller'){headers['X-Vafri-Company']=String(scope.companyId);headers['X-Vafri-Access']=scope.accessId;}
+ const path=`/supply/v2/${scope.role==='seller'?'':'warehouse/'}requests/${encodeURIComponent(requestId)}/pdf`;
+ const response=await fetch(path,{credentials:'same-origin',cache:'no-store',headers});
+ if(response.status===401||response.status===403)throw new ReservationAccessError();
+ if(!response.ok||!(response.headers.get('Content-Type')||'').includes('pdf'))throw new Error('No se pudo generar el PDF. Intenta de nuevo.');
+ const url=URL.createObjectURL(await response.blob());
+ const a=document.createElement('a');a.href=url;a.download=`${folio}.pdf`;document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),10000);
 }

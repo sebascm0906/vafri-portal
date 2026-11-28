@@ -5,7 +5,7 @@ import {reservationRequest} from './client';
 import type {Command} from './Workspace';
 import {ProductPicker} from './ProductPicker';
 import req from './Requests.module.css';
-import {Clave,Track,qty,when} from './Slip';
+import {Clave,FolioBar,Track,qty,when} from './Slip';
 export function VendorRequests({scope,capabilities,rows,command,disabled,onDenied}:{scope:ReservationScope;capabilities:string[];rows:Reservation[];command:Command;disabled:boolean;onDenied:()=>void}){
  const [purpose,setPurpose]=useState('resupply'),[customer,setCustomer]=useState(''),[mode,setMode]=useState('truck'),[query,setQuery]=useState(''),[customerQuery,setCustomerQuery]=useState('');
  const [products,setProducts]=useState<Product[]>([]),[customers,setCustomers]=useState<Customer[]>([]),[selected,setSelected]=useState<Record<number,{product:Product;quantity:string}>>({}),[error,setError]=useState(''),[loading,setLoading]=useState(false),[cursor,setCursor]=useState<number|null>(null),[customerCursor,setCustomerCursor]=useState<number|null>(null);
@@ -68,7 +68,7 @@ export function VendorRequests({scope,capabilities,rows,command,disabled,onDenie
   <table className={req.table}><thead><tr><th scope="col">Producto</th><th scope="col">Pedido</th>{done&&<th scope="col">Surtido</th>}</tr></thead><tbody>{r.originalLines.map(l=>{const fin=finalFor(r,l.productId);return <tr key={`${l.linkId}:${l.productId}`} data-short={done&&fin!==null&&fin<l.quantity||undefined}><th scope="row"><Clave name={l.productName} code={l.productCode}/></th><td>{qty(l.quantity)} <span className={req.uom}>{l.uom}</span></td>{done&&<td>{fin===null?'—':qty(fin)}</td>}</tr>;})}</tbody></table>
   {r.fractions.length>1&&<ul className={req.fractions}>{r.fractions.map(f=><li key={f.linkId}>{f.physicalWarehouseName}: {stateLabel[f.state]??f.state}</li>)}</ul>}
   <div className={req.requestFoot}>
-   <details className={req.folio}><summary>Folio</summary><code>{r.requestId}</code></details>
+   <FolioBar scope={scope} request={r}/>
    {r.canCancel&&capabilities.includes('supply.cancel-own')&&<button type="button" className={req.cancel} disabled={disabled} onClick={()=>void command('cancel',{requestId:r.requestId,revision:r.revision})}>Cancelar solicitud y liberar su reserva</button>}
   </div>
  </li>;})}</ul>}</section>
