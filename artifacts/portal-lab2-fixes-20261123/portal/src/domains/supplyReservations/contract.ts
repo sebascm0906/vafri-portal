@@ -20,7 +20,10 @@ export type Product={id:number;name:string;code:string;uom:string;rounding:numbe
 export type Customer={id:number;name:string;companyIds:number[]};
 export type ReservationLine={productId:number;quantity:number;productName:string;productCode:string;uomId:number;uom:string;rounding:number;companyId?:number;linkId?:number;reason?:string};
 export type Fraction={linkId:number;companyId:number;warehouseId:number;physicalWarehouseId:number;warehouseName:string;physicalWarehouseName:string;state:'reserved'|'preparing'|'confirmed'|'released'|'cancelled';revision:number;originalLines:ReservationLine[];draftLines:ReservationLine[];finalLines:ReservationLine[]|null;pickingId:number|null;authority:'warehouse_confirmation'|null;canStart:boolean;canDraft:boolean;canConfirm:boolean;blockingReason:string|null;destination:{id:number;name:string;usage:string}|null};
-export type Reservation={requestId:string;folio?:string;identityId:number;assignmentId:number;routeId:number;routeName:string;purpose:'resupply'|'customer';customerId:number|null;customerName:string|null;fulfillment:'truck'|'parcel';state:'reserved'|'preparing'|'completed'|'cancelled'|'released';revision:number;canCancel:boolean;createdAt:string;originalLines:ReservationLine[];fractions:Fraction[]};
+/** Parcel carriers (owner 2026-11-28). */
+export type Carrier='paquete_express'|'tres_guerras';
+export const CARRIERS:Record<Carrier,string>={paquete_express:'Paquete Express',tres_guerras:'Tres Guerras'};
+export type Reservation={requestId:string;folio?:string;identityId:number;assignmentId:number;routeId:number;routeName:string;purpose:'resupply'|'customer';customerId:number|null;customerName:string|null;fulfillment:'truck'|'parcel';carrier?:Carrier|null;state:'reserved'|'preparing'|'completed'|'cancelled'|'released';revision:number;canCancel:boolean;createdAt:string;originalLines:ReservationLine[];fractions:Fraction[]};
 export type Workspace={enabled:boolean;capabilities:string[];routeName?:string};
 type Obj=Record<string,unknown>;
 const object=(v:unknown):v is Obj=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -54,6 +57,7 @@ function lines(value:unknown,s:ReservationScope,original:boolean):ReservationLin
 export function parseRequest(value:unknown,s:ReservationScope):Reservation{
  const v=context(value,s);requireValue((v.folio===undefined||text(v.folio))&&uuid(v.requestId)&&id(v.identityId)&&id(v.assignmentId)&&id(v.routeId)&&text(v.routeName)&&rev(v.revision)&&typeof v.canCancel==='boolean'&&text(v.createdAt)&&Number.isFinite(Date.parse(v.createdAt))&&['reserved','preparing','completed','cancelled','released'].includes(String(v.state)));
  if(s.role==='seller')requireValue(v.identityId===s.identityId&&v.assignmentId===s.assignmentId);
+ requireValue(v.carrier===undefined||v.carrier===null||(v.fulfillment==='parcel'&&String(v.carrier) in CARRIERS));
  requireValue(v.purpose==='resupply'?(v.customerId===null&&v.customerName===null&&v.fulfillment==='truck'):(v.purpose==='customer'&&id(v.customerId)&&text(v.customerName)&&['truck','parcel'].includes(String(v.fulfillment))));
  const originals=lines(v.originalLines,s,true);requireValue(originals.length>0&&Array.isArray(v.fractions)&&v.fractions.length>0);const seen=new Set<number>();
  for(const f of v.fractions){requireValue(object(f)&&id(f.linkId)&&!seen.has(f.linkId)&&companyAllowed(f.companyId,s)&&id(f.warehouseId)&&id(f.physicalWarehouseId)&&text(f.warehouseName)&&text(f.physicalWarehouseName)&&rev(f.revision)&&['reserved','preparing','confirmed','released','cancelled'].includes(String(f.state)));seen.add(f.linkId);

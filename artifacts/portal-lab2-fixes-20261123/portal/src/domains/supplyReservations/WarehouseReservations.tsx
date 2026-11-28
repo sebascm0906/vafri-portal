@@ -1,14 +1,24 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
-import {parseProducts,ReservationAccessError,type ReservationScope,type Reservation,type Fraction,type Product,type ReservationLine} from './contract';
+import {CARRIERS,type Carrier,parseProducts,ReservationAccessError,type ReservationScope,type Reservation,type Fraction,type Product,type ReservationLine} from './contract';
 import {reservationRequest} from './client';
 import type {Command} from './Workspace';
 import {stateLabel} from './VendorRequests';
 import req from './Requests.module.css';
 import {Clave,FolioBar,Track,qty,when} from './Slip';
 export function WarehouseReservations({scope,capabilities,rows,command,disabled,onDenied}:{scope:ReservationScope;capabilities:string[];rows:Reservation[];command:Command;disabled:boolean;onDenied:()=>void}){
- return <section className={req.stack} aria-label="Solicitudes de tus bodegas"><p className={req.intro}>Guardar un borrador no mueve inventario. La confirmación final ajusta la reserva y hace el traslado una sola vez; el vendedor no tiene que aceptar nada.</p>{!rows.length?<p className={req.empty}>No hay solicitudes para tus bodegas autorizadas. Las nuevas aparecen aquí en cuanto un vendedor las envía.</p>:<ul className={req.requests}>{rows.map(r=><li key={r.requestId} className={req.request} data-state={r.state}>
-  <div className={req.requestTop}><h2 className={req.requestTitle}>{r.routeName}</h2><p>{r.purpose==='resupply'?'Resurtido de camioneta':`Para ${r.customerName}, ${r.fulfillment==='parcel'?'por paquetería':'en la camioneta'}`}{r.createdAt?`, ${when(r.createdAt)}`:''}</p></div>
+ // Owner 2026-11-28: see which requests go by Paquete Express, Tres Guerras or in the truck.
+ const [shipping,setShipping]=useState<'all'|'truck'|Carrier|'parcel'>('all');
+ const kind=(r:Reservation)=>r.fulfillment!=='parcel'?'truck':(r.carrier??'parcel');
+ const shown=shipping==='all'?rows:rows.filter(r=>kind(r)===shipping);
+ const counts=(k:string)=>rows.filter(r=>kind(r)===k).length;
+ return <section className={req.stack} aria-label="Solicitudes de tus bodegas"><p className={req.intro}>Guardar un borrador no mueve inventario. La confirmación final ajusta la reserva y hace el traslado una sola vez; el vendedor no tiene que aceptar nada.</p>
+  {rows.some(r=>r.fulfillment==='parcel')&&<label className={req.field}>Envío<select value={shipping} onChange={e=>setShipping(e.target.value as typeof shipping)}>
+   <option value="all">Todas ({rows.length})</option><option value="truck">Camioneta ({counts('truck')})</option>
+   {(Object.keys(CARRIERS) as Carrier[]).map(k=><option key={k} value={k}>{CARRIERS[k]} ({counts(k)})</option>)}
+   {counts('parcel')>0&&<option value="parcel">Paquetería sin elegir ({counts('parcel')})</option>}</select></label>}
+  {!shown.length?<p className={req.empty}>{rows.length?'No hay solicitudes con ese envío.':'No hay solicitudes para tus bodegas autorizadas. Las nuevas aparecen aquí en cuanto un vendedor las envía.'}</p>:<ul className={req.requests}>{shown.map(r=><li key={r.requestId} className={req.request} data-state={r.state}>
+  <div className={req.requestTop}><h2 className={req.requestTitle}>{r.routeName}</h2><p>{r.purpose==='resupply'?'Resurtido de camioneta':`Para ${r.customerName}, ${r.fulfillment==='parcel'?`por ${r.carrier?CARRIERS[r.carrier]:'paquetería'}`:'en la camioneta'}`}{r.createdAt?`, ${when(r.createdAt)}`:''}</p></div>
   <Track state={r.state}/>
   {r.fractions.map(f=><Draft key={`${r.requestId}:${f.linkId}:${f.revision}`} scope={scope} request={r} fraction={f} capabilities={capabilities} command={command} disabled={disabled} onDenied={onDenied}/>)}
   <FolioBar scope={scope} request={r}/>

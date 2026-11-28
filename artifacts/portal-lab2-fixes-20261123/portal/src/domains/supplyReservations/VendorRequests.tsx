@@ -1,13 +1,13 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
-import {parseProducts,parseCustomers,ReservationAccessError,type ReservationScope,type Reservation,type Product,type Customer} from './contract';
+import {CARRIERS,type Carrier,parseProducts,parseCustomers,ReservationAccessError,type ReservationScope,type Reservation,type Product,type Customer} from './contract';
 import {reservationRequest} from './client';
 import type {Command} from './Workspace';
 import {ProductPicker} from './ProductPicker';
 import req from './Requests.module.css';
 import {Clave,FolioBar,Track,qty,when} from './Slip';
 export function VendorRequests({scope,capabilities,rows,command,disabled,onDenied}:{scope:ReservationScope;capabilities:string[];rows:Reservation[];command:Command;disabled:boolean;onDenied:()=>void}){
- const [purpose,setPurpose]=useState('resupply'),[customer,setCustomer]=useState(''),[mode,setMode]=useState('truck'),[query,setQuery]=useState(''),[customerQuery,setCustomerQuery]=useState('');
+ const [purpose,setPurpose]=useState('resupply'),[customer,setCustomer]=useState(''),[mode,setMode]=useState('truck'),[carrier,setCarrier]=useState<Carrier|''>(''),[query,setQuery]=useState(''),[customerQuery,setCustomerQuery]=useState('');
  const [products,setProducts]=useState<Product[]>([]),[customers,setCustomers]=useState<Customer[]>([]),[selected,setSelected]=useState<Record<number,{product:Product;quantity:string}>>({}),[error,setError]=useState(''),[loading,setLoading]=useState(false),[cursor,setCursor]=useState<number|null>(null),[customerCursor,setCustomerCursor]=useState<number|null>(null);
  // The sliding session renews scope.expiresAt on every session check (owner 2026-11-28: «se sigue refrescando»):
  // lists depend on who/where only, and requests read the latest scope, so nothing reloads while typing.
@@ -27,7 +27,8 @@ export function VendorRequests({scope,capabilities,rows,command,disabled,onDenie
  async function send(){setError('');const lines=Object.values(selected).map(({product,quantity})=>({productId:product.id,quantity:Number(quantity)}));
   if(!lines.length||Object.values(selected).some(({product,quantity})=>!quantity||!Number.isFinite(Number(quantity))||Number(quantity)<=0||Math.abs(Number(quantity)/product.rounding-Math.round(Number(quantity)/product.rounding))>1e-6)){setError('Captura cantidades positivas en la unidad de cada producto.');return;}
   if(purpose==='customer'&&(!customer||!customers.some(c=>c.id===Number(customer)))){setError('Selecciona un cliente autorizado para esta solicitud.');return;}
-  await command('requests',{purpose,lines,...(purpose==='customer'?{customerId:Number(customer),fulfillment:mode}:{})});
+  if(purpose==='customer'&&mode==='parcel'&&!carrier){setError('Elige la paquetería: Paquete Express o Tres Guerras.');return;}
+  await command('requests',{purpose,lines,...(purpose==='customer'?{customerId:Number(customer),fulfillment:mode,...(mode==='parcel'?{carrier}:{})}:{})});
  }
  const items=Object.values(selected);
  const pieces=items.reduce((n,{quantity})=>n+(Number(quantity)||0),0);
@@ -48,7 +49,8 @@ export function VendorRequests({scope,capabilities,rows,command,disabled,onDenie
   <div role="radiogroup" aria-label="Modalidad" className={req.segment}>
    {[['truck','En mi camioneta'],['parcel','Paquetería']].map(([value,label])=><label key={value} className={req.segmentItem}><input type="radio" name="mode" value={value} checked={mode===value} onChange={()=>setMode(value)}/><span>{label}</span></label>)}
   </div>
-  {mode==='parcel'&&<p className={req.note}>Paquetería registra la salida de almacén; no confirma la entrega al cliente.</p>}
+  {mode==='parcel'&&<><label className={req.field}>Paquetería<select value={carrier} onChange={e=>setCarrier(e.target.value as Carrier|'')}><option value="">Elige la paquetería</option>{(Object.keys(CARRIERS) as Carrier[]).map(k=><option key={k} value={k}>{CARRIERS[k]}</option>)}</select></label>
+  <p className={req.note}>Paquetería registra la salida de almacén; no confirma la entrega al cliente.</p></>}
  </div>}
  <ProductPicker query={query} resultsQuery={resultsQuery} options={products} loading={loading} disabled={disabled} error={productError} onQueryChange={value=>{generation.current++;setLoading(true);setQuery(value);}} onSelect={product=>{focusProduct.current=product.id;setSelected(old=>old[product.id]?{...old}:{...old,[product.id]:{product,quantity:''}});}}/>
  {cursor!==null&&<button type="button" className={req.quiet} disabled={pagingBusy} onClick={()=>void more('products')}>Más productos</button>}
@@ -63,7 +65,7 @@ export function VendorRequests({scope,capabilities,rows,command,disabled,onDenie
  <div className={req.submitBar}>{items.length>0&&<p className={req.total}><strong>{items.length} {items.length===1?'producto':'productos'}</strong><span>{qty(pieces)} en total</span></p>}<button type="button" className={req.submit} onClick={()=>void send()}>Reservar solicitud completa</button></div>
  </fieldset>{error&&<p role="alert" className={req.error}>{error}</p>}</section>
  <section aria-labelledby="mis-solicitudes"><h2 id="mis-solicitudes" className={req.sectionTitle}>Mis solicitudes</h2>{!rows.length?<p className={req.empty}>Aún no hay solicitudes en este recorrido. La primera que envíes aparecerá aquí con su avance.</p>:<ul className={req.requests}>{rows.map(r=>{const done=r.state==='completed';return <li key={r.requestId} className={req.request} data-state={r.state}>
-  <div className={req.requestTop}><h3>{r.purpose==='resupply'?'Resurtido de camioneta':`Para ${r.customerName}`}</h3><p>{when(r.createdAt)}{r.purpose==='customer'?(r.fulfillment==='parcel'?', por paquetería':', en tu camioneta'):''}</p></div>
+  <div className={req.requestTop}><h3>{r.purpose==='resupply'?'Resurtido de camioneta':`Para ${r.customerName}`}</h3><p>{when(r.createdAt)}{r.purpose==='customer'?(r.fulfillment==='parcel'?`, por ${r.carrier?CARRIERS[r.carrier]:'paquetería'}`:', en tu camioneta'):''}</p></div>
   <Track state={r.state}/>
   <table className={req.table}><thead><tr><th scope="col">Producto</th><th scope="col">Pedido</th>{done&&<th scope="col">Surtido</th>}</tr></thead><tbody>{r.originalLines.map(l=>{const fin=finalFor(r,l.productId);return <tr key={`${l.linkId}:${l.productId}`} data-short={done&&fin!==null&&fin<l.quantity||undefined}><th scope="row"><Clave name={l.productName} code={l.productCode}/></th><td>{qty(l.quantity)} <span className={req.uom}>{l.uom}</span></td>{done&&<td>{fin===null?'—':qty(fin)}</td>}</tr>;})}</tbody></table>
   {r.fractions.length>1&&<ul className={req.fractions}>{r.fractions.map(f=><li key={f.linkId}>{f.physicalWarehouseName}: {stateLabel[f.state]??f.state}</li>)}</ul>}
