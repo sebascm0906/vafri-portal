@@ -12,6 +12,8 @@ const nextConfig: NextConfig = {
       { source: "/invoice-rif/:path*", destination: `${attentionOrigin}/invoice-rif/:path*` },
       { source: "/route-rif/:path*", destination: `${attentionOrigin}/route-rif/:path*` },
       { source: "/settlement/:path*", destination: `${attentionOrigin}/settlement/:path*` },
+      // Inventario Facturación (owner 2026-11-28): Facturación, Gerencia and Subgerencia.
+      { source: "/billing-inventory/:path*", destination: `${attentionOrigin}/billing-inventory/:path*` },
       { source: "/fiscal/:path*", destination: `${attentionOrigin}/fiscal/:path*` },
       { source: "/executive/:path*", destination: `${attentionOrigin}/executive/:path*` },
       {
@@ -39,6 +41,7 @@ const nextConfig: NextConfig = {
       { source: "/invoice-rif/:path*", headers: [{ key: "Cache-Control", value: "no-store" }] },
       { source: "/route-rif/:path*", headers: [{ key: "Cache-Control", value: "no-store" }] },
       { source: "/settlement/:path*", headers: [{ key: "Cache-Control", value: "no-store" }] },
+      { source: "/billing-inventory/:path*", headers: [{ key: "Cache-Control", value: "no-store" }] },
       { source: "/fiscal/:path*", headers: [{ key: "Cache-Control", value: "no-store" }] },
       { source: "/executive/:path*", headers: [{ key: "Cache-Control", value: "no-store" }] },
       {
