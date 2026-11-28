@@ -117,9 +117,10 @@ export function PortalEntry({
               const GROUPED = { warehouse: "Cargas y devoluciones", attention: "Atención a Clientes" } as const;
               const groups = (Object.keys(GROUPED) as (keyof typeof GROUPED)[])
                 .map((role) => ({ role, items: visible.filter((a) => a.role === role) }))
-                .filter((g) => g.items.length > 1 || (g.role === "warehouse" && unified && g.items.length > 0));
+                // With the single «Almacén», loads and returns live inside it (menu «Cargas y devoluciones»).
+                .filter((g) => !(g.role === "warehouse" && unified) && g.items.length > 1);
               const grouped = new Set(groups.flatMap((g) => g.items.map((a) => a.id)));
-              const primary = [...singles, ...visible.filter((a) => !a.id.endsWith(":all") && !grouped.has(a.id))];
+              const primary = [...singles, ...visible.filter((a) => !a.id.endsWith(":all") && !grouped.has(a.id) && !(unified && a.role === "warehouse"))];
               const card = (a: (typeof session.accesses)[number]) => (
                 <button className={styles.choice} key={a.id} disabled={working} onClick={() => void choose(a.id)}>
                   <strong>{combined && a.role === "seller" ? "Vendedor" : a.id.endsWith(":all") ? a.label : grouped.has(a.id) ? a.companyName : `${a.companyName} · ${portalRoles[a.role].label}`}</strong>

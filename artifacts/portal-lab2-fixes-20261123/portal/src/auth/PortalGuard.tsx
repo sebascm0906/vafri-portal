@@ -71,7 +71,7 @@ export function PortalGuard({
     (process.env.NEXT_PUBLIC_CATALOG_CONSULTATION === '1' && ['1', '2'].includes(session.activeAccess.companyId));
   return (
     <AppShell portalLabel={role === "seller" && isCombinedSeller(session) ? "Vendedor" : portalRoles[role].label} companyName={role === "seller" ? "" : session.activeAccess.companyName} userName={session.name}
-      navigation={portalNavigation(role, {catalog, supply: role === "seller" && isCombinedSeller(session)})} working={working} error={error} onLogout={() => void logout()}>
+      navigation={portalNavigation(role, {catalog, supply: role === "seller" && isCombinedSeller(session), loads: role === "warehouse_view" && session.accesses.some((a) => a.role === "warehouse")})} working={working} error={error} onLogout={() => void logout()}>
       <SessionExpiryNotice {...keeper} />
       <Fragment
         key={`${session.identityId}:${session.activeAccess.id}:${session.activeAccess.companyId}`}
