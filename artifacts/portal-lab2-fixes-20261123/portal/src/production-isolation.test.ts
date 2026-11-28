@@ -7,7 +7,7 @@ describe('Production isolation', () => {
     expect(Array.isArray(rules)).toBe(true);
     if (!Array.isArray(rules)) throw new Error('Expected explicit rules');
     expect(rules.map(r => r.source).sort()).toEqual([
-      '/attention/:path*', '/distributor/:path*', '/executive/:path*',
+      '/attention/:path*', '/billing-inventory/:path*', '/distributor/:path*', '/executive/:path*',
       '/fiscal/:path*', '/invoice-discount/:path*', '/invoice-rif/:path*', '/portal/:path*', '/route-rif/:path*', '/settlement/:path*', '/supply/:path*', '/warehouse/:path*',
     ]);
     for (const rule of rules) {

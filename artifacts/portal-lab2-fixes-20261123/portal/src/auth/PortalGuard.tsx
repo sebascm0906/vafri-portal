@@ -9,6 +9,7 @@ import { AppShell } from "@/ui/AppShell";
 import { portalNavigation } from "@/ui/navigation";
 import { SessionExpiryNotice, useSessionKeeper } from "./session-keeper";
 import { isShellUnified, selectCompany } from "./company-scope";
+import { isCombinedSeller, useSellerSwitch } from "./seller-access";
 import { CompanyTabs } from "@/domains/warehouseScope/CompanyTabs";
 export const PortalScopeContext = createContext<PortalScope | undefined>(
   undefined,
@@ -21,8 +22,10 @@ export function PortalGuard({
   children?: ReactNode;
 }) {
   const router = useRouter();
-  const { api, session, setSession, loading, error, setError, busyRef } =
-    usePortalSession();
+  const state = usePortalSession();
+  const { api, session, setSession, loading, error, setError, busyRef } = state;
+  // One «Vendedor» access: arriving here from «Solicitar mercancía» selects the seller access.
+  const switching = useSellerSwitch(role, state);
   const [working, setWorking] = useState(false);
   const keeper = useSessionKeeper(api, session, setSession);
   // Stable scope: a background session check must not make workspaces reload their data.
@@ -50,7 +53,7 @@ export function PortalGuard({
       setWorking(false);
     }
   }
-  if (loading)
+  if (loading || switching)
     return (
       <main className={styles.status}>
         <p role="status">Verificando acceso…</p>
@@ -67,8 +70,8 @@ export function PortalGuard({
   const catalog = process.env.NEXT_PUBLIC_CATALOG_LAB === '1' ||
     (process.env.NEXT_PUBLIC_CATALOG_CONSULTATION === '1' && ['1', '2'].includes(session.activeAccess.companyId));
   return (
-    <AppShell portalLabel={portalRoles[role].label} companyName={session.activeAccess.companyName} userName={session.name}
-      navigation={portalNavigation(role, {catalog})} working={working} error={error} onLogout={() => void logout()}>
+    <AppShell portalLabel={role === "seller" && isCombinedSeller(session) ? "Vendedor" : portalRoles[role].label} companyName={session.activeAccess.companyName} userName={session.name}
+      navigation={portalNavigation(role, {catalog, supply: role === "seller" && isCombinedSeller(session)})} working={working} error={error} onLogout={() => void logout()}>
       <SessionExpiryNotice {...keeper} />
       <Fragment
         key={`${session.identityId}:${session.activeAccess.id}:${session.activeAccess.companyId}`}

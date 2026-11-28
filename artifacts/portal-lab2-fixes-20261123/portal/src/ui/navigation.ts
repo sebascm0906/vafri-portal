@@ -4,7 +4,7 @@ export type NavItem={id:string;label:string;href:string;icon:string;pending?:boo
 export type NavGroup={label:string;items:NavItem[]};
 
 /** One menu definition per portal. Sections inside a page use #hash links so state stays mounted. */
-export function portalNavigation(role:PortalRole,{catalog}:{catalog:boolean}):NavGroup[]{
+export function portalNavigation(role:PortalRole,{catalog,supply=false}:{catalog:boolean;supply?:boolean}):NavGroup[]{
  // Only connected modules are listed: pending modules stay out of the menu until they work (owner 2026-11-27).
  const exec=(base:string):NavGroup[]=>[
   {label:'Inicio',items:[{id:'overview',label:'Resumen',href:`${base}#overview`,icon:'overview'}]},
@@ -72,7 +72,10 @@ export function portalNavigation(role:PortalRole,{catalog}:{catalog:boolean}):Na
   case 'seller':return [{label:'Ventas',items:[
    {id:'sell',label:'Vender',href:'/vendedor/ventas#vender',icon:'sales'},
    {id:'sales',label:'Ventas de la carga',href:'/vendedor/ventas#ventas',icon:'notes'},
-  ]}];
+  ]},...(supply?[{label:'Mi carga',items:[
+   // Same seller, its own «Solicitar mercancía» access (owner 2026-11-28: one «Vendedor» access).
+   {id:'supply',label:'Solicitar mercancía',href:'/vendedor/solicitudes',icon:'truck'},
+  ]}]:[])];
   default:return [];
  }
 }

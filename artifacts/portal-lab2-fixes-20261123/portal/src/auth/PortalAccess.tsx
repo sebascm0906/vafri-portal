@@ -7,6 +7,7 @@ import { usePortalSession, announceAccessChange } from "./use-portal-session";
 import {UNIFIED_ACCESS} from "@/domains/warehouseScope/CompanyTabs";
 import styles from "./PortalAccess.module.css";
 import { entryDestination } from "@/domains/vafri/entry";
+import { isCombinedSeller } from "./seller-access";
 export function PortalEntry({
   navigate,
 }: {
@@ -108,7 +109,9 @@ export function PortalEntry({
               const unified = session.accesses.find((a) => a.id === UNIFIED_ACCESS);
               const singles = session.accesses.filter((a) => a.id.endsWith(":all"));
               const coveredRoles = new Set(singles.map((a) => a.role));
-              const visible = session.accesses.filter((a) => a.id.endsWith(":all") || !coveredRoles.has(a.role));
+              // One «Vendedor» card: «Solicitar mercancía» lives inside it (owner 2026-11-28).
+              const combined = isCombinedSeller(session);
+              const visible = session.accesses.filter((a) => (a.id.endsWith(":all") || !coveredRoles.has(a.role)) && !(combined && a.role === "supply"));
               // Device-based roles (Almacén loads/returns, Atención) open one company at a time:
               // with two or more companies they are grouped under one entry per role.
               const GROUPED = { warehouse: "Cargas y devoluciones", attention: "Atención a Clientes" } as const;
@@ -119,9 +122,11 @@ export function PortalEntry({
               const primary = [...singles, ...visible.filter((a) => !a.id.endsWith(":all") && !grouped.has(a.id))];
               const card = (a: (typeof session.accesses)[number]) => (
                 <button className={styles.choice} key={a.id} disabled={working} onClick={() => void choose(a.id)}>
-                  <strong>{a.id.endsWith(":all") ? a.label : grouped.has(a.id) ? a.companyName : `${a.companyName} · ${portalRoles[a.role].label}`}</strong>
+                  <strong>{combined && a.role === "seller" ? "Vendedor" : a.id.endsWith(":all") ? a.label : grouped.has(a.id) ? a.companyName : `${a.companyName} · ${portalRoles[a.role].label}`}</strong>
                   <span>
-                    {a.id.endsWith(":all")
+                    {combined && a.role === "seller"
+                      ? `Vender · Solicitar mercancía · ${a.companies?.map((c) => c.name).join(", ") ?? a.companyName}`
+                      : a.id.endsWith(":all")
                       ? `${a.id === UNIFIED_ACCESS ? "Solicitudes y existencias" : "Todas tus empresas"} · ${a.companies?.map((c) => c.name).join(", ") ?? ""}`
                       : a.available ? "Abrir operación" : "Consultar estado de habilitación"}{" "}
                     →
