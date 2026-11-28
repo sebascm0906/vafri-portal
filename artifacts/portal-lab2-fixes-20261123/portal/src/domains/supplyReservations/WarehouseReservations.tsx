@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {parseProducts,ReservationAccessError,type ReservationScope,type Reservation,type Fraction,type Product,type ReservationLine} from './contract';
 import {reservationRequest} from './client';
 import type {Command} from './Workspace';
@@ -16,7 +16,9 @@ export function WarehouseReservations({scope,capabilities,rows,command,disabled,
 }
 function Draft({scope,request:r,fraction:f,capabilities,command,disabled,onDenied}:{scope:ReservationScope;request:Reservation;fraction:Fraction;capabilities:string[];command:Command;disabled:boolean;onDenied:()=>void}){
  const [lines,setLines]=useState(f.draftLines.map(l=>({...l,input:String(l.quantity),reason:l.reason??''}))),[query,setQuery]=useState(''),[products,setProducts]=useState<Product[]>([]),[review,setReview]=useState(false),[error,setError]=useState(''),[dirty,setDirty]=useState(false);
- useEffect(()=>{if(!f.canDraft)return;let active=true;const abort=new AbortController();const timer=setTimeout(()=>{void reservationRequest(scope,`warehouse/products?linkId=${f.linkId}&after=0&limit=50&q=${encodeURIComponent(query)}`,undefined,abort.signal).then(v=>{const p=parseProducts(v,scope);if(active)setProducts(p.items);}).catch(e=>{if(active){if(e instanceof ReservationAccessError)onDenied();else setError('No se pudieron consultar productos autorizados para esta fracción.');}});},180);return()=>{active=false;clearTimeout(timer);abort.abort();};},[query,f.canDraft,f.linkId,scope]);
+ // A renewed session expiry must not reload the product list while Almacén is typing.
+ const live=useRef(scope);live.current=scope;const scopeKey=JSON.stringify({...scope,expiresAt:0});
+ useEffect(()=>{if(!f.canDraft)return;let active=true;const abort=new AbortController();const timer=setTimeout(()=>{void reservationRequest(live.current,`warehouse/products?linkId=${f.linkId}&after=0&limit=50&q=${encodeURIComponent(query)}`,undefined,abort.signal).then(v=>{const p=parseProducts(v,live.current);if(active)setProducts(p.items);}).catch(e=>{if(active){if(e instanceof ReservationAccessError)onDenied();else setError('No se pudieron consultar productos autorizados para esta fracción.');}});},180);return()=>{active=false;clearTimeout(timer);abort.abort();};},[query,f.canDraft,f.linkId,scopeKey]);
  const body={requestId:r.requestId,assignmentId:r.assignmentId,linkId:f.linkId,revision:f.revision};
  async function save(){setError('');if(lines.some(l=>!l.input||!Number.isFinite(Number(l.input))||Number(l.input)<0||Math.abs(Number(l.input)/l.rounding-Math.round(Number(l.input)/l.rounding))>1e-6||((f.draftLines.find(x=>x.productId===l.productId)?.quantity!==Number(l.input)||!Number(l.input))&&!l.reason.trim()))){setError('Revisa las cantidades y unidades. Cada cambio o retiro necesita motivo.');return;}await command('warehouse/draft',{...body,lines:lines.map(l=>({productId:l.productId,quantity:Number(l.input),reason:l.reason.trim()}))});}
  const allZero=f.draftLines.every(l=>l.quantity===0);

@@ -86,3 +86,13 @@ it('serializes catalog pagination while preserving cart',async()=>{
  });
  render(<ReservationWorkspace scope={sellerScope}/>);await screen.findByText('Más productos');await userEvent.dblClick(screen.getByText('Más productos'));expect(pages).toBe(1);
 });
+it('a renewed session expiry does not reload the product list while the seller types (owner 2026-11-28)',async()=>{
+ mock.mockImplementation(async(_s,path)=>path==='workspace'?{...response(),enabled:true,capabilities:['supply.reserve','supply.read','supply.cancel-own']}:{...response(),items:[],nextCursor:null});
+ const view=render(<ReservationWorkspace scope={sellerScope}/>);await screen.findByText('Reservar solicitud completa');
+ await waitFor(()=>expect(mock.mock.calls.some(c=>String(c[1]).startsWith('products'))).toBe(true));
+ const before=mock.mock.calls.length;
+ view.rerender(<ReservationWorkspace scope={{...sellerScope,expiresAt:sellerScope.expiresAt+60_000}}/>);
+ view.rerender(<ReservationWorkspace scope={{...sellerScope,expiresAt:sellerScope.expiresAt+120_000}}/>);
+ await new Promise(r=>setTimeout(r,400));
+ expect(mock.mock.calls.length).toBe(before);
+});
