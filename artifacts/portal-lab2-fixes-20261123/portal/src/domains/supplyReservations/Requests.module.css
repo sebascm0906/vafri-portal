@@ -156,3 +156,8 @@
 .stack>.intro{margin:0}
 .stack>.requests{margin-top:0}
 @media (max-width:600px){.draftLine .product{grid-template-columns:minmax(0,1fr)}.draftLine .uom{grid-column:1}}
+.folioBar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.folioLabel{font-size:var(--font-md);font-variant-numeric:tabular-nums}
+.folioBar .secondary{width:auto;min-height:44px;padding:0 16px}
+.folioBar .folio{flex-basis:100%}
+.folioError{color:var(--danger);font-weight:600}

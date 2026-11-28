@@ -1,0 +1,20 @@
+import React from 'react';
+import {afterEach,expect,it,vi} from 'vitest';
+import {cleanup,fireEvent,render,screen,waitFor} from '@testing-library/react';
+import {FolioBar} from './Slip';
+import {sellerScope,warehouseScope,requestFixture} from './fixtures';
+import type {Reservation} from './contract';
+afterEach(()=>{cleanup();vi.unstubAllGlobals();});
+const request={...requestFixture,folio:'SOL-00004'} as unknown as Reservation;
+it.each([['seller',sellerScope,'/supply/v2/requests/'],['warehouse',warehouseScope,'/supply/v2/warehouse/requests/']] as const)('%s sees the folio and downloads its PDF',async(_n,scope,prefix)=>{
+ const fetch=vi.fn(async()=>new Response(new Blob(['%PDF']),{status:200,headers:{'Content-Type':'application/pdf'}}));vi.stubGlobal('fetch',fetch);
+ vi.stubGlobal('URL',Object.assign(URL,{createObjectURL:vi.fn(()=>'blob:x'),revokeObjectURL:vi.fn()}));
+ render(<FolioBar scope={scope} request={request}/>);
+ expect(screen.getByText('Folio SOL-00004')).toBeTruthy();
+ fireEvent.click(screen.getByRole('button',{name:'Descargar PDF'}));
+ await waitFor(()=>expect(fetch).toHaveBeenCalled());
+ const [url,init]=fetch.mock.calls[0] as unknown as [string,RequestInit];
+ expect(url).toBe(prefix+requestFixture.requestId+'/pdf');
+ const headers=init.headers as Record<string,string>;
+ expect(headers['X-Vafri-Company']).toBe(scope.role==='seller'?undefined:'1');
+});

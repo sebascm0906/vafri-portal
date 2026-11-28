@@ -5,13 +5,13 @@ import {reservationRequest} from './client';
 import type {Command} from './Workspace';
 import {stateLabel} from './VendorRequests';
 import req from './Requests.module.css';
-import {Clave,Track,qty,when} from './Slip';
+import {Clave,FolioBar,Track,qty,when} from './Slip';
 export function WarehouseReservations({scope,capabilities,rows,command,disabled,onDenied}:{scope:ReservationScope;capabilities:string[];rows:Reservation[];command:Command;disabled:boolean;onDenied:()=>void}){
  return <section className={req.stack} aria-label="Solicitudes de tus bodegas"><p className={req.intro}>Guardar un borrador no mueve inventario. La confirmación final ajusta la reserva y hace el traslado una sola vez; el vendedor no tiene que aceptar nada.</p>{!rows.length?<p className={req.empty}>No hay solicitudes para tus bodegas autorizadas. Las nuevas aparecen aquí en cuanto un vendedor las envía.</p>:<ul className={req.requests}>{rows.map(r=><li key={r.requestId} className={req.request} data-state={r.state}>
   <div className={req.requestTop}><h2 className={req.requestTitle}>{r.routeName}</h2><p>{r.purpose==='resupply'?'Resurtido de camioneta':`Para ${r.customerName}, ${r.fulfillment==='parcel'?'por paquetería':'en la camioneta'}`}{r.createdAt?`, ${when(r.createdAt)}`:''}</p></div>
   <Track state={r.state}/>
   {r.fractions.map(f=><Draft key={`${r.requestId}:${f.linkId}:${f.revision}`} scope={scope} request={r} fraction={f} capabilities={capabilities} command={command} disabled={disabled} onDenied={onDenied}/>)}
-  <details className={req.folio}><summary>Folio</summary><code>{r.requestId}</code></details>
+  <FolioBar scope={scope} request={r}/>
  </li>)}</ul>}</section>;
 }
 function Draft({scope,request:r,fraction:f,capabilities,command,disabled,onDenied}:{scope:ReservationScope;request:Reservation;fraction:Fraction;capabilities:string[];command:Command;disabled:boolean;onDenied:()=>void}){
