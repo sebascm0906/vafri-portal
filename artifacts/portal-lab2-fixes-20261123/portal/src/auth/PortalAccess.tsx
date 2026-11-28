@@ -109,11 +109,17 @@ export function PortalEntry({
               const singles = session.accesses.filter((a) => a.id.endsWith(":all"));
               const coveredRoles = new Set(singles.map((a) => a.role));
               const visible = session.accesses.filter((a) => a.id.endsWith(":all") || !coveredRoles.has(a.role));
-              const operations = unified ? visible.filter((a) => a.role === "warehouse") : [];
-              const primary = [...singles, ...visible.filter((a) => !a.id.endsWith(":all") && !(unified && a.role === "warehouse"))];
+              // Device-based roles (Almacén loads/returns, Atención) open one company at a time:
+              // with two or more companies they are grouped under one entry per role.
+              const GROUPED = { warehouse: "Cargas y devoluciones", attention: "Atención a Clientes" } as const;
+              const groups = (Object.keys(GROUPED) as (keyof typeof GROUPED)[])
+                .map((role) => ({ role, items: visible.filter((a) => a.role === role) }))
+                .filter((g) => g.items.length > 1 || (g.role === "warehouse" && unified && g.items.length > 0));
+              const grouped = new Set(groups.flatMap((g) => g.items.map((a) => a.id)));
+              const primary = [...singles, ...visible.filter((a) => !a.id.endsWith(":all") && !grouped.has(a.id))];
               const card = (a: (typeof session.accesses)[number]) => (
                 <button className={styles.choice} key={a.id} disabled={working} onClick={() => void choose(a.id)}>
-                  <strong>{a.id.endsWith(":all") ? a.label : `${a.companyName} · ${portalRoles[a.role].label}`}</strong>
+                  <strong>{a.id.endsWith(":all") ? a.label : grouped.has(a.id) ? a.companyName : `${a.companyName} · ${portalRoles[a.role].label}`}</strong>
                   <span>
                     {a.id.endsWith(":all")
                       ? `${a.id === UNIFIED_ACCESS ? "Solicitudes y existencias" : "Todas tus empresas"} · ${a.companies?.map((c) => c.name).join(", ") ?? ""}`
@@ -125,12 +131,15 @@ export function PortalEntry({
               return (
                 <>
                   <div className={styles.choices}>{primary.map(card)}</div>
-                  {operations.length > 0 && (
-                    <details className={styles.more}>
-                      <summary>Cargas y devoluciones por empresa</summary>
-                      <div className={styles.choices}>{operations.map(card)}</div>
+                  {groups.map((g) => (
+                    <details className={styles.group} key={g.role}>
+                      <summary>
+                        <strong>{GROUPED[g.role]}</strong>
+                        <span>Elige la empresa · {g.items.map((a) => a.companyName).join(", ")}</span>
+                      </summary>
+                      <div className={styles.choices}>{g.items.map(card)}</div>
                     </details>
-                  )}
+                  ))}
                 </>
               );
             })()}
