@@ -83,7 +83,8 @@ function Preparation({scope,request:r,fraction:f,capabilities,command,disabled,o
  const body={requestId:r.requestId,assignmentId:r.assignmentId,linkId:f.linkId,revision:f.revision};
  async function finish(){
   const next=await command('warehouse/finish',{...body,lines:finishLines(lines)});
-  if(!next){setReview(false);return;}
+  // Not applied: the reason is shown at the top of the page (with «Continuar»), so bring it into view.
+  if(!next){setReview(false);try{window.scrollTo({top:0,behavior:'smooth'});}catch{/* ignore */}return;}
   clearPrep(storage(),key);onUpdated(next);
  }
  function typed(l:PrepLine,value:string){
@@ -120,8 +121,8 @@ function Preparation({scope,request:r,fraction:f,capabilities,command,disabled,o
    </div>}
    <div className={desk.lineActions}>
     {l.ready?<button type="button" className={desk.readyOn} disabled={disabled} aria-pressed="true" onClick={()=>update(l.productId,x=>({...x,ready:false}))}>✓ Listo · Editar</button>
-     :<button type="button" className={desk.readyOff} disabled={disabled||!!problem} aria-pressed="false" onClick={()=>update(l.productId,x=>({...x,ready:true}))}>Listo</button>}
-    {l.added&&!l.ready&&<button type="button" className={req.remove} onClick={()=>setLines(old=>old.filter(x=>x.productId!==l.productId))}>Quitar</button>}
+     :<button type="button" className={desk.readyOff} disabled={disabled||!!problem} aria-pressed="false" onClick={()=>{update(l.productId,x=>({...x,ready:true}));setNotice(n=>{const next={...n};delete next[l.productId];return next;});}}>Listo</button>}
+    {l.added&&!l.ready&&<button type="button" className={req.remove} disabled={disabled} onClick={()=>setLines(old=>old.filter(x=>x.productId!==l.productId))}>Quitar</button>}
     {!l.ready&&problem&&l.input!==''&&<span className={desk.problem}>{problem}</span>}
    </div>
   </li>;})}</ul>
