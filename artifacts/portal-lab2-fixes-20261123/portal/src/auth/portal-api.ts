@@ -1,6 +1,7 @@
 export const portalRoles = {
   supply: {label: "Vendedor · Solicitudes", href: "/vendedor/solicitudes"},
-  seller: {label: "Vender", href: "/vendedor"},
+  // Must equal what Odoo sends (vafri_seller_web_sale HREF); the landing page is chosen in entryDestination.
+  seller: {label: "Vender", href: "/vendedor/ventas"},
   warehouse_view: { label: "Consulta de bodegas", href: "/bodegas" },
   warehouse: { label: "Almacén", href: "/almacen-operativo/index.html" },
   attention: { label: "Atención a Clientes", href: "/atencion" },

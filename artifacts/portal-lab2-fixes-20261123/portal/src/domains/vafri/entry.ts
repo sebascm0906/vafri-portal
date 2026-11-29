@@ -9,5 +9,7 @@ const DIRECT=new Set(['management','submanagement']);
 export function entryDestination(session: PortalSession): string {
  const access=session.activeAccess;
  if(isVafriEntry(session)&&!(access?.available&&DIRECT.has(access.role)))return '/vafri';
+ // Sellers land on «Inicio» (owner 2026-11-28); the access itself keeps Odoo's href.
+ if(access?.role==='seller')return '/vendedor';
  return access?portalRoles[access.role].href:'/';
 }
