@@ -2,7 +2,7 @@
 import {useContext,useEffect,useState} from 'react';
 import Link from 'next/link';
 import {PortalScopeContext} from '@/auth/PortalGuard';
-import {parseWorkspace,money,type Workspace} from '../sellerSales/contract';
+import {parseWorkspace,money,routeLabel,type Workspace} from '../sellerSales/contract';
 import {parseApplications,type Application} from '../sellerOnboarding/contract';
 import {homeSummary,loadChip} from './summary';
 import s from './SellerHome.module.css';
@@ -29,7 +29,7 @@ export function SellerHome(){
  const returned=(apps??[]).filter(a=>a.state==='returned');const reviewing=(apps??[]).filter(a=>a.state==='received');
  return <section className={s.page} aria-label="Inicio">
   <header className={s.hero}>
-   <div><p className={s.eyebrow}>{w?.load?`Ruta ${w.load.routeKey} · semana del ${w.load.routeDate.slice(8,10)}/${w.load.routeDate.slice(5,7)}`:'Tu ruta'}</p>
+   <div><p className={s.eyebrow}>{w?.load?routeLabel(w.load.routeKey,w.load.routeDate):'Tu ruta'}</p>
     <h1>Tu día de venta</h1></div>
    <div className={s.heroActions}><span className={`${s.chip} ${s[chip.tone]}`}>{chip.label}</span>
     <button type="button" className={s.refresh} onClick={()=>setRevision(n=>n+1)} disabled={!!data&&data.revision!==revision}>Actualizar</button></div>

@@ -74,3 +74,13 @@ export const ERRORS:Record<string,string>={
  product_unavailable:'Un producto ya no está en el catálogo autorizado. Actualiza la pantalla.',
  empty_request:'Agrega productos a la venta.',
 };
+
+/** «week:MORELIA:2026-11-30» → «Ruta Morelia · semana del 30/11» (owner 2026-11-29: no internal codes for sellers). */
+export function routeLabel(routeKey:string,routeDate:string):string{
+ const m=/^week:(.+):(\d{4})-(\d{2})-(\d{2})$/.exec(routeKey);
+ const name=(m?m[1]:routeKey).toLowerCase().replace(/(^|[\s–-])(\p{L})/gu,(_,a:string,b:string)=>a+b.toUpperCase());
+ const date=m?`${m[4]}/${m[3]}`:(routeDate?`${routeDate.slice(8,10)}/${routeDate.slice(5,7)}`:'');
+ return date?`Ruta ${name} · semana del ${date}`:`Ruta ${name}`;
+}
+/** «Lista A — Vafri (bruto)» → «Lista A»: sellers never see a company. */
+export const listLabel=(name:string)=>/^Lista [A-Z]\b/.exec(name)?.[0]??name;

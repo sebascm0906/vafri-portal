@@ -2,7 +2,7 @@
 import {useContext,useEffect,useMemo,useState,useSyncExternalStore} from 'react';
 import {PortalScopeContext} from '@/auth/PortalGuard';
 import {PortalApi} from '@/auth/portal-api';
-import {ERRORS,REASONS,lineCents,maxDiscount,money,parseSales,parseWorkspace,type Customer,type Sale,type Workspace} from './contract';
+import {ERRORS,REASONS,lineCents,listLabel,maxDiscount,money,routeLabel,parseSales,parseWorkspace,type Customer,type Sale,type Workspace} from './contract';
 import {SaleSettlementActions} from './SaleSettlement';
 import s from './SellerSales.module.css';
 
@@ -33,9 +33,9 @@ export function SellerSales(){
  const reload=()=>setRevision(v=>v+1);
  const customer=data?.customers.find(c=>c.id===customerId)??null;
  return <section className={s.page} aria-label="Ventas">
-  <header className={s.heading}><p className={s.eyebrow}>VENTA EN RUTA{data?.load?` · ${data.load.routeKey}`:''}</p>
+  <header className={s.heading}><p className={s.eyebrow}>VENTA EN RUTA</p>
    <h1>{view==='sales'?'Ventas de la carga':customer?customer.name:'Vender'}</h1>
-   {data?.load&&<p className={s.hint}>Carga {data.load.routeKey} · {data.load.routeDate}</p>}</header>
+   {data?.load&&<p className={s.hint}>{routeLabel(data.load.routeKey,data.load.routeDate)}</p>}</header>
   {!loaded&&<p role="status">Consultando tu carga…</p>}
   {loaded?.error&&<p role="alert" className={s.error}>{loaded.error} <button type="button" onClick={reload}>Reintentar</button></p>}
   {data&&data.state!=='ready'&&<div className={s.notice} role="status">{
@@ -59,7 +59,7 @@ function CustomerPicker({customers,onPick}:{customers:Customer[];onPick:(id:stri
   {groups.map(([day,list])=><section key={day} className={s.day} aria-label={day}><h2>{day}</h2><ul className={s.customers}>{list.map(c=><li key={c.id}>
    <button type="button" disabled={!c.cashAllowed} onClick={()=>onPick(c.id)}>
     <strong>{c.name}</strong><span>{c.address||'Sin dirección'}</span>
-    <small className={c.cashAllowed?s.okText:s.blocked}>{c.cashAllowed?`${c.priceList} · ${c.accountState}`:REASONS[c.cashReason]??'No disponible para venta'}</small>
+    <small className={c.cashAllowed?s.okText:s.blocked}>{c.cashAllowed?`${listLabel(c.priceList)} · ${c.accountState}`:REASONS[c.cashReason]??'No disponible para venta'}</small>
    </button></li>)}</ul></section>)}
  </>;
 }
@@ -94,13 +94,15 @@ function SaleForm({data,customer,onBack,onSold,onReload}:{data:Workspace;custome
  if(receipt)return <div className={s.receipt} role="status"><h2>Venta registrada</h2><p>Pedido <strong>{receipt}</strong> · {money(total)} de contado.</p>
   <p className={s.hint}>La mercancía quedó apartada de tu carga. Cóbrala y entrégala con firma del cliente en <a href="#ventas">Ventas de la carga</a>.</p>
   <div className={s.actions}><button type="button" onClick={()=>{onReload();onBack();}}>Vender a otro cliente</button></div></div>;
+ // The real best discount for this customer (owner 2026-11-29: no generic 19 % when no product allows it).
+ const bestDiscount=customer.discountsAllowed?Math.max(0,...data.products.filter(p=>prices.has(p.id)).map(p=>{const pr=prices.get(p.id)!;return maxDiscount(pr.unitPrice,pr.minimumGross);})):0;
  return <div className={s.sale}>
   <div className={s.products}>
    <button type="button" className={s.link} onClick={onBack} disabled={busy}>← Cambiar cliente</button>
-   <p className={s.hint}>{customer.address} · {customer.priceList} · {customer.discountsAllowed?'Descuento permitido hasta 19%, sin bajar del precio mínimo de cada producto':'Sin descuento'}</p>
+   <p className={s.hint}>{customer.address} · {listLabel(customer.priceList)} · {!customer.discountsAllowed?'Sin descuento':bestDiscount>0?`Descuento hasta ${bestDiscount}%, sin bajar del precio mínimo de cada producto`:'Sin descuento: los productos ya están en su precio mínimo'}</p>
    <label className={s.search}>Buscar producto<input value={query} maxLength={100} placeholder="Nombre o clave" onChange={e=>setQuery(e.target.value)}/></label>
    <ul className={s.items}>{products.map(p=>{const line=cart[p.id];const price=prices.get(p.id)!;return <li key={p.id}>
-    <div><strong>{p.name}</strong><small>{p.sku} · Quedan {p.available} de {p.loaded}</small></div>
+    <div><strong>{p.name}</strong><small>Disponibles: {p.available}</small></div>
     <span className={s.price}>{money(Math.round(price.unitPrice*100))}</span>
     <label className={s.qty}><span className={s.sr}>Cantidad de {p.name}</span>
      <input type="number" inputMode="numeric" min={0} max={p.available} value={line?.quantity??0} disabled={!p.available||busy||!!pending}
