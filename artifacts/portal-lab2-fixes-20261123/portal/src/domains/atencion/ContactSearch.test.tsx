@@ -45,3 +45,11 @@ it('discards an in-flight response after logout',async()=>{
  mock.api.contacts.mockImplementationOnce(()=>new Promise(r=>{resolve=r;}));
  render(<AttentionReal/>);await search();fireEvent.click(screen.getByRole('button',{name:'Cerrar sesión'}));await screen.findByRole('heading',{name:'Vafri Atención'});await act(async()=>resolve({contacts}));expect(screen.queryByText('QA Uno')).toBeNull();
 });
+it('opens an application review without approving or returning the customer',async()=>{
+ window.history.replaceState(null,'','/atencion');
+ mock.api.applications.mockResolvedValue({applications:[{id:'qa-application',revision:1,state:'received',receivedAt:'2026-11-29T16:00:00Z',payload:{businessName:'Cliente de prueba',contactName:'Contacto',phone:'000',address:'Domicilio sintético',routeNotes:'Visita de prueba'}}]});
+ render(<AttentionReal/>);
+ const summary=await screen.findByText('Revisar alta');const details=summary.closest('details')!;
+ expect(details.open).toBe(false);fireEvent.click(summary);expect(details.open).toBe(true);
+ expect(screen.getByLabelText('Motivo de la decisión')).toBeTruthy();expect(mock.api.decide).not.toHaveBeenCalled();expect(mock.api.visit).not.toHaveBeenCalled();
+});

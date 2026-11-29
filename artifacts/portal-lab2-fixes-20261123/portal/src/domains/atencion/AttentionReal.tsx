@@ -10,7 +10,7 @@ import {
   type VisitIntent,
   type WeeklyRoute,
 } from "./real-api";
-import s from "../executive/Business.module.css";
+import s from "./AttentionReal.module.css";
 import shell from "@/components/OperationalShell.module.css";
 import { PortalScopeContext } from "@/auth/PortalGuard";
 import { recoverOperationalSession } from "@/auth/portal-api";
@@ -372,7 +372,7 @@ export function AttentionReal({ unified = false }: { unified?: boolean }) {
       </main>
     );
   return (
-    <div className={shell.page}>
+    <div className={unified ? s.page : shell.page}>
       {!unified && (
         <header className={shell.header}>
           <Link href="/">Vafri · Atención</Link>
@@ -396,10 +396,11 @@ export function AttentionReal({ unified = false }: { unified?: boolean }) {
       )}
       <main className={shell.workspace}>
         <div className={s.root}>
-          <h1>{section}</h1>
+          <header className={s.heading}><div><h1>{section}</h1>
           <p role="status" aria-live="polite">
             {inboxReady ? `Altas pendientes: ${applications.filter(a => a.state === "received").length}` : inboxStale ? "No se pudieron consultar las altas pendientes." : "Consultando altas pendientes…"}
           </p>
+          </div><button disabled={busy || !online} onClick={() => run(refresh)}>Actualizar</button></header>
           {(inboxStale || !online) && <p role="status">Pendientes sin actualizar. Se conserva la última consulta; se reintentará al recuperar conexión.</p>}
           {newApplications.length > 0 && (
             <aside className={s.notice} aria-label="Avisos de altas">
@@ -419,9 +420,6 @@ export function AttentionReal({ unified = false }: { unified?: boolean }) {
               {message}
             </p>
           )}
-          <button disabled={busy || !online} onClick={() => run(refresh)}>
-            Actualizar
-          </button>
           {section === "Clientes" && <><CustomerWorkspace /><CustomerDirectory contactsOnly key={JSON.stringify([scope, session.deviceId, session.csrfToken, expectedScope, generation.current, agendaState])} searchContacts={!expectedScope || expectedScope.companyId === session.companyId ? searchContacts : undefined} customers={customers} companyId={session.companyId} status={agendaState} onApplications={() => navigateSection("Altas")} onVisits={() => navigateSection("Visitas extraordinarias")} /></>}
           {section === "Altas" && (
             <>
@@ -433,16 +431,18 @@ export function AttentionReal({ unified = false }: { unified?: boolean }) {
                 <p>No hay solicitudes para esta empresa.</p>
               )}
               {applications.map((a) => (
-                <article key={`${a.id}:${a.revision}`} className={s.panel}>
-                  <span className={s.badge}>
+                <article key={`${a.id}:${a.revision}`} className={s.application}>
+                  <div className={s.applicationHeading}>
+                  <span className={s.badge} data-state={a.state}>
                     {stateLabels[a.state]} · Revisión {a.revision}
                   </span>
                   <h2>{a.payload.businessName}</h2>
                   <p>
                     {a.payload.contactName} · {a.payload.phone}
                   </p>
-                  <p>{a.payload.address}</p>
-                  <p>{a.payload.routeNotes}</p>
+                  </div>
+                  <details className={s.review}><summary>{a.state === "received" ? "Revisar alta" : "Ver detalle"}</summary><div className={s.reviewBody}>
+                  <dl className={s.facts}><div><dt>Dirección</dt><dd>{a.payload.address}</dd></div><div><dt>Notas de ruta</dt><dd>{a.payload.routeNotes || "Sin notas"}</dd></div></dl>
                   <p>
                     Recibida:{" "}
                     {Number.isFinite(Date.parse(a.receivedAt))
@@ -486,6 +486,7 @@ export function AttentionReal({ unified = false }: { unified?: boolean }) {
                       }
                     />
                   )}
+                  </div></details>
                 </article>
               ))}
             </>
