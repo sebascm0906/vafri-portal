@@ -1,0 +1,84 @@
+{
+  "identityId": "73",
+  "accessId": "seller:73",
+  "companyId": "1",
+  "companyName": "My Company",
+  "sellerName": "MEF Synthetic Seller",
+  "contract": "seller-mini/2",
+  "state": "ready",
+  "load": {
+    "id": "1e029e2e-8817-48a5-8663-999591d166c8",
+    "routeKey": "explicit",
+    "routeDate": "2026-11-29",
+    "state": "departed",
+    "version": "1",
+    "revision": 1
+  },
+  "products": [
+    {
+      "id": "mini:7dc1117871114fc56ac4c1b7499768ca0e77ffea01ad647ebfaa96c681577ed6",
+      "sku": "",
+      "name": "Synthetic supply article",
+      "loaded": 3,
+      "available": 3,
+      "physicalAvailable": 3.0,
+      "uom": {
+        "id": "1",
+        "name": "Units",
+        "rounding": 0.01,
+        "step": 1
+      },
+      "sellable": true,
+      "blockedReason": null
+    },
+    {
+      "id": "mini:6d8d329afb3b8f0b42a016525ca0fe7f3359d9cf14218a73d2748ec434f5732b",
+      "sku": "MINI-EXTRA",
+      "name": "Mini additional product",
+      "loaded": 7,
+      "available": 7,
+      "physicalAvailable": 7.0,
+      "uom": {
+        "id": "1",
+        "name": "Units",
+        "rounding": 0.01,
+        "step": 1
+      },
+      "sellable": true,
+      "blockedReason": null
+    }
+  ],
+  "customers": [
+    {
+      "id": "partner:152",
+      "name": "V2 synthetic customer",
+      "address": "Synthetic street",
+      "scheduledDate": "2026-12-05",
+      "sequence": 1,
+      "kind": "scheduled",
+      "priceList": "Mini synthetic MXN",
+      "accountState": "Al corriente",
+      "agingState": "green",
+      "cashAllowed": true,
+      "cashReason": "authorized",
+      "discountsAllowed": true,
+      "invoiceDefault": false,
+      "prices": [
+        {
+          "productId": "mini:7dc1117871114fc56ac4c1b7499768ca0e77ffea01ad647ebfaa96c681577ed6",
+          "unitPrice": 125.0,
+          "minimumGross": "1",
+          "maxDiscount": 19
+        },
+        {
+          "productId": "mini:6d8d329afb3b8f0b42a016525ca0fe7f3359d9cf14218a73d2748ec434f5732b",
+          "unitPrice": 125.0,
+          "minimumGross": "100",
+          "maxDiscount": 19
+        }
+      ]
+    }
+  ],
+  "sales": [],
+  "catalogRevision": "72e4eb67ad4e3b2c3096ffd95a550916e7e8f884b830d2733e76269a174f64f9"
+}

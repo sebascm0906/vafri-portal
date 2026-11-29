@@ -2,7 +2,10 @@ import React from 'react';
 import {act,cleanup,fireEvent,render,screen,within} from '@testing-library/react';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import {PortalScopeContext} from '@/auth/PortalGuard';
+import {PortalWorkspaceContext} from '@/auth/portal-workspace-context';
+import type {PortalSession} from '@/auth/portal-api';
 import {SellerSales} from './SellerSales';
+import {savePending} from './pending';
 import {lineCents,maxDiscount} from './contract';
 
 vi.mock('@/auth/portal-api',()=>({PortalApi:class{async restore(){return{identityId:'e',csrfToken:'csrf',activeAccess:{id:'seller:9',companyId:'2',role:'seller'}};}}}));
@@ -15,8 +18,8 @@ const workspace=(extra={})=>({...echo,state:'ready',load:{id:'L1',routeKey:'CENT
  products:[{id:'p1',sku:'VFC-1',name:'Pasta clutch VFC',loaded:10,available:3},{id:'p2',sku:'TAC-9',name:'Tacón 9',loaded:5,available:5}],sales:[],...extra});
 const ok=(d:unknown)=>({ok:true,status:200,json:async()=>d});
 const view=()=><PortalScopeContext.Provider value={scope}><SellerSales/></PortalScopeContext.Provider>;
-beforeEach(()=>window.history.replaceState(null,'','/vendedor/ventas'));
-afterEach(()=>{cleanup();vi.unstubAllGlobals();});
+beforeEach(()=>{window.history.replaceState(null,'','/vendedor/ventas');Object.defineProperty(navigator,'locks',{configurable:true,value:{request:async(_key:string,run:()=>Promise<unknown>)=>run()}});});
+afterEach(()=>{cleanup();localStorage.clear();vi.unstubAllGlobals();});
 
 it('agrupa clientes por día y bloquea a quien no puede comprar de contado',async()=>{
  vi.stubGlobal('fetch',vi.fn(async()=>ok(workspace())));render(view());
@@ -121,4 +124,112 @@ it('envía con o sin factura (por omisión la del cliente) y muestra el document
  expect((await screen.findByText('S00007')).closest('li')!.textContent).toContain('Sin factura');
  expect(screen.getByText('S00008').closest('li')!.textContent).toContain('Con factura — Facturación lo revisa');
  expect(document.body.textContent).not.toMatch(/RIF|Julio César|Fricciones|Vafri/);
+});
+
+const miniWorkspace=(extra={})=>workspace({contract:'seller-mini/2',catalogRevision:'a'.repeat(64),
+ products:[{id:'offer-A',sku:'SYN-A',name:'Artículo adicional',loaded:100,available:100,uom:{id:'1',name:'Pieza',rounding:1,step:1},sellable:true,blockedReason:null},{id:'offer-B',sku:'SYN-B',name:'Artículo sin precio',loaded:10,available:10,uom:{id:'1',name:'Pieza',rounding:1,step:1},sellable:true,blockedReason:null},{id:'offer-C',sku:'SYN-C',name:'Artículo sin origen',loaded:5,available:5,uom:{id:'1',name:'Pieza',rounding:1,step:1},sellable:false,blockedReason:'origin_unavailable'}],
+ customers:[customer('partner:1','Cliente sintético',{prices:[{productId:'offer-A',unitPrice:100,minimumGross:'95',maxDiscount:3}]})],...extra});
+it('muestra todo el catálogo del minialmacén y explica ofertas bloqueadas sin selector empresarial',async()=>{
+ vi.stubGlobal('fetch',vi.fn(async()=>ok(miniWorkspace({load:null}))));render(view());
+ fireEvent.click(await screen.findByRole('button',{name:/Cliente sintético/}));
+ expect(screen.getByText('Artículo adicional')).toBeTruthy();expect(screen.getByText('Artículo sin precio')).toBeTruthy();expect(screen.getByText('Artículo sin origen')).toBeTruthy();
+ expect((screen.getByLabelText('Cantidad de Artículo sin precio') as HTMLInputElement).disabled).toBe(true);
+ expect((screen.getByLabelText('Cantidad de Artículo sin origen') as HTMLInputElement).disabled).toBe(true);
+ expect(screen.getByText(/Sin precio autorizado/)).toBeTruthy();expect(screen.getByText(/Sin origen autorizado/)).toBeTruthy();
+ expect((screen.getByLabelText('Cantidad de Artículo adicional') as HTMLInputElement).max).toBe('100');
+ expect(screen.getByText(/100 Pieza/)).toBeTruthy();
+ expect((screen.getByLabelText('Descuento de Artículo adicional') as HTMLSelectElement).options.length).toBe(4);
+});
+it('envía revisión y oferta opaca; conserva el mismo payload tras timeout y muestra todos los pedidos',async()=>{
+ const bodies:string[]=[];vi.stubGlobal('fetch',vi.fn(async(url:string,init?:RequestInit)=>{
+  if(url==='/portal/seller/sales'){bodies.push(String(init!.body));if(bodies.length===1)throw Error('network');return ok({result:{code:'ok',status:'confirmed',operationId:JSON.parse(String(init!.body)).operationId,orderIds:['101','102'],orderNames:['S00101','S00102']},sales:[]});}
+  return ok(miniWorkspace());}));render(view());
+ fireEvent.click(await screen.findByRole('button',{name:/Cliente sintético/}));fireEvent.change(screen.getByLabelText('Cantidad de Artículo adicional'),{target:{value:'2'}});
+ fireEvent.click(screen.getByRole('button',{name:'Revisar y confirmar'}));await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Confirmar venta'}));});
+ expect(JSON.parse(bodies[0])).toMatchObject({catalogRevision:'a'.repeat(64),lines:[{productId:'offer-A',quantity:2,discount:0}],invoiceRequested:false});
+ expect((screen.getByRole('button',{name:'Volver'}) as HTMLButtonElement).disabled).toBe(true);
+ await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Reintentar misma venta'}));});expect(bodies[1]).toBe(bodies[0]);
+ expect(screen.getByRole('status').textContent).toContain('S00101');expect(screen.getByRole('status').textContent).toContain('S00102');
+});
+it('rechaza el mínimo ausente y un máximo de descuento superior al mínimo',async()=>{
+ vi.stubGlobal('fetch',vi.fn(async()=>ok(miniWorkspace({customers:[customer('partner:1','Cliente sintético',{prices:[{productId:'offer-A',unitPrice:100,minimumGross:'',maxDiscount:19}]})]}))));render(view());
+ fireEvent.click(await screen.findByRole('button',{name:/Cliente sintético/}));expect((screen.getByLabelText('Cantidad de Artículo adicional') as HTMLInputElement).disabled).toBe(true);
+ cleanup();vi.stubGlobal('fetch',vi.fn(async()=>ok(miniWorkspace({customers:[customer('partner:1','Cliente sintético',{prices:[{productId:'offer-A',unitPrice:100,minimumGross:'95',maxDiscount:19}]})]}))));render(view());
+ fireEvent.click(await screen.findByRole('button',{name:/Cliente sintético/}));expect((screen.getByLabelText('Descuento de Artículo adicional') as HTMLSelectElement).options.length).toBe(6);
+});
+it('exige recargar y revisar si cambió la revisión del catálogo',async()=>{
+ vi.stubGlobal('fetch',vi.fn(async(url:string,init?:RequestInit)=>url==='/portal/seller/sales'?ok({result:{code:'version_conflict',status:'requires_review',operationId:JSON.parse(String(init!.body)).operationId}}):ok(miniWorkspace())));render(view());
+ fireEvent.click(await screen.findByRole('button',{name:/Cliente sintético/}));fireEvent.change(screen.getByLabelText('Cantidad de Artículo adicional'),{target:{value:'1'}});
+ fireEvent.click(screen.getByRole('button',{name:'Revisar y confirmar'}));await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Confirmar venta'}));});
+ expect((screen.getByRole('button',{name:'Confirmar venta'}) as HTMLButtonElement).disabled).toBe(true);
+ fireEvent.click(screen.getByRole('button',{name:'Actualizar'}));await screen.findByLabelText('Cantidad de Artículo adicional');
+ expect((screen.getByLabelText('Cantidad de Artículo adicional') as HTMLInputElement).value).toBe('0');
+});
+
+it('mantiene la navegación del portal bloqueada mientras una venta tiene resultado incierto',async()=>{
+ const mark=vi.fn();vi.stubGlobal('fetch',vi.fn(async(url:string)=>{if(url==='/portal/seller/sales')throw Error('network');return ok(miniWorkspace());}));
+ render(<PortalWorkspaceContext.Provider value={{session:{} as PortalSession,setPending:mark}}>{view()}</PortalWorkspaceContext.Provider>);
+ fireEvent.click(await screen.findByRole('button',{name:/Cliente sintético/}));fireEvent.change(screen.getByLabelText('Cantidad de Artículo adicional'),{target:{value:'1'}});
+ fireEvent.click(screen.getByRole('button',{name:'Revisar y confirmar'}));await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Confirmar venta'}));});
+ expect(mark).toHaveBeenLastCalledWith(true);
+});
+
+it('recupera el UUID tras timeout, cambio de sección, remount y 401 al reintentar',async()=>{
+ const bodies:string[]=[];vi.stubGlobal('fetch',vi.fn(async(url:string,init?:RequestInit)=>{
+ if(url==='/portal/seller/sales'){bodies.push(String(init!.body));if(bodies.length===1)throw Error('network');if(bodies.length===2)return {ok:false,status:401,json:async()=>({code:'session_expired'})};return ok({result:{code:'ok',status:'confirmed',operationId:JSON.parse(String(init!.body)).operationId,orderIds:['10']},sales:[]});}
+ return ok(miniWorkspace());}));render(view());
+ fireEvent.click(await screen.findByRole('button',{name:/Cliente sintético/}));fireEvent.change(screen.getByLabelText('Cantidad de Artículo adicional'),{target:{value:'1'}});
+ fireEvent.click(screen.getByRole('button',{name:'Revisar y confirmar'}));await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Confirmar venta'}));});
+ await act(async()=>{window.location.hash='ventas';window.dispatchEvent(new HashChangeEvent('hashchange'));});
+ await act(async()=>{window.location.hash='vender';window.dispatchEvent(new HashChangeEvent('hashchange'));});
+ expect(screen.getByRole('button',{name:'Reintentar misma venta'})).toBeTruthy();
+ cleanup();render(view());
+ await act(async()=>{fireEvent.click(await screen.findByRole('button',{name:'Reintentar misma venta'}));});
+ expect(screen.getByRole('button',{name:'Reintentar misma venta'})).toBeTruthy();
+ cleanup();render(view());await act(async()=>{fireEvent.click(await screen.findByRole('button',{name:'Reintentar misma venta'}));});
+ expect(bodies).toHaveLength(3);expect(new Set(bodies).size).toBe(1);expect(localStorage.length).toBe(0);
+});
+
+it('no revela ni reenvía una operación durable desde otra identidad',async()=>{
+ vi.stubGlobal('fetch',vi.fn(async(url:string)=>{if(url==='/portal/seller/sales')throw Error('network');return ok(miniWorkspace());}));render(view());
+ fireEvent.click(await screen.findByRole('button',{name:/Cliente sintético/}));fireEvent.change(screen.getByLabelText('Cantidad de Artículo adicional'),{target:{value:'1'}});
+ fireEvent.click(screen.getByRole('button',{name:'Revisar y confirmar'}));await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Confirmar venta'}));});
+ expect(localStorage.length).toBe(1);cleanup();const fetcher=vi.fn(async(url:string)=>{expect(url).toBe('/portal/seller/workspace');return ok({...miniWorkspace(),identityId:'other'});});vi.stubGlobal('fetch',fetcher);
+ render(<PortalScopeContext.Provider value={{...scope,identityId:'other'}}><SellerSales/></PortalScopeContext.Provider>);
+ await screen.findByRole('button',{name:/Cliente sintético/});expect(screen.queryByRole('button',{name:'Reintentar misma venta'})).toBeNull();
+ expect(fetcher.mock.calls.every(c=>String(c[0])!=='/portal/seller/sales')).toBe(true);
+});
+
+it('no envía una venta nueva si no puede conservar el UUID en almacenamiento durable',async()=>{
+ const fetcher=vi.fn(async()=>ok(miniWorkspace()));vi.stubGlobal('fetch',fetcher);render(view());
+ fireEvent.click(await screen.findByRole('button',{name:/Cliente sintético/}));fireEvent.change(screen.getByLabelText('Cantidad de Artículo adicional'),{target:{value:'1'}});
+ const storage=vi.spyOn(Storage.prototype,'setItem').mockImplementation(()=>{throw new Error('pending_storage');});
+ fireEvent.click(screen.getByRole('button',{name:'Revisar y confirmar'}));await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Confirmar venta'}));});
+ expect(fetcher).toHaveBeenCalledTimes(1);expect(screen.getByRole('alert').textContent).toContain('No se envió');storage.mockRestore();
+});
+
+it('no libera el UUID pendiente si el éxito pertenece a otra operación',async()=>{
+ vi.stubGlobal('fetch',vi.fn(async(url:string)=>url==='/portal/seller/sales'?ok({result:{code:'ok',status:'confirmed',operationId:'other-operation',orderIds:['wrong']},sales:[]}):ok(miniWorkspace())));render(view());
+ fireEvent.click(await screen.findByRole('button',{name:/Cliente sintético/}));fireEvent.change(screen.getByLabelText('Cantidad de Artículo adicional'),{target:{value:'1'}});
+ fireEvent.click(screen.getByRole('button',{name:'Revisar y confirmar'}));await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Confirmar venta'}));});
+ expect(localStorage.length).toBe(1);expect(screen.getByRole('button',{name:'Reintentar misma venta'})).toBeTruthy();expect(screen.queryByText('Venta registrada')).toBeNull();
+});
+
+it('permite consultar productos bloqueados aunque el cliente no tenga ofertas vendibles',async()=>{
+ vi.stubGlobal('fetch',vi.fn(async()=>ok(miniWorkspace({customers:[customer('partner:1','Cliente sin precio',{cashAllowed:false,cashReason:'price_unavailable',prices:[]})]}))));render(view());
+ fireEvent.click(await screen.findByRole('button',{name:/Cliente sin precio/}));expect(screen.getByText('Artículo adicional')).toBeTruthy();
+ expect((screen.getByLabelText('Cantidad de Artículo adicional') as HTMLInputElement).disabled).toBe(true);
+ expect((screen.getByRole('button',{name:'Revisar y confirmar'}) as HTMLButtonElement).disabled).toBe(true);
+});
+
+it('ignora el éxito tardío de una recuperación anterior después de cambiar identidad',async()=>{
+ const payload=(id:string)=>JSON.stringify({operationId:id,createdAt:'2026-11-29T00:00:00.000Z',customerId:'partner:1',lines:[{productId:'offer-A',quantity:1,discount:0}],expectedTotalCents:10000,invoiceRequested:false,catalogRevision:'a'.repeat(64)});
+ const oldId=crypto.randomUUID(),newId=crypto.randomUUID();const other={...scope,identityId:'other'};
+ savePending(scope,payload(oldId));savePending(other,payload(newId));let resolve!:(value:unknown)=>void;
+ vi.stubGlobal('fetch',vi.fn(async(url:string)=>url==='/portal/seller/sales'?new Promise(r=>{resolve=r;}):ok(miniWorkspace())));
+ const mounted=render(view());await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Reintentar misma venta'}));});
+ mounted.rerender(<PortalScopeContext.Provider value={other}><SellerSales/></PortalScopeContext.Provider>);
+ await act(async()=>{resolve(ok({result:{code:'ok',status:'confirmed',operationId:oldId,orderIds:['11']},sales:[]}));});
+ expect(screen.getByRole('heading',{name:'Venta pendiente de confirmar'})).toBeTruthy();expect(screen.queryByText('Resultado de la venta')).toBeNull();
+ expect(localStorage.length).toBe(1);
 });

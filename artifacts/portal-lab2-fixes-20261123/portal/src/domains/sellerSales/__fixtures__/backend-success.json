@@ -1,0 +1,48 @@
+{
+  "status": 200,
+  "body": {
+    "result": {
+      "operationId": "c17e0162-e6f2-4a6d-b721-1cff2d4cbe6d",
+      "status": "confirmed",
+      "code": "ok",
+      "orderIds": [
+        "29"
+      ],
+      "orderNames": [
+        "S00029"
+      ],
+      "inventoryEffect": "reserved_mobile",
+      "deliveryState": "pending_signed_delivery"
+    },
+    "sales": [
+      {
+        "id": "29",
+        "name": "S00029",
+        "customer": "V2 synthetic customer",
+        "total": 625.0,
+        "state": "sale",
+        "createdAt": "2026-11-29 21:53:59",
+        "lines": [
+          {
+            "product": "Mini additional product",
+            "quantity": 5.0,
+            "total": 625.0
+          }
+        ],
+        "operationId": "3e235a74-a5c3-4bf4-8e7c-2ef6324032a8",
+        "totalCents": 62500,
+        "collection": null,
+        "returnedCollections": 0,
+        "delivered": false,
+        "document": {
+          "kind": "pending",
+          "label": "Documento pendiente",
+          "invoiceRequested": true,
+          "issuer": null,
+          "pendingCode": "commercial_configuration_invalid",
+          "invoiceDraft": null
+        }
+      }
+    ]
+  }
+}

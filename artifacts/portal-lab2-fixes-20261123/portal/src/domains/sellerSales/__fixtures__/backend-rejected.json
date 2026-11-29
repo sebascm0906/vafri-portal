@@ -1,0 +1,11 @@
+{
+  "status": 200,
+  "body": {
+    "result": {
+      "operationId": "4a401b87-6607-4422-9b66-e8337cf59f17",
+      "status": "rejected",
+      "code": "version_conflict"
+    },
+    "sales": null
+  }
+}
