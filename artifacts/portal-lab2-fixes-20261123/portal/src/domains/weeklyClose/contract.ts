@@ -2,7 +2,8 @@ import type {PortalScope} from '@/auth/portal-api';
 export type CloseRole='warehouse'|'accounting'|'management'|'submanagement';
 export type Dossier={loadId:string;routeId:string;routeName?:string;companyId:string;sellerName:string;state:'active'|'return_requested'|'difference'|'received'|'closed';revision:number;expected:{productId:string;name:string;quantity:number}[];counts:{productId:string;quantity:number}[];differences:{productId:string;expected:number;counted:number;difference:number}[];blockers:string[];collections:{cashCents:number;transferCents:number;unappliedCount:number};manifestDigest:string|null;returnPickingId:string|null;events:{action:string;actor:string;at:string;evidence:string}[]};
 export type Unsupplied={journeyId:string;routeName:string;at:string;actor:string};
-export type Workspace={schemaVersion:1;scope:PortalScope;role?:CloseRole;dossiers:Dossier[];unsupplied?:Unsupplied[]};
+export type Notice={code:string;cents:number;count:number};
+export type Workspace={schemaVersion:1;scope:PortalScope;role?:CloseRole;dossiers:Dossier[];unsupplied?:Unsupplied[];notices?:Notice[]};
 const obj=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x);
 const str=(x:unknown):x is string=>typeof x==='string'&&x.length>0;
 const num=(x:unknown)=>Number.isSafeInteger(x)&&Number(x)>=0;
@@ -12,6 +13,7 @@ export function parseWorkspace(value:unknown,scope:PortalScope):Workspace{
  if(!obj(value)||value.schemaVersion!==1||!obj(value.scope)||!sameScope(value.scope as PortalScope,scope)||!Array.isArray(value.dossiers))return fail();
  if(value.role!==undefined&&!['warehouse','accounting','management','submanagement'].includes(String(value.role)))return fail();
  if(value.unsupplied!==undefined&&(!Array.isArray(value.unsupplied)||!value.unsupplied.every(u=>obj(u)&&['journeyId','routeName','at'].every(k=>str(u[k]))&&typeof u.actor==='string')))return fail();
+ if(value.notices!==undefined&&(!Array.isArray(value.notices)||!value.notices.every(n=>obj(n)&&str(n.code)&&num(n.cents)&&num(n.count))))return fail();
  const seen=new Set();
  for(const d of value.dossiers){
   if(!obj(d)||!['loadId','routeId','companyId','sellerName'].every(k=>str(d[k]))||d.companyId!==scope.companyId||seen.has(d.loadId)||!['active','return_requested','difference','received','closed'].includes(String(d.state))||!num(d.revision))return fail();

@@ -75,3 +75,17 @@ it('rechaza un bloque sin surtir mal formado',async()=>{
  mount();
  expect((await screen.findByRole('alert')).textContent).toContain('No se pudo validar');
 });
+
+it('avisa del efectivo cobrado sin depositar sin bloquear el cierre',async()=>{
+ vi.stubGlobal('fetch',vi.fn(async()=>ok({schemaVersion:1,scope,role:'accounting',dossiers:[],notices:[{code:'cash_not_deposited',cents:125050,count:3}]})));
+ mount('accounting');
+ const notice=await screen.findByLabelText('Efectivo sin depositar');
+ expect(notice.textContent).toContain('Cobros aplicados sin depositar: 3');
+ expect(notice.textContent).toContain('1,250.50');
+});
+
+it('rechaza un aviso mal formado',async()=>{
+ vi.stubGlobal('fetch',vi.fn(async()=>ok({schemaVersion:1,scope,role:'accounting',dossiers:[],notices:[{code:'cash_not_deposited',cents:-1,count:1}]})));
+ mount('accounting');
+ expect((await screen.findByRole('alert')).textContent).toContain('No se pudo validar');
+});

@@ -37,6 +37,8 @@ export function portalNavigation(role:PortalRole,{catalog,supply=false,loads=fal
     {id:'collections',label:'Cobros',href:'/contabilidad#collections',icon:'collections'},
     {id:'notes',label:'Notas',href:'/contabilidad#notes',icon:'notes'},
     {id:'close',label:'Cierre semanal',href:'/contabilidad#close',icon:'closing'},
+    // Owner 2026-11-28: deposits to the bank; monthly global invoice and payment complements.
+    {id:'deposits',label:'Depósitos',href:'/contabilidad/depositos',icon:'bank'},
    ]},
    {label:'Facturación',items:[
     {id:'rif',label:'RIF por ruta',href:'/contabilidad#rif',icon:'routes'},

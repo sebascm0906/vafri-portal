@@ -13,6 +13,7 @@ const ICONS:Record<string,string>={
  routes:'M4 4h6v6H4z M14 14h6v6h-6z M7 10v7h7 M10 7h7v7',
  sales:'M3 4h2l3 12h11l2-9H6 M9 20h1 M17 20h1',
  collections:'M3 5h18v14H3z M3 10h18 M7 15h3',
+ bank:'M3 10l9-6 9 6 M5 10v8 M9.5 10v8 M14.5 10v8 M19 10v8 M3 21h18',
  warehouse:'M3 10l9-7 9 7v11H3z M8 21V11h8v10',
  boxes:'M3 7l9-4 9 4-9 4z M3 7v10l9 4 9-4V7 M12 11v10',
  truck:'M2 6h12v10H2z M14 10h4l3 3v3h-7 M6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4 M17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4',
