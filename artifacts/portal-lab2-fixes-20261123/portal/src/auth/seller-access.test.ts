@@ -38,7 +38,7 @@ describe('one «Vendedor» access',()=>{
  });
  it('lists «Solicitar mercancía» in the seller menu only for a combined seller',()=>{
   const items=(supply:boolean)=>portalNavigation('seller',{catalog:false,supply}).flatMap(g=>g.items.map(i=>i.label));
-  expect(items(true)).toEqual(['Inicio','Vender','Ventas de la carga','Solicitar mercancía','Alta de cliente']);
+  expect(items(true)).toEqual(['Inicio','Vender','Ventas de la carga','Minialmacén','Solicitar mercancía','Alta de cliente']);
   expect(items(false)).toEqual(['Vender','Ventas de la carga']);
  });
 });

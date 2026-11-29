@@ -89,6 +89,7 @@ export function portalNavigation(role:PortalRole,{catalog,supply=false,loads=fal
    {id:'sell',label:'Vender',href:'/vendedor/ventas#vender',icon:'sales'},
    {id:'sales',label:'Ventas de la carga',href:'/vendedor/ventas#ventas',icon:'notes'},
   ]},...(supply?[{label:'Mi carga',items:[
+   {id:'mini',label:'Minialmacén',href:'/vendedor/minialmacen',icon:'boxes'},
    // Same seller, its own «Solicitar mercancía» access (owner 2026-11-28: one «Vendedor» access).
    {id:'supply',label:'Solicitar mercancía',href:'/vendedor/solicitudes',icon:'truck'},
   ]},{label:'Clientes',items:[

@@ -1,2 +1,2 @@
-import {SellerMini} from '@/domains/sellerMini/SellerMini';
-export default function Page(){return <SellerMini/>;}
+import {SellerMiniPage} from '@/domains/sellerMini/SellerMiniPage';
+export default function Page(){return <SellerMiniPage/>;}
