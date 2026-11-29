@@ -82,7 +82,7 @@ function SaleForm({data,customer,onBack,onSold,onReload}:{data:Workspace;custome
  const markPending=useContext(PortalWorkspaceContext)?.setPending;
  useEffect(()=>{markPending?.(busy||!!pending);return()=>markPending?.(false);},[markPending,busy,pending]);
  const prices=new Map(customer.prices.map(p=>[p.productId,p]));
- const products=data.products.filter(p=>(mini||prices.has(p.id))&&(!query.trim()||p.name.toLowerCase().includes(query.trim().toLowerCase())||p.sku.toLowerCase().includes(query.trim().toLowerCase())));
+ const products=data.products.filter(p=>p.available>0&&(mini||prices.has(p.id))&&(!query.trim()||p.name.toLowerCase().includes(query.trim().toLowerCase())||p.sku.toLowerCase().includes(query.trim().toLowerCase())));
  const lines=Object.entries(cart).filter(([,l])=>l.quantity>0).map(([id,l])=>({id,...l,price:prices.get(id)!.unitPrice,name:data.products.find(p=>p.id===id)!.name,cents:lineCents(prices.get(id)!.unitPrice,l.discount,l.quantity)}));
  const total=lines.reduce((a,l)=>a+l.cents,0);
  const set=(id:string,patch:Partial<{quantity:number;discount:number}>)=>{if(busy||pending||receipt||stale)return;setCart(c=>({...c,[id]:{...(c[id]??{quantity:0,discount:0}),...patch}}));setConfirming(false);setError('');};
@@ -113,7 +113,7 @@ function SaleForm({data,customer,onBack,onSold,onReload}:{data:Workspace;custome
   <p className={s.hint}>La mercancía quedó reservada para esta venta. Cóbrala y entrégala con firma del cliente en <a href="#ventas">Ventas de la carga</a>.</p>
   <div className={s.actions}><button type="button" onClick={()=>{onReload();onBack();}}>Vender a otro cliente</button></div></div>;
  // The real best discount for this customer (owner 2026-11-29: no generic 19 % when no product allows it).
- const bestDiscount=customer.discountsAllowed?Math.max(0,...data.products.filter(p=>priceReady(prices.get(p.id),mini)&&(!mini||p.sellable)).map(p=>allowedDiscount(prices.get(p.id)!,mini))):0;
+ const bestDiscount=customer.discountsAllowed?Math.max(0,...data.products.filter(p=>p.available>0&&priceReady(prices.get(p.id),mini)&&(!mini||p.sellable)).map(p=>allowedDiscount(prices.get(p.id)!,mini))):0;
  return <div className={s.sale}>
   <div className={s.products}>
    <button type="button" className={s.link} onClick={onBack} disabled={busy||!!pending}>← Cambiar cliente</button>
@@ -130,7 +130,7 @@ function SaleForm({data,customer,onBack,onSold,onReload}:{data:Workspace;custome
      <select value={line?.discount??0} disabled={busy||!!pending||stale} onChange={e=>set(p.id,{discount:Number(e.target.value)})}>{Array.from({length:allowedDiscount(price,mini)+1},(_,i)=><option key={i} value={i}>{i}%</option>)}</select></label>}
     {customer.discountsAllowed&&ready&&price&&allowedDiscount(price,mini)<19&&<small>Máx. {allowedDiscount(price,mini)}% por precio mínimo</small>}
    </li>;})}</ul>
-   {!products.length&&<p>No hay productos que coincidan con la búsqueda.</p>}
+   {!products.length&&<p>{query.trim()?'No hay productos disponibles que coincidan con la búsqueda.':'No hay productos con existencias disponibles en tu minialmacén.'}</p>}
   </div>
   <aside className={s.cart} aria-label="Resumen de la venta"><h2>Venta de contado</h2>
    {!lines.length?<p className={s.hint}>Agrega cantidades para armar la venta.</p>:<ul>{lines.map(l=><li key={l.id}><span>{l.quantity} × {l.name}{l.discount?` (−${l.discount}%)`:''}</span><strong>{money(l.cents)}</strong></li>)}</ul>}
