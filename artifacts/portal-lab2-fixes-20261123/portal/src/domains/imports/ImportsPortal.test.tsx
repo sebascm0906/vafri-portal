@@ -13,12 +13,12 @@ vi.mock('next/link',()=>({default:({children,...props}:React.ComponentProps<'a'>
 const workspace={scope:{identityId:'11',accessId:'submanagement:all',companyId:'3',role:'submanagement'},companyName:'Importadora',importingCompanyId:'3',capabilities:{createCase:true,manageDocuments:true,captureSides:['sub'],reconcile:true,resolveDifference:true,receive:false},notices:[],cases:[],options:{partners:[{id:'2',name:'Proveedor'}],purchaseOrders:[],products:[],uoms:[],currencies:[]}};
 beforeEach(()=>{localStorage.clear();path.value='/subgerencia/pedimentos';state.busyRef.current=false;state.api.logout.mockReset();const a={id:'submanagement:all',role:'submanagement' as const,companyId:'3',companyName:'Importadora',companies:[{id:'3',name:'Importadora'},{id:'4',name:'Otra empresa'}],href:'/subgerencia' as const,label:'Subgerencia',available:true};state.session={identityId:'11',identityKind:'employee',name:'Mario prueba',csrfToken:'csrf',expiresAt:'2099-01-01',activeAccess:a,accesses:[a]};vi.stubGlobal('fetch',vi.fn(async()=>new Response(JSON.stringify(workspace))));});
 afterEach(()=>{cleanup();vi.unstubAllGlobals();});
-it('keeps the shared sidebar with Pedimentos active and one company selector',async()=>{
+it('keeps the shared sidebar with Pedimentos active and no company selector',async()=>{
  render(<ImportsPortal role="submanagement"/>);await screen.findByRole('button',{name:'Nuevo expediente'});
  const menu=screen.getByRole('navigation',{name:'Menú de Subgerencia'});
  expect(within(menu).getByRole('link',{name:'Pedimentos'}).getAttribute('aria-current')).toBe('page');
  expect(within(menu).getByRole('link',{name:'Clientes'})).toBeTruthy();
- expect(screen.getAllByRole('tablist',{name:'Empresa'})).toHaveLength(1);
+ expect(screen.queryByRole('tablist',{name:'Empresa'})).toBeNull();
  expect(screen.queryByLabelText('Empresa',{selector:'select'})).toBeNull();
  fireEvent.click(screen.getByRole('button',{name:'Abrir menú'}));
  expect(within(screen.getByRole('dialog',{name:'Menú de Subgerencia'})).getByRole('link',{name:'Pedimentos'}).getAttribute('aria-current')).toBe('page');
@@ -30,7 +30,7 @@ it('blocks sidebar, company and logout while an operation result is uncertain',a
  fireEvent.click(screen.getByRole('button',{name:'Crear expediente'}));await screen.findByRole('button',{name:'Reintentar operación pendiente'});
  const menu=screen.getByRole('navigation',{name:'Menú de Subgerencia'});
  expect(fireEvent.click(within(menu).getByRole('link',{name:'Clientes'}))).toBe(false);
- expect((screen.getByRole('tab',{name:'Otra empresa'}) as HTMLButtonElement).disabled).toBe(true);
+ expect(screen.queryByRole('tab',{name:'Otra empresa'})).toBeNull();
  fireEvent.click(screen.getByLabelText('Cuenta de Mario prueba'));
  expect((screen.getByRole('button',{name:'Cerrar sesión'}) as HTMLButtonElement).disabled).toBe(true);
  expect(state.api.logout).not.toHaveBeenCalled();await waitFor(()=>expect(state.busyRef.current).toBe(true));
@@ -43,3 +43,5 @@ it.each([['management','/gerencia/pedimentos','Gerencia'],['submanagement','/sub
  render(<ImportsPortal role={role}/>);await screen.findByRole('button',{name:'Nuevo expediente'});
  const menu=screen.getByRole('navigation',{name:'Menú de '+label});expect(within(menu).getByRole('link',{name:'Pedimentos'}).getAttribute('href')).toBe(href);expect(within(menu).getByRole('link',{name:'Pedimentos'}).getAttribute('aria-current')).toBe('page');
 });
+
+it('resolves the configured importer even when the shell selected another company',async()=>{state.session!.activeAccess!.companyId='4';render(<ImportsPortal role="submanagement"/>);await screen.findByRole('button',{name:'Nuevo expediente'});expect(vi.mocked(fetch).mock.calls.some(([url])=>String(url)==='/portal/imports/scope')).toBe(true);expect(vi.mocked(fetch).mock.calls.some(([url])=>String(url)==='/portal/imports/workspace?companyId=3')).toBe(true);});

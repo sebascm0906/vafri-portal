@@ -39,3 +39,14 @@ export function errorText(e:unknown){
  if(e instanceof ImportError){if(e.status===401||e.status===403)return 'Tu acceso cambió o venció. Vuelve al acceso único.';if(e.status===409)return 'El expediente cambió. Actualiza, revisa los datos y vuelve a enviar.';if(e.status===422)return e.message===e.code?'Revisa los datos y las condiciones del expediente.':e.message;}
  return 'No pudimos confirmar la respuesta. Reintenta la misma operación antes de continuar.';
 }
+
+/** The server resolves its configured importer; the browser never guesses an ID or name. */
+export async function resolveImportScope(session:{identityId:string;activeAccess:{id:string;role:string}|null},signal:AbortSignal):Promise<Scope>{
+ const access=session.activeAccess!;
+ const response=await fetch('/portal/imports/scope',{headers:{'X-Vafri-Identity':session.identityId,'X-Vafri-Access':access.id},credentials:'same-origin',cache:'no-store',signal});
+ let value;try{value=await response.json();}catch{throw new ImportError('invalid_response',response.status);}
+ if(!response.ok)throw new ImportError(value.code||'request_failed',response.status);
+ const scope=value.scope;
+ if(!scope||scope.identityId!==session.identityId||scope.accessId!==access.id||scope.role!==access.role||typeof scope.companyId!=='string'||!/^\d+$/.test(scope.companyId)||value.importingCompanyId!==scope.companyId)throw new ImportError('scope_mismatch',403);
+ return scope;
+}

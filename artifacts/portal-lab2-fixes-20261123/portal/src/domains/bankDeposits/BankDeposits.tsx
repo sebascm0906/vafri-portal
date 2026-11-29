@@ -2,8 +2,7 @@
 import {useCallback,useContext,useEffect,useRef,useState} from 'react';
 import {PortalScopeContext} from '@/auth/PortalGuard';
 import {parsePortalSession,type PortalScope} from '@/auth/portal-api';
-import styles from '../fiscal/FiscalAssignment.module.css';
-import s from '../weeklyInvoicing/BillingInventory.module.css';
+import s from './BankDeposits.module.css';
 import {MESSAGES,day,money,parseGlobal,parseWorkspace,pesos,previousMonth,toCents,type GlobalPreview,type Workspace} from './contract';
 
 /**
@@ -89,20 +88,28 @@ export function BankDeposits(){
   <label>Referencia o folio<input value={reference} maxLength={120} onChange={e=>setReference(e.target.value)}/></label>
   <label>Foto de la ficha<input type="file" accept="image/png,image/jpeg" capture="environment" onChange={e=>{const f=e.target.files?.[0];setSlip(null);if(f)void slipFrom(f).then(setSlip).catch(err=>setError(err instanceof Error?err.message:String(err)));}}/></label>
  </div>;
- return <section className={styles.page} aria-label="Depósitos">
-  <h2>Depósitos</h2>
-  <p>Registra lo que llegó al banco. Un depósito cubre cobros ya aplicados (cada uno completo); lo que no deposites queda pendiente. Los pagos de facturas a crédito (PPD) generan su complemento de pago, y al terminar el mes se emite la factura global a «Público en general» de las ventas sin factura cobradas.</p>
+ return <section className={s.page} aria-label="Depósitos">
+  <header className={s.header}><h2>Depósitos</h2>
+  <p>Registra lo que llegó al banco.</p>
+  <details className={s.help}><summary>Cómo se registran los depósitos</summary><p>Un depósito cubre cobros ya aplicados (cada uno completo); lo que no deposites queda pendiente. Los pagos de facturas a crédito (PPD) generan su complemento de pago, y al terminar el mes se emite la factura global a «Público en general» de las ventas sin factura cobradas.</p></details></header>
   {error&&<p role="alert" className={s.error}>{error}</p>}{notice&&<p role="status" className={s.notice}>{notice}</p>}
   {pending&&!busy&&<p role="status">La operación no se confirmó. <button type="button" onClick={()=>void run(()=>send(pending,()=> 'Operación confirmada.'))}>Reintentar la misma operación</button></p>}
   {!data&&!error&&<p role="status">Consultando Odoo…</p>}
   {data&&<>
-   {!writer&&<p className={s.empty}>Solo consulta: Facturación registra los depósitos.</p>}
+   {!writer&&<p className={s.readOnly}>Solo consulta: Facturación registra los depósitos.</p>}
    {writer&&(!data.ready.clearingJournal||!data.journals.length)&&<p role="alert" className={s.error}>{!data.ready.clearingJournal?'Falta configurar el diario «Cobros por depositar» de esta empresa. ':''}{!data.journals.length?'La empresa no tiene cuentas bancarias en Odoo.':''}</p>}
-   <div className={s.filters} role="tablist">{([['collections',`Cobros por depositar (${data.pending.length})`],['invoices',`Pagos de facturas PPD (${data.openInvoices.length})`],['global','Factura global mensual'],['history',`Depósitos registrados (${data.deposits.length})`]] as [Tab,string][]).map(([id,label])=>
-    <button key={id} type="button" role="tab" aria-selected={tab===id} onClick={()=>{setTab(id);reset();setNotice('');}}>{label}</button>)}</div>
+   <div className={s.tabs} role="tablist" aria-label="Tipo de operación" onKeyDown={event=>{
+    if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+    const tabs=Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+    const index=tabs.indexOf(event.target as HTMLButtonElement);
+    const next=event.key==='Home'?0:event.key==='End'?tabs.length-1:(index+(event.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;
+    event.preventDefault();tabs[next]?.focus();tabs[next]?.click();
+   }}>{([['collections',`Cobros por depositar (${data.pending.length})`],['invoices',`Pagos de facturas PPD (${data.openInvoices.length})`],['global','Factura global mensual'],['history',`Depósitos registrados (${data.deposits.length})`]] as [Tab,string][]).map(([id,label])=>
+    <button key={id} type="button" role="tab" id={`deposit-tab-${id}`} aria-controls="deposit-panel" tabIndex={tab===id?0:-1} aria-selected={tab===id} onClick={()=>{setTab(id);reset();setNotice('');}}>{label}</button>)}</div>
 
+   <div className={s.panel} id="deposit-panel" role="tabpanel" aria-labelledby={`deposit-tab-${tab}`} tabIndex={0}>
    {tab==='collections'&&<>
-    {!data.pending.length?<p className={s.empty}>No hay cobros aplicados pendientes de depositar.</p>:
+    {!data.pending.length?<div className={s.empty}><h3>Sin cobros pendientes</h3><p>No hay cobros aplicados pendientes de depositar.</p></div>:
     <ul className={s.lines}>{data.pending.map(c=><li key={c.id}><div><strong>{c.orderName} · {c.customerName}</strong><span>{c.sellerName}{c.load?` · ${c.load}`:''} · {c.method==='cash'?'Efectivo':`Transferencia${c.reference?` ${c.reference}`:''}`} · cobrado {day(c.date)}</span></div>
      <strong>{money(c.amountCents)}</strong>
      {writer&&<label>Depositar<input type="checkbox" aria-label={`Depositar ${c.orderName}`} checked={chosen.includes(c.id)} onChange={e=>setChosen(x=>e.target.checked?[...x,c.id]:x.filter(y=>y!==c.id))}/></label>}</li>)}</ul>}
@@ -117,7 +124,7 @@ export function BankDeposits(){
 
    {tab==='invoices'&&<>
     <p>Facturas a crédito (PPD), por ejemplo las internas a un RIF o a Fricciones. Elige las de un mismo cliente que cubre el pago; Odoo concilia el pago con ellas y timbra el complemento de pago.</p>
-    {!data.openInvoices.length?<p className={s.empty}>No hay facturas PPD con saldo.</p>:
+    {!data.openInvoices.length?<div className={s.empty}><h3>Sin pagos pendientes</h3><p>No hay facturas PPD con saldo.</p></div>:
     <ul className={s.lines}>{data.openInvoices.map(i=><li key={i.id}><div><strong>{i.name} · {i.partner}</strong><span>{day(i.date)} · total {pesos(i.total)}</span></div><strong>Saldo {pesos(i.residual)}</strong>
      {writer&&<label>Pagar<input type="checkbox" aria-label={`Pagar ${i.name}`} checked={invoices.includes(i.id)} disabled={picked.length>0&&picked[0].partnerId!==i.partnerId&&!invoices.includes(i.id)} onChange={e=>setInvoices(x=>e.target.checked?[...x,i.id]:x.filter(y=>y!==i.id))}/></label>}</li>)}</ul>}
     {writer&&data.openInvoices.length>0&&<>
@@ -134,7 +141,7 @@ export function BankDeposits(){
      <button type="button" disabled={!period||busy} onClick={()=>void run(async()=>setPreview(parseGlobal(await call('/settlement/bank-deposits/global?'+new URLSearchParams({period}),scope),scope)))}>Consultar el mes</button></div>
     {preview&&<>
      {preview.record&&<p role="status" className={preview.record.state==='error'?s.error:s.notice}>{preview.record.state==='sent'?`Timbrada${preview.record.uuid?` · UUID ${preview.record.uuid}`:''}`:preview.record.state==='posted'?'Facturas publicadas; falta timbrar.':`Error al timbrar: ${preview.record.error}`} · {preview.record.invoices} venta(s) · {pesos(preview.record.total)} · {preview.record.actor}</p>}
-     {!preview.candidates.length?(!preview.record&&<p className={s.empty}>No hay ventas sin factura cobradas en ese mes.</p>):
+     {!preview.candidates.length?(!preview.record&&<div className={s.empty}><h3>Sin ventas para este mes</h3><p>No hay ventas sin factura cobradas en ese mes.</p></div>):
      <ul className={s.lines}>{preview.candidates.map(c=><li key={c.order}><div><strong>{c.order} · {c.customer}</strong><span>{c.method==='cash'?'Efectivo':'Transferencia'} · cobrado {day(c.collectedOn)}</span></div><strong>{pesos(c.total)}</strong></li>)}</ul>}
      {writer&&(!preview.record||preview.record.state==='error')&&preview.candidates.length>0&&<div className={s.summary}>
       <strong>Total: {pesos(preview.candidates.reduce((sum,c)=>sum+c.total,0))}</strong><span>{preview.closed?'Se timbra una sola vez por mes.':'El mes aún no termina.'}</span>
@@ -144,7 +151,7 @@ export function BankDeposits(){
    </>}
 
    {tab==='history'&&<>
-    {!data.deposits.length?<p className={s.empty}>Todavía no hay depósitos registrados.</p>:
+    {!data.deposits.length?<div className={s.empty}><h3>Sin depósitos registrados</h3><p>Todavía no hay depósitos registrados.</p></div>:
     <ul className={s.lines}>{data.deposits.map(d=><li key={d.id}><div><strong>{d.kind==='collections'?'Depósito de cobros':`Pago de ${d.partner}`} · {d.reference}</strong>
      <span>{day(d.date)} · {d.journal.name}{d.journal.last4?` ·•••${d.journal.last4}`:''} · {d.actor}{d.state==='cancelled'?` · Cancelado: ${d.cancelReason}`:''}</span>
      {d.kind==='collections'&&<span>{d.collections.length} cobro(s) · {money(d.collectedCents)}{d.differenceCents?` · diferencia ${money(d.differenceCents)} (${d.differenceReason})`:''}</span>}
@@ -155,6 +162,7 @@ export function BankDeposits(){
       <button type="button" className={s.cancel} disabled={!cancelReason.trim()||busy||!!pending} onClick={()=>void run(async()=>{await send({operationId:crypto.randomUUID(),action:'cancel',depositId:d.id,reason:cancelReason.trim()},()=> 'Depósito cancelado; sus cobros vuelven a pendientes.');setCancel(null);setCancelReason('');})}>Confirmar cancelación</button>
       <button type="button" onClick={()=>setCancel(null)}>Conservar</button></div>:<button type="button" className={s.cancel} onClick={()=>{setCancel(d.id);setCancelReason('');}}>Cancelar depósito</button>)}</li>)}</ul>}
    </>}
+   </div>
   </>}
  </section>;
 }

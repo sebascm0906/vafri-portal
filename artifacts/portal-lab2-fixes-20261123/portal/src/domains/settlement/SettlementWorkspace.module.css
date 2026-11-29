@@ -1,0 +1,53 @@
+.page { max-width:1400px; margin:auto; padding:28px 24px; color:var(--ink); }
+.header { display:flex; align-items:flex-start; justify-content:space-between; gap:20px; }
+.header h2 { margin:0 0 8px; font-size:22px; }
+.header p { margin:0; color:var(--muted); line-height:1.6; }
+.page button { font:inherit; font-size:14px; font-weight:600; min-height:44px; padding:10px 14px; border:1px solid var(--line-strong); border-radius:var(--radius-sm); cursor:pointer; margin:0; }
+.page button:disabled { opacity:.55; cursor:not-allowed; }
+.page .primary { background:var(--primary); border-color:var(--primary); color:white; }
+.page .secondary { background:var(--card); color:var(--primary); }
+.page :focus-visible { outline:3px solid var(--info); outline-offset:3px; }
+.guide { margin:12px 0 20px; font-size:14px; color:var(--muted); }
+.guide summary { cursor:pointer; min-height:44px; display:flex; align-items:center; gap:8px; }
+.guide summary::before { content:'+'; color:var(--primary); font-size:20px; }
+.guide[open] summary::before { content:'−'; }
+.guide p { max-width:75ch; }
+.meta { display:flex; flex-wrap:wrap; gap:8px 24px; justify-content:space-between; color:var(--muted); font-size:13px; padding:12px 0; }
+.list { list-style:none; padding:0; margin:0; border-top:1px solid var(--line); }
+.item { border-bottom:1px solid var(--line); }
+.collectionRow,.noteRow { display:grid; gap:18px; align-items:center; padding:20px 0; font-size:14px; }
+.collectionRow { grid-template-columns:minmax(160px,1.5fr) minmax(105px,.65fr) minmax(140px,1fr) minmax(200px,1.25fr); }
+.noteRow { grid-template-columns:minmax(160px,1.5fr) repeat(3,minmax(100px,.7fr)) minmax(110px,.7fr); }
+.identity,.amount,.state { display:flex; flex-direction:column; gap:6px; min-width:0; }
+.identity strong { font-size:15px; overflow-wrap:anywhere; }
+.identity span,.state small { color:var(--muted); font-size:13px; line-height:1.5; overflow-wrap:anywhere; }
+.amount { text-align:right; font-variant-numeric:tabular-nums; }
+.amount small { color:var(--muted); font-size:12px; }
+.amount span { white-space:nowrap; }
+.badge { font-size:12px; font-weight:600; line-height:1.5; padding:4px 8px; border-radius:4px; background:var(--primary-soft); color:var(--primary-strong); align-self:flex-start; }
+.badge[data-state=applied] { background:var(--success-soft); color:var(--success); }
+.badge[data-state=returned] { background:var(--danger-soft); color:var(--danger); }
+.actions { display:flex; justify-content:flex-end; align-items:center; flex-wrap:wrap; gap:8px; }
+.editor,.detail { background:var(--surface); padding:20px; margin:0 0 16px; border-radius:var(--radius-sm); }
+.editor fieldset { border:0; padding:0; margin:0; min-width:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.editor legend { padding:0 0 16px; font-weight:700; font-size:15px; }
+.editor label { display:grid; gap:8px; font-size:14px; }
+.editor textarea { width:100%; min-height:80px; padding:12px; font:inherit; border:1px solid var(--line-strong); border-radius:var(--radius-sm); background:var(--card); color:var(--ink); }
+.editor small { color:var(--muted); line-height:1.5; }
+.editor .actions { grid-column:1/-1; }
+.detail { font-size:14px; overflow-wrap:anywhere; }
+.detail p { margin:8px 0; }
+.detail summary { cursor:pointer; min-height:44px; padding:12px 0; }
+.detail li { padding:6px 0; }
+@media(hover:hover) and (pointer:fine) { .page .primary:hover:not(:disabled) { background:var(--primary-strong); } .page .secondary:hover:not(:disabled) { background:var(--primary-soft); } }
+@media(max-width:1100px) { .collectionRow { grid-template-columns:minmax(150px,1.3fr) minmax(100px,.65fr) minmax(140px,1fr); } .collectionRow > .actions { grid-column:1/-1; } }
+@media(max-width:700px) {
+ .header { flex-direction:column; gap:12px; }
+ .collectionRow,.noteRow { grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+ .noteRow .identity { grid-column:1/-1; }
+ .noteRow .amount { text-align:left; }
+ .collectionRow .state { grid-column:1/-1; }
+ .actions,.noteRow > .actions { grid-column:1/-1; justify-content:flex-start; }
+ .editor fieldset { grid-template-columns:1fr; }
+ .editor,.detail { padding:16px; }
+}

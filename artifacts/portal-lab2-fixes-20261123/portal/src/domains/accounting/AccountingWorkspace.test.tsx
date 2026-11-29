@@ -7,7 +7,7 @@ import {AccountingWorkspace} from './AccountingWorkspace';
 vi.mock('../settlement/SettlementWorkspace',()=>({SettlementWorkspace:()=>null}));
 vi.mock('../weeklyClose/WeeklyCloseWorkspace',()=>({WeeklyCloseWorkspace:()=>null}));
 vi.mock('../routeRif/RifCatalog',()=>({RifCatalog:()=>null}));
-vi.mock('../invoiceRif/InvoiceRifWorkspace',()=>({InvoiceRifWorkspace:()=> <input aria-label="Pending invoice" defaultValue=""/>}));
+vi.mock('../weeklyInvoicing/CompanyBillingInventory',()=>({CompanyBillingInventory:()=> <input aria-label="Pending invoice" defaultValue=""/>}));
 it('keeps invoice work mounted when moving between accounting sections',()=>{render(<AccountingWorkspace/>);go('invoices');const input=screen.getByLabelText('Pending invoice');fireEvent.change(input,{target:{value:'pending'}});go('collections');go('invoices');expect((screen.getByLabelText('Pending invoice') as HTMLInputElement).value).toBe('pending');});
 
 afterEach(cleanup);

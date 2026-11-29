@@ -28,8 +28,8 @@ export function portalNavigation(role:PortalRole,{catalog,supply=false,loads=fal
    // Gerencia resolves weekly close locks (count differences, late operations).
    ...(base==='/gerencia'?[{id:'closing',label:'Cierre semanal',href:`${base}/cierre`,icon:'closing'}]:[]),
    {id:'assignments',label:'Asignaciones',href:`${base}#assignments`,icon:'assignments'},
-   // Owner 2026-11-28: Gerencia and Subgerencia view and create in Inventario facturación too.
-   {id:'billing-inventory',label:'Inventario facturación',href:`${base}/inventario-facturacion`,icon:'invoice'},
+   // Owner 2026-11-28: Gerencia and Subgerencia view and create in Inventario de facturación too.
+   {id:'billing-inventory',label:'Inventario de facturación',href:`${base}/inventario-facturacion`,icon:'invoice'},
   ]},
  ];
  switch(role){
@@ -46,9 +46,7 @@ export function portalNavigation(role:PortalRole,{catalog,supply=false,loads=fal
    {label:'Facturación',items:[
     {id:'pedimentos',label:'Pedimentos',href:'/contabilidad/pedimentos',icon:'purchasing'},
     {id:'rif',label:'RIF por ruta',href:'/contabilidad#rif',icon:'routes'},
-    {id:'weekly-invoicing',label:'Facturación semanal',href:'/contabilidad/facturacion-semanal',icon:'invoice'},
-    {id:'billing-inventory',label:'Inventario facturación',href:'/contabilidad/inventario-facturacion',icon:'invoice'},
-    {id:'invoices',label:'Facturas borrador',href:'/contabilidad#invoices',icon:'invoice'},
+    {id:'billing-inventory',label:'Inventario de facturación',href:'/contabilidad/inventario-facturacion',icon:'invoice'},
     {id:'discount',label:'Descuento Mercado Libre',href:'/contabilidad#discount',icon:'percent'},
    ]},
    {label:'Catálogos',items:[

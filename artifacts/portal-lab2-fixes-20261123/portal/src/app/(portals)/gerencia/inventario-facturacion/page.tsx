@@ -1,3 +1,3 @@
 import {PortalGuard} from "@/auth/PortalGuard";
-import {BillingInventory} from "@/domains/weeklyInvoicing/BillingInventory";
-export default function Page(){return <PortalGuard role="management"><BillingInventory/></PortalGuard>;}
+import {CompanyBillingInventory} from "@/domains/weeklyInvoicing/CompanyBillingInventory";
+export default function Page(){return <PortalGuard role="management"><CompanyBillingInventory/></PortalGuard>;}

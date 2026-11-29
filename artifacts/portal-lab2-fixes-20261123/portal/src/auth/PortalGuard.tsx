@@ -22,9 +22,11 @@ export const PortalSessionContext = createContext<ReturnType<typeof usePortalSes
 export function PortalGuard({
   role,
   children,
+  hideCompanySelector = false,
 }: {
   role: PortalRole;
   children?: ReactNode;
+  hideCompanySelector?: boolean;
 }) {
   const router = useRouter();
   const state = usePortalSession();
@@ -95,14 +97,14 @@ export function PortalGuard({
   // Cargas is a menu preference while the functional scope of the module is being defined.
   const showLoads = role === "warehouse_view" && canOpenWarehouseLoads(warehouseInventory.bodegas,session.accesses);
   return (
-    <AppShell portalLabel={role === "seller" && isCombinedSeller(session) ? "Vendedor" : role === "warehouse_view" ? "Almacén" : portalRoles[role].label} companyName={role === "seller" || role === "warehouse_view" ? "" : session.activeAccess.companyName} userName={session.name}
+    <AppShell portalLabel={role === "seller" && isCombinedSeller(session) ? "Vendedor" : role === "warehouse_view" ? "Almacén" : portalRoles[role].label} companyName={role === "seller" || role === "warehouse_view" || hideCompanySelector ? "" : session.activeAccess.companyName} userName={session.name}
       fallbackBrand={role === "warehouse_view" ? "Vafri" : undefined}
       navigation={portalNavigation(role, {catalog, supply: role === "seller" && isCombinedSeller(session), loads: showLoads, warehouses: warehouseInventory.bodegas?.map(b=>b.warehouse)})} working={working || operationPending} navigationBlocked={operationPending} error={error} onLogout={() => void logout()}>
       <SessionExpiryNotice {...keeper} />
       <Fragment
         key={`${session.identityId}:${session.activeAccess.id}:${session.activeAccess.companyId}`}
       >
-        {isShellUnified(session.activeAccess) && (
+        {!hideCompanySelector && isShellUnified(session.activeAccess) && (
           <div className={styles.shellTabs}>
             <CompanyTabs disabled={operationPending} companies={session.activeAccess.companies!} selected={session.activeAccess.companyId}
               onSelect={(id) => { if (!operationPending) selectCompany(session.activeAccess!.id, id); }} />

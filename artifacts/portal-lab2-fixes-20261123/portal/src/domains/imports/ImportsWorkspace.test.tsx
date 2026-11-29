@@ -1,6 +1,6 @@
 import React from 'react';
 import {afterEach,beforeEach,describe,it,expect,vi} from 'vitest';
-import {render,screen,fireEvent,cleanup,waitFor} from '@testing-library/react';
+import {render,screen,fireEvent,cleanup} from '@testing-library/react';
 import {ImportsWorkspace} from './ImportsWorkspace';
 import type {PortalSession} from '@/auth/portal-api';
 const state=vi.hoisted(()=>({session:null as PortalSession|null,loading:false,error:''}));
@@ -48,10 +48,11 @@ describe('Pedimentos workspace',()=>{
   expect(screen.queryByText('Embarque de prueba')).toBeNull();
   expect(screen.getByText('Acceso a Pedimentos')).toBeTruthy();
  });
- it('company change discards old detail while the new scope is loading',async()=>{
-  render(<ImportsWorkspace/>);await screen.findByText('Embarque de prueba');
-  vi.mocked(fetch).mockImplementation(()=>new Promise(()=>{}));
-  fireEvent.change(screen.getByLabelText('Empresa'),{target:{value:'4'}});
-  await waitFor(()=>expect(screen.queryByText('Embarque de prueba')).toBeNull());
+ it('has no company picker and fails closed when the importer is unauthorized',async()=>{
+  vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({code:'forbidden'}),{status:403}));
+  render(<ImportsWorkspace/>);await screen.findByRole('alert');
+  expect(screen.queryByLabelText('Empresa')).toBeNull();
+  expect(screen.queryByText('Embarque de prueba')).toBeNull();
+  expect(fetch).toHaveBeenCalledTimes(1);
  });
 });

@@ -3,7 +3,7 @@ import {useCallback,useContext,useEffect,useRef,useState} from 'react';
 import {PortalScopeContext} from '@/auth/PortalGuard';
 import {parsePortalSession,type PortalScope} from '@/auth/portal-api';
 import {mxDateTime} from '@/lib/mx-datetime';
-import styles from '../fiscal/FiscalAssignment.module.css';
+import styles from './SettlementWorkspace.module.css';
 import presentation from '../accounting/AccountingWorkspace.module.css';
 type Role='accounting'|'management'|'submanagement';
 type Action='validate'|'apply'|'return';
@@ -27,6 +27,45 @@ const same=(a:PortalScope,b:PortalScope|undefined)=>!!b&&a.identityId===b.identi
 const messages:Record<string,string>={scope_mismatch:'Tu acceso cambió. Ingresa nuevamente.',forbidden:'Este acceso no permite la acción.',unauthenticated:'Tu sesión venció. Ingresa nuevamente.',invalid_request:'Revisa el motivo y la evidencia de validación.',not_found:'El cobro ya no está disponible en este acceso.',stale_revision:'El cobro cambió. Actualiza antes de continuar.',invalid_state:'La acción no corresponde al estado actual del cobro.',operation_conflict:'La operación ya se recibió con otros datos.'};
 class RequestError extends Error {constructor(message:string,public definitive=false){super(message);}}
 async function checked(response:Response){if(!response.ok){let code='';try{code=(await response.json()).code;}catch{}throw new RequestError(messages[code]??'No se pudo confirmar la operación. Reintenta la misma acción o consulta el estado.',response.status>=400&&response.status<500);}return response.json();}
+function CollectionRow({c,data,role,disabled,onAction}:{c:Collection;data:Workspace;role:Role;disabled:boolean;onAction:(c:Collection,a:Action,f:HTMLFormElement)=>void}) {
+ const [selected,setSelected]=useState<Action|null>(null);
+ const [detail,setDetail]=useState(false);
+ const labels:Record<Action,string>={validate:'Validar cobro',apply:'Aplicar cobro',return:'Devolver cobro'};
+ return <li className={styles.item}>
+  <div className={styles.collectionRow}>
+   <div className={styles.identity}><strong>{c.customerName}</strong><span>{c.orderName} · {c.sellerName}</span></div>
+   <div className={styles.amount}><small>Importe</small><strong>{money(c.amountCents)}</strong><span>{c.method==='cash'?'Efectivo':'Transferencia'}</span></div>
+   <div className={styles.state}><span className={styles.badge} data-state={c.state}>{states[c.state]}</span><small>{c.delivered?'Entregado':'Entrega pendiente'}</small></div>
+   <div className={styles.actions}>
+    {role==='accounting'&&(c.state==='pending'||c.state==='validated')&&(c.state==='pending'?['validate','return'] as Action[]:['apply','return'] as Action[]).map(a=><button type="button" key={a} disabled={disabled} aria-expanded={selected===a} className={a==='return'?styles.secondary:styles.primary} onClick={()=>setSelected(selected===a?null:a)}>{labels[a]}</button>)}
+    <button type="button" className={styles.secondary} aria-expanded={detail} onClick={()=>setDetail(!detail)}>{detail?'Ocultar detalle':'Ver detalle'}</button>
+   </div>
+  </div>
+  {selected&&<form className={styles.editor} onSubmit={e=>{e.preventDefault();onAction(c,selected,e.currentTarget);}}><fieldset disabled={disabled}>
+   <legend>{labels[selected]} · {c.orderName}</legend>
+   <label>Motivo {c.id}<textarea name="reason" required maxLength={2000}/></label>
+   {selected==='validate'&&<label>Evidencia de validación {c.id}<textarea aria-label={`Evidencia de validación ${c.id}`} name="validationEvidence" required maxLength={2000}/><small>{c.method==='cash'?'Referencia de recepción de efectivo o corte documentado.':'Referencia de comprobación de la transferencia.'}</small></label>}
+   <div className={styles.actions}><button type="button" className={styles.secondary} onClick={()=>setSelected(null)}>Cancelar</button><button type="submit" className={styles.primary}>Confirmar {selected==='validate'?'validación':selected==='apply'?'aplicación':'devolución'}</button></div>
+  </fieldset></form>}
+  {detail&&<div className={styles.detail}>
+   <p>Cobro {c.id} · Revisión {c.revision}</p>
+   {c.delivered&&c.state==='returned'&&<p>Excepción: cobro devuelto después de entregar; requiere corrección.</p>}
+   {c.reference&&<p>Referencia: {c.reference}</p>}{c.validationEvidence&&<p>Validación: {c.validationEvidence}</p>}{c.reason&&<p>Motivo: {c.reason}</p>}
+   {c.proofAvailable&&<a href={`/settlement/collections/${encodeURIComponent(c.id)}/proof?${new URLSearchParams({identityId:data.scope.identityId,accessId:data.scope.accessId,companyId:data.scope.companyId})}`} target="_blank" rel="noopener noreferrer">Ver comprobante protegido</a>}
+   <details><summary>Historial ({c.events.length})</summary><ol>{c.events.map((e,i)=><li key={i}>{actions[e.action]??e.action} · {e.actor} · {mxDateTime(e.at)} · {e.reason}</li>)}</ol></details>
+  </div>}
+ </li>;
+}
+function NoteRow({note:n}: {note:Workspace['notes'][number]}) {
+ const [detail,setDetail]=useState(false);
+ return <li className={styles.item}><div className={styles.noteRow}>
+  <div className={styles.identity}><strong>{n.customerName}</strong><span>{n.orderName}</span><span>{deliveryStates[n.deliveryState]??n.deliveryState}</span></div>
+  <div className={styles.amount}><small>Importe original</small><span>{money(n.totalCents)}</span></div>
+  <div className={styles.amount}><small>Aplicado</small><span>{money(n.appliedCents)}</span></div>
+  <div className={styles.amount}><small>Saldo pendiente</small><strong>{money(n.balanceCents)}</strong></div>
+  <div className={styles.actions}><button type="button" aria-expanded={detail} className={styles.secondary} onClick={()=>setDetail(!detail)}>{detail?'Ocultar detalle':'Ver detalle'}</button></div>
+ </div>{detail&&<div className={styles.detail}><strong>{n.orderName}</strong><p>{deliveryStates[n.deliveryState]??n.deliveryState}</p></div>}</li>;
+}
 export function SettlementWorkspace({role,view='all'}:{role:Role;view?:'all'|'collections'|'notes'}) {
  const scope=useContext(PortalScopeContext);
  const identityId=scope?.identityId,accessId=scope?.accessId,companyId=scope?.companyId;
@@ -73,21 +112,18 @@ export function SettlementWorkspace({role,view='all'}:{role:Role;view?:'all'|'co
   if(!reason||(action==='validate'&&!validationEvidence)){setError('Documenta el motivo y la evidencia de validación antes de validar.');return;}
   void send({path:`/settlement/collections/${encodeURIComponent(c.id)}/${action}`,body:{operationId:crypto.randomUUID(),expectedScope:scope,expectedRevision:c.revision,reason,...(action==='validate'?{validationEvidence}:{})}});
  }
- return <section className={styles.page} aria-label="Cobros y notas comerciales"><h2>{view==='notes'?'Notas comerciales':view==='collections'?'Cobros registrados':'Cobros y notas comerciales'}</h2><p>Notas operativas, no facturas ni asientos contables. Registrar permite entregar; Facturación valida y aplica después. Sólo aplicar reduce el saldo de la nota comercial.</p>
-  <button type="button" disabled={busy||!online} onClick={()=>void reload()}>Actualizar cobros</button>
+ return <section className={styles.page} aria-label="Cobros y notas comerciales">
+  <header className={styles.header}><div><h2>{view==='notes'?'Notas comerciales':view==='collections'?'Cobros registrados':'Cobros y notas comerciales'}</h2><p>Consulta los saldos y revisa cada cobro antes de aplicarlo.</p></div><button type="button" className={styles.secondary} disabled={busy||!online} onClick={()=>void reload()}>{view==='notes'?'Actualizar notas':'Actualizar cobros'}</button></header>
+  <details className={styles.guide}><summary>Cómo se aplican los cobros</summary><p>Notas operativas, no facturas ni asientos contables. Registrar permite entregar; Facturación valida y aplica después. Sólo aplicar reduce el saldo de la nota comercial.</p></details>
   {!online&&<p role="status">Sin conexión. Las acciones requieren conexión; no se guardan en una cola local.</p>}{error&&<p role="alert">{error}</p>}
   {pending&&same(pending.body.expectedScope,scope)&&<p role="status">Hay una acción sin confirmación. El reintento conserva los mismos datos y evita duplicados. <button disabled={busy||!online} onClick={()=>void send(pending)}>Reintentar acción pendiente</button></p>}
   {!data&&!error&&<p role="status">Consultando cobros…</p>}
-  {data&&<><p><strong>{data.companyName}</strong> · {role==='accounting'?'Facturación':'Consulta'}</p>
-   <div className={view!=='all'?presentation.counts:undefined}>{data.counts&&Object.entries(data.counts).map(([name,count])=><p key={name}>{name==='collections'?'Cobros':'Notas'}: {count.total} · límite {count.limit}{count.truncated?' · Consulta parcial; solicita el detalle en Odoo.':''}</p>)}</div>
+  {data&&<><div className={styles.meta}><span><strong>{data.companyName}</strong> · {role==='accounting'?'Facturación':'Consulta'}</span>
+   {data.counts&&Object.entries(data.counts).filter(([name])=>view==='all'||name===(view==='notes'?'notes':'collections')).map(([name,count])=><span key={name}>{count.total} {name==='collections'?'cobros':'notas'}{count.truncated?` · Consulta parcial (límite ${count.limit}); solicita el detalle en Odoo.`:''}</span>)}</div>
    <div hidden={view==='collections'}>{view==='all'&&<h3>Notas comerciales</h3>}{!data.notes.length&&<p className={presentation.empty}>No hay notas comerciales para este acceso. Aquí aparecerán los importes y saldos de las ventas registradas.</p>}
-   {data.notes.map(n=><article className={styles.card} key={n.id}><h4>{n.orderName} · {n.customerName}</h4><p>Importe original: {money(n.totalCents)} · Aplicado: {money(n.appliedCents)} · Saldo pendiente: {money(n.balanceCents)}</p><p>{deliveryStates[n.deliveryState]??n.deliveryState}</p></article>)}
+    <ul className={styles.list} aria-label="Notas comerciales">{data.notes.map(n=><NoteRow key={n.id} note={n}/>)}</ul>
    </div><div hidden={view==='notes'}>{view==='all'&&<h3>Cobros registrados</h3>}{!data.collections.length&&<p className={presentation.empty}>No hay cobros para este acceso. Los cobros registrados por los vendedores aparecerán aquí para su revisión.</p>}
-   {data.collections.map(c=><article className={styles.card} key={c.id}><h3>{c.customerName}</h3><p>{c.orderName} · {c.sellerName} · Cobro {c.id} · Revisión {c.revision}</p><p><strong>{states[c.state]}</strong> · Registrado: {money(c.amountCents)} · {c.method==='cash'?'Efectivo':'Transferencia'}</p><p>{c.delivered?'Entregado':'Entrega pendiente'}{c.delivered&&c.state==='returned'?' · Excepción: cobro devuelto después de entregar; requiere corrección.':''}</p>{c.reference&&<p>Referencia: {c.reference}</p>}{c.validationEvidence&&<p>Validación: {c.validationEvidence}</p>}{c.reason&&<p>Motivo: {c.reason}</p>}
-    {c.proofAvailable&&<a href={`/settlement/collections/${encodeURIComponent(c.id)}/proof?${new URLSearchParams({identityId:data.scope.identityId,accessId:data.scope.accessId,companyId:data.scope.companyId})}`} target="_blank" rel="noopener noreferrer">Ver comprobante protegido</a>}
-    {role==='accounting'&&(c.state==='pending'||c.state==='validated')&&<form onSubmit={e=>e.preventDefault()}><fieldset disabled={busy||!online||!!pending}><label>Motivo {c.id}<textarea name="reason" required maxLength={2000}/></label>{c.state==='pending'&&<label>Evidencia de validación {c.id}<textarea aria-label={`Evidencia de validación ${c.id}`} name="validationEvidence" maxLength={2000}/><span>{c.method==='cash'?'Referencia de recepción de efectivo o corte documentado.':'Referencia de comprobación de la transferencia.'}</span></label>}{(c.state==='pending'?['validate','return']:['apply','return']).map(a=><button type="button" key={a} onClick={e=>{if(e.currentTarget.form)act(c,a as Action,e.currentTarget.form);}}>{a==='validate'?'Validar cobro':a==='apply'?'Aplicar cobro':'Devolver cobro'}</button>)}</fieldset></form>}
-    <details><summary>Historial ({c.events.length})</summary><ol>{c.events.map((e,i)=><li key={i}>{actions[e.action]??e.action} · {e.actor} · {mxDateTime(e.at)} · {e.reason}</li>)}</ol></details>
-   </article>)}
-  </div></>}
+    <ul className={styles.list} aria-label="Cobros registrados">{data.collections.map(c=><CollectionRow key={`${c.id}:${c.revision}`} c={c} data={data} role={role} disabled={busy||!online||!!pending} onAction={act}/>)}</ul>
+   </div></>}
  </section>;
 }

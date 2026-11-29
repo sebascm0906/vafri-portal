@@ -4,7 +4,7 @@ import Link from 'next/link';
 import {usePortalSession} from '@/auth/use-portal-session';
 import {PortalWorkspaceContext} from '@/auth/portal-workspace-context';
 import type {PortalSession} from '@/auth/portal-api';
-import {ImportClient,ImportError,canUseImports,errorText} from './client';
+import {ImportClient,ImportError,canUseImports,errorText,resolveImportScope} from './client';
 import type {Action,Detail,Workspace} from './contract';
 import {ImportCase,stateName} from './ImportCase';
 import s from './Imports.module.css';
@@ -19,13 +19,15 @@ function SessionWorkspace({session,error,embedded=false,setPending}:{session:Por
 }
 function CompanyWorkspace({session,embedded=false,setPending}:{session:PortalSession;embedded?:boolean;setPending?:(pending:boolean)=>void}){
  const access=session.activeAccess!;
- const companies=access.companies?.length?access.companies:access.companyId?[{id:access.companyId,name:access.companyName}]:[];
- const [companyId,setCompanyId]=useState(access.companyId||'');
+ const [companyId,setCompanyId]=useState(''),[scopeError,setScopeError]=useState('');
+ useEffect(()=>{const controller=new AbortController();resolveImportScope(session,controller.signal).then(scope=>{if(!controller.signal.aborted)setCompanyId(scope.companyId);}).catch(error=>{if(!controller.signal.aborted)setScopeError(errorText(error));});return()=>controller.abort();},[session,access.id,access.role]);
  const [locked,setLocked]=useState(false);
  const lock=useCallback((value:boolean)=>{setLocked(value);setPending?.(value);},[setPending]);
  return <main className={`${s.page} ${embedded?s.embedded:''}`}><header className={s.header}><div><p className={s.eyebrow}>Importaciones</p><h1>Pedimentos</h1><p>Expedientes, evidencia y doble captura</p></div>{!embedded&&<div className={s.headerActions}><Link href="/vafri" onClick={e=>{if(locked)e.preventDefault();}}>Menú VAFRI</Link><Link href="/" onClick={e=>{if(locked)e.preventDefault();}}>Cambiar acceso</Link></div>}</header>
- {!embedded&&<div className={s.companyBar}><label>Empresa<select value={companyId} disabled={locked} onChange={e=>setCompanyId(e.target.value)}><option value="" disabled>Selecciona una empresa</option>{companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><p>El servidor valida la empresa importadora y tus permisos. Este módulo no registra entradas de inventario.</p></div>}
- {companyId&&companies.some(c=>c.id===companyId)&&<Connected key={companyId} session={session} companyId={companyId} setLocked={lock}/>}
+ {scopeError&&<p role="alert">{scopeError}</p>}
+ {!companyId&&!scopeError&&<p role="status">Verificando acceso a Pedimentos…</p>}
+ {companyId&&<Connected key={companyId} session={session} companyId={companyId} setLocked={lock}/>}
+
  </main>;
 }
 function Connected({session,companyId,setLocked}:{session:PortalSession;companyId:string;setLocked:(value:boolean)=>void}){
@@ -54,6 +56,6 @@ function Connected({session,companyId,setLocked}:{session:PortalSession;companyI
  <nav aria-label="Expedientes de importación">{workspace.cases.map(c=><button key={c.id} className={detail?.case.id===c.id?s.selectedCase:s.caseButton} onClick={()=>void open(c.id)}><strong>{c.name}</strong><span>{c.partnerName}</span><small>{stateName(c.state)} · {c.declarationCount} pedimentos</small></button>)}</nav></aside>
  <div className={s.content}>{creating?<form className={s.form} onSubmit={async e=>{e.preventDefault();const f=new FormData(e.currentTarget);await send('create_case',{name:f.get('name'),partnerId,purchaseOrderIds:f.getAll('purchaseOrderIds')});}}><p className={s.eyebrow}>Nuevo expediente</p><h2>Organiza un embarque</h2><label>Nombre o referencia<input name="name" required/></label><label>Proveedor<select required value={partnerId} onChange={e=>setPartnerId(e.target.value)}><option value="">Selecciona proveedor</option>{workspace.options.partners.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label><fieldset><legend>Órdenes de compra del proveedor</legend>{workspace.options.purchaseOrders.filter(p=>p.partnerId===partnerId).map(p=><label className={s.check} key={p.id}><input type="checkbox" name="purchaseOrderIds" value={p.id}/>{p.name}</label>)}</fieldset><div className={s.actions}><button type="submit">Crear expediente</button><button type="button" className={s.secondary} onClick={()=>setCreating(false)}>Cancelar</button></div></form>:detail?<ImportCase key={detail.case.id} detail={detail} options={workspace.options} send={send} download={download}/>:<div className={s.empty}><h2>Selecciona un expediente</h2><p>Consulta sus documentos y completa tu captura independiente. La recepción física permanece bloqueada.</p></div>}</div>
  </fieldset></>}
- {workspace&&workspace.importingCompanyId!==companyId&&<p className={s.notice}>Selecciona la empresa importadora configurada para consultar Pedimentos.</p>}
+ {workspace&&workspace.importingCompanyId!==companyId&&<p className={s.notice}>No se pudo validar la empresa importadora de Pedimentos. Vuelve a ingresar.</p>}
  </>;
 }
