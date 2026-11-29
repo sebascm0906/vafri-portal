@@ -9,9 +9,11 @@ import {VendorRequests,stateLabel} from './VendorRequests';
 import {WarehouseReservations} from './WarehouseReservations';
 import styles from '../supply/Supply.module.css';
 import req from './Requests.module.css';
-export type Command=(action:string,payload:Record<string,unknown>)=>Promise<void>;
+export type Command=(action:string,payload:Record<string,unknown>)=>Promise<Reservation|null>;
 export function ReservationWorkspace({scope,legacy,onAccessDenied,companyTabs}:{scope:ReservationScope;legacy?:ReactNode;onAccessDenied?:()=>void;companyTabs?:ReactNode}){
- const [workspace,setWorkspace]=useState<Workspace|null>(null),[rows,setRows]=useState<Reservation[]>([]),[cursor,setCursor]=useState<number|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(true),[denied,setDenied]=useState(false),[pending,setPending]=useState<Attempt|null>(null),[reload,setReload]=useState(0);
+ const [workspace,setWorkspace]=useState<Workspace|null>(null),[rows,setRows]=useState<Reservation[]>([]),[cursor,setCursor]=useState<number|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(true),[denied,setDenied]=useState(false),[pending,setPending]=useState<Attempt|null>(null),[reload,setReload]=useState(0),[deskReload,setDeskReload]=useState(0);
+ // Almacén lists refresh on their own counter: reloading the workspace would unmount the open request.
+ const refresh=()=>scope.role==='warehouse'?setDeskReload(n=>n+1):setReload(n=>n+1);
  const flights=useRef(new ScopeFlight()),working=useRef(false),mounted=useRef(true);
  // Expiry is excluded: the sliding session must not reset the list. Global session expiry unmounts this view.
  const authority=JSON.stringify([{...scope,expiresAt:0},scope.csrfToken]);
@@ -24,25 +26,29 @@ export function ReservationWorkspace({scope,legacy,onAccessDenied,companyTabs}:{
   void(async()=>{try{
    setPending(readAttempt(localStorage,scope));
    const w=parseWorkspace(await reservationRequest(scope,prefix+'workspace',undefined,ticket.signal),scope);if(!ticket.current())return;setWorkspace(w);
-   if(w.enabled){const result=parseRequests(await reservationRequest(scope,prefix+'requests',undefined,ticket.signal),scope);if(ticket.current()){setRows(result.items);setCursor(result.nextCursor);}}
+   // Almacén loads each view (Recibidas, En preparación…) itself; the seller sees all of their requests.
+   if(w.enabled&&scope.role==='seller'){const result=parseRequests(await reservationRequest(scope,prefix+'requests',undefined,ticket.signal),scope);if(ticket.current()){setRows(result.items);setCursor(result.nextCursor);}}
   }catch(e){if(ticket.current()){if(e instanceof ReservationAccessError){ticket.deny();setDenied(true);setWorkspace(null);setRows([]);}else setError(e instanceof Error?e.message:'No se pudo consultar.');}}
   finally{clearTimeout(timer);if(ticket.current())setBusy(false);}})();
   return()=>{active=false;clearTimeout(timer);flights.current.close();};
  },[authority,reload]);
  async function command(action:string,payload:Record<string,unknown>){
-  if(working.current||denied)return;working.current=true;setBusy(true);setError('');const ticket=flights.current.begin(authority);
+  if(working.current||denied)return null;let done:Reservation|null=null;working.current=true;setBusy(true);setError('');const ticket=flights.current.begin(authority);
   try{await serializedAttempt(scope,async()=>{
    const a=prepareAttempt(localStorage,scope,action,payload);if(mounted.current&&ticket.current())setPending(a);
    try{
     const r=parseRequest(await reservationRequest(scope,action,a.body,ticket.signal),scope);
     if(r.requestId.toLowerCase()!==String(a.body.requestId).toLowerCase()||(scope.role==='warehouse'&&(r.assignmentId!==a.body.assignmentId||!r.fractions.some(f=>f.linkId===a.body.linkId))))throw Error('El resultado no corresponde al folio.');
-    recordReceipt(localStorage,scope,a.id,r);
-    if(ticket.current()&&mounted.current){setPending(readAttempt(localStorage,scope));setReload(n=>n+1);}
+    recordReceipt(localStorage,scope,a.id,r);done=r;
+    // Almacén sees the result on the request screen itself: a confirmed receipt needs no extra «Continuar».
+    if(scope.role==='warehouse')archiveResolved(localStorage,scope,a.id);
+    if(ticket.current()&&mounted.current){setPending(readAttempt(localStorage,scope));refresh();}
    }catch(e){if(e instanceof ReservationRequestError&&e.code==='idempotency_conflict')recordConflict(localStorage,scope,a.id);else if(e instanceof ReservationRequestError&&!e.uncertain)recordRejection(localStorage,scope,a.id,e.code);throw e;}
   });}catch(e){if(ticket.current()&&mounted.current){
    if(e instanceof ReservationAccessError){ticket.deny();setDenied(true);setRows([]);setWorkspace(null);}
    else{setError(e instanceof Error?e.message:'No se confirmó el resultado.');try{setPending(readAttempt(localStorage,scope));}catch{setDenied(true);}}
   }}finally{working.current=false;if(mounted.current)setBusy(false);}
+  return done;
  }
  async function recover(){
   if(!pending||pending.conflictCode||working.current||denied)return;
@@ -52,10 +58,10 @@ export function ReservationWorkspace({scope,legacy,onAccessDenied,companyTabs}:{
    const head=readAttempt(localStorage,scope);if(!head||head.id!==expected.id||head.status==='pending')throw Error('El intento guardado cambió. Actualiza la consulta.');
    const w=parseWorkspace(await reservationRequest(scope,prefix+'workspace',undefined,ticket.signal),scope);
    if(!w.enabled)throw Error('El flujo está deshabilitado. Conservamos el resultado; revisa tu acceso antes de continuar.');
-   const result=parseRequests(await reservationRequest(scope,prefix+'requests',undefined,ticket.signal),scope);
+   const result=scope.role==='seller'?parseRequests(await reservationRequest(scope,'requests',undefined,ticket.signal),scope):null;
    if(!ticket.current()||!mounted.current)return;
    archiveResolved(localStorage,scope,head.id);
-   setWorkspace(w);setRows(result.items);setCursor(result.nextCursor);setPending(null);
+   setWorkspace(w);if(result){setRows(result.items);setCursor(result.nextCursor);}else refresh();setPending(null);
   });}catch(e){if(ticket.current()&&mounted.current){
    if(e instanceof ReservationAccessError){ticket.deny();setDenied(true);setWorkspace(null);setRows([]);}
    else setError(e instanceof Error?e.message:'No se pudo consultar. Conservamos el resultado anterior.');
@@ -65,7 +71,7 @@ export function ReservationWorkspace({scope,legacy,onAccessDenied,companyTabs}:{
  if(denied)return <main className={styles.page}><h1>Acceso por verificar</h1><p>Tu sesión o permiso cambió. Vuelve al acceso único.</p><Link href="/">Ir al acceso único</Link></main>;
  if(workspace&&!workspace.enabled)return <>{legacy??<p>Este flujo aún no está habilitado.</p>}</>;
  return <main className={`${styles.page} ${req.page}`}><header className={styles.header}><Link href="/">VAFRI · Cambiar acceso</Link>{scope.role==='seller'&&<Link href="/vendedor/minialmacen">Mi minialmacén</Link>}</header>
- <div className={req.pageHead}><div><h1>{scope.role==='seller'?'Solicitar mercancía':'Solicitudes para preparar'}</h1>{workspace?.routeName?<p>{workspace.routeName}</p>:scope.role==='warehouse'&&<p>{companyTabs?'Todas tus bodegas, por empresa':'Tus bodegas autorizadas'}</p>}</div><button type="button" className={req.refresh} disabled={busy} onClick={()=>setReload(n=>n+1)}>{busy?'Actualizando…':'Actualizar'}</button></div>
+ <div className={req.pageHead}><div><h1>{scope.role==='seller'?'Solicitar mercancía':'Solicitudes de mercancía'}</h1>{workspace?.routeName?<p>{workspace.routeName}</p>:scope.role==='warehouse'&&<p>{companyTabs?'Todas tus bodegas, por empresa':'Tus bodegas autorizadas'}</p>}</div><button type="button" className={req.refresh} disabled={busy} onClick={()=>{setError('');refresh();}}>{busy?'Actualizando…':'Actualizar'}</button></div>
  {companyTabs}
  {busy&&<p role="status" className={req.srOnly}>Consultando o guardando…</p>}
  {error&&<p role="alert" className={styles.notice}>{error}</p>}
@@ -79,7 +85,7 @@ export function ReservationWorkspace({scope,legacy,onAccessDenied,companyTabs}:{
   {(()=>{const r=pending.receipt as {folio?:unknown}|undefined;const folio=typeof r?.folio==='string'?r.folio:rows.find(x=>x.requestId===String(pending.body.requestId??''))?.folio;
    return ok&&folio?<p className={req.folioLabel}><strong>Folio {folio}</strong></p>:null;})()}
   <details className={req.folio}><summary>Código interno</summary><code>{pending.id}</code></details></section>;})()}
- {workspace?.enabled&&(scope.role==='seller'?<VendorRequests scope={scope} capabilities={workspace.capabilities} rows={rows} command={command} disabled={busy||!!pending} onDenied={()=>{setDenied(true);setRows([]);}}/>:<WarehouseReservations scope={scope} capabilities={workspace.capabilities} rows={rows} command={command} disabled={busy||!!pending} onDenied={()=>{setDenied(true);setRows([]);}}/>)}
+ {workspace?.enabled&&(scope.role==='seller'?<VendorRequests scope={scope} capabilities={workspace.capabilities} rows={rows} command={command} disabled={busy||!!pending} onDenied={()=>{setDenied(true);setRows([]);}}/>:<WarehouseReservations scope={scope} capabilities={workspace.capabilities} reloadKey={deskReload} command={command} disabled={busy||!!pending} onDenied={()=>{setDenied(true);setRows([]);}}/>)}
  {legacy&&<details className={req.folio} style={{marginTop:24}}><summary>Consultar y recuperar folios anteriores</summary>{legacy}</details>}
  {cursor!==null&&<button type="button" className={req.quiet} disabled={busy} onClick={()=>void more()}>Ver más solicitudes</button>}
  </main>;

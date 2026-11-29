@@ -2,7 +2,7 @@ import {scopeKey,type ReservationScope} from './contract';
 type Store=Pick<Storage,'getItem'|'setItem'>;
 export type Attempt={version:2;scope:string;id:string;action:string;body:Record<string,unknown>;status:'pending'|'confirmed'|'rejected';receipt?:unknown;conflictCode?:'idempotency_conflict'};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-const actions=['requests','cancel','warehouse/start','warehouse/draft','warehouse/confirm'];
+const actions=['requests','cancel','warehouse/start','warehouse/draft','warehouse/confirm','warehouse/finish'];
 function key(scope:ReservationScope){return 'vafri:supply-reservations:2:'+scopeKey(scope);}
 function safe(value:unknown):void{
  if(value===null||typeof value==='string'||typeof value==='boolean')return;

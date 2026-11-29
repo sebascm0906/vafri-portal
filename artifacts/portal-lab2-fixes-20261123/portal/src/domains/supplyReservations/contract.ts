@@ -16,14 +16,14 @@ export function scopeKey(scope:ReservationScope){
  assertScope(scope);
  return JSON.stringify(scope.role==='seller'?['seller',scope.identityId,scope.assignmentId,[...scope.companyIds].sort((a,b)=>a-b)]:['warehouse',scope.identityId,scope.companyId,scope.accessId]);
 }
-export type Product={id:number;name:string;code:string;uom:string;rounding:number;companyId:number};
+export type Product={id:number;name:string;code:string;uom:string;rounding:number;companyId:number;/** Almacén only: free stock in that warehouse. */available?:number};
 export type Customer={id:number;name:string;companyIds:number[]};
 export type ReservationLine={productId:number;quantity:number;productName:string;productCode:string;uomId:number;uom:string;rounding:number;companyId?:number;linkId?:number;reason?:string};
-export type Fraction={linkId:number;companyId:number;warehouseId:number;physicalWarehouseId:number;warehouseName:string;physicalWarehouseName:string;state:'reserved'|'preparing'|'confirmed'|'released'|'cancelled';revision:number;originalLines:ReservationLine[];draftLines:ReservationLine[];finalLines:ReservationLine[]|null;pickingId:number|null;authority:'warehouse_confirmation'|null;canStart:boolean;canDraft:boolean;canConfirm:boolean;blockingReason:string|null;destination:{id:number;name:string;usage:string}|null};
+export type Fraction={linkId:number;companyId:number;warehouseId:number;physicalWarehouseId:number;warehouseName:string;physicalWarehouseName:string;state:'reserved'|'preparing'|'confirmed'|'released'|'cancelled';revision:number;originalLines:ReservationLine[];draftLines:ReservationLine[];finalLines:ReservationLine[]|null;pickingId:number|null;authority:'warehouse_confirmation'|null;canStart:boolean;canDraft:boolean;canConfirm:boolean;blockingReason:string|null;destination:{id:number;name:string;usage:string}|null;/** Almacén, open fractions: «Disponible» per product id (free stock + this fraction's reservation). */availability?:Record<string,number>|null;updatedAt?:string};
 /** Parcel carriers (owner 2026-11-28). */
 export type Carrier='paquete_express'|'tres_guerras';
 export const CARRIERS:Record<Carrier,string>={paquete_express:'Paquete Express',tres_guerras:'Tres Guerras'};
-export type Reservation={requestId:string;folio?:string;identityId:number;assignmentId:number;routeId:number;routeName:string;purpose:'resupply'|'customer';customerId:number|null;customerName:string|null;fulfillment:'truck'|'parcel';carrier?:Carrier|null;state:'reserved'|'preparing'|'completed'|'cancelled'|'released';revision:number;canCancel:boolean;createdAt:string;originalLines:ReservationLine[];fractions:Fraction[]};
+export type Reservation={requestId:string;folio?:string;identityId:number;sellerName?:string;assignmentId:number;routeId:number;routeName:string;purpose:'resupply'|'customer';customerId:number|null;customerName:string|null;fulfillment:'truck'|'parcel';carrier?:Carrier|null;state:'reserved'|'preparing'|'completed'|'cancelled'|'released';revision:number;canCancel:boolean;createdAt:string;originalLines:ReservationLine[];fractions:Fraction[]};
 export type Workspace={enabled:boolean;capabilities:string[];routeName?:string};
 type Obj=Record<string,unknown>;
 const object=(v:unknown):v is Obj=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -55,7 +55,7 @@ function lines(value:unknown,s:ReservationScope,original:boolean):ReservationLin
  return value as ReservationLine[];
 }
 export function parseRequest(value:unknown,s:ReservationScope):Reservation{
- const v=context(value,s);requireValue((v.folio===undefined||text(v.folio))&&uuid(v.requestId)&&id(v.identityId)&&id(v.assignmentId)&&id(v.routeId)&&text(v.routeName)&&rev(v.revision)&&typeof v.canCancel==='boolean'&&text(v.createdAt)&&Number.isFinite(Date.parse(v.createdAt))&&['reserved','preparing','completed','cancelled','released'].includes(String(v.state)));
+ const v=context(value,s);requireValue((v.folio===undefined||text(v.folio))&&(v.sellerName===undefined||text(v.sellerName))&&uuid(v.requestId)&&id(v.identityId)&&id(v.assignmentId)&&id(v.routeId)&&text(v.routeName)&&rev(v.revision)&&typeof v.canCancel==='boolean'&&text(v.createdAt)&&Number.isFinite(Date.parse(v.createdAt))&&['reserved','preparing','completed','cancelled','released'].includes(String(v.state)));
  if(s.role==='seller')requireValue(v.identityId===s.identityId&&v.assignmentId===s.assignmentId);
  requireValue(v.carrier===undefined||v.carrier===null||(v.fulfillment==='parcel'&&String(v.carrier) in CARRIERS));
  requireValue(v.purpose==='resupply'?(v.customerId===null&&v.customerName===null&&v.fulfillment==='truck'):(v.purpose==='customer'&&id(v.customerId)&&text(v.customerName)&&['truck','parcel'].includes(String(v.fulfillment))));
@@ -64,6 +64,8 @@ export function parseRequest(value:unknown,s:ReservationScope):Reservation{
   const orig=lines(f.originalLines,s,true);const draft=lines(f.draftLines,s,false);requireValue(orig.every(l=>l.linkId===f.linkId&&l.companyId===f.companyId)&&orig.every(l=>draft.some(d=>d.productId===l.productId)));
   if(f.finalLines!==null)lines(f.finalLines,s,false);
   requireValue(typeof f.canStart==='boolean'&&typeof f.canDraft==='boolean'&&typeof f.canConfirm==='boolean'&&(f.blockingReason===null||text(f.blockingReason)));
+  requireValue(f.availability===undefined||f.availability===null||(object(f.availability)&&Object.entries(f.availability).every(([k,q])=>/^[1-9][0-9]*$/.test(k)&&number(q)&&q>=0)));
+  requireValue(f.updatedAt===undefined||(text(f.updatedAt)&&Number.isFinite(Date.parse(f.updatedAt))));
   requireValue(f.destination===null||(object(f.destination)&&id(f.destination.id)&&text(f.destination.name)&&text(f.destination.usage)));
   if(s.role==='seller')requireValue(!f.canStart&&!f.canDraft&&!f.canConfirm);
   if(f.canConfirm)requireValue(f.state==='preparing'&&f.destination!==null&&f.blockingReason===null);
@@ -73,5 +75,14 @@ export function parseRequest(value:unknown,s:ReservationScope):Reservation{
 }
 function page(value:unknown,s:ReservationScope){const v=envelope(value,s);requireValue(Array.isArray(v.items)&&(v.nextCursor===null||id(v.nextCursor)));return {items:v.items,nextCursor:v.nextCursor as number|null};}
 export function parseRequests(value:unknown,s:ReservationScope){const p=page(value,s);const items=p.items.map(x=>parseRequest(x,s));requireValue(new Set(items.map(x=>x.requestId.toLowerCase())).size===items.length);return {...p,items};}
-export function parseProducts(value:unknown,s:ReservationScope){const p=page(value,s);for(const v of p.items)requireValue(object(v)&&id(v.id)&&text(v.name)&&text(v.code)&&text(v.uom)&&number(v.rounding)&&v.rounding>0&&companyAllowed(v.companyId,s));requireValue(new Set(p.items.map(x=>(x as Obj).id)).size===p.items.length);return {...p,items:p.items as Product[]};}
+export function parseProducts(value:unknown,s:ReservationScope){const p=page(value,s);for(const v of p.items)requireValue(object(v)&&id(v.id)&&text(v.name)&&text(v.code)&&text(v.uom)&&number(v.rounding)&&v.rounding>0&&companyAllowed(v.companyId,s)&&(v.available===undefined||(number(v.available)&&v.available>=0)));requireValue(new Set(p.items.map(x=>(x as Obj).id)).size===p.items.length);return {...p,items:p.items as Product[]};}
 export function parseCustomers(value:unknown,s:ReservationScope){const p=page(value,s);requireValue(s.role==='seller');for(const v of p.items)requireValue(object(v)&&id(v.id)&&text(v.name)&&Array.isArray(v.companyIds)&&v.companyIds.length>0&&v.companyIds.every(x=>companyAllowed(x,s)));return {...p,items:p.items as Customer[]};}
+/** Almacén views (owner 2026-11-28). Terminadas keeps only the last `doneDays` days; older ones live in Historial. */
+export type Stage='received'|'preparing'|'done'|'history';
+export const STAGE_STATES:Record<Stage,Fraction['state'][]>={received:['reserved'],preparing:['preparing'],done:['confirmed','released'],history:['reserved','preparing','confirmed','released','cancelled']};
+export type Summary={received:number;preparing:number;done:number;doneDays:number};
+export function parseSummary(value:unknown,s:ReservationScope):Summary{
+ const v=envelope(value,s);const count=(x:unknown)=>Number.isSafeInteger(x)&&Number(x)>=0;
+ requireValue(count(v.received)&&count(v.preparing)&&count(v.done)&&id(v.doneDays));
+ return {received:v.received as number,preparing:v.preparing as number,done:v.done as number,doneDays:v.doneDays as number};
+}
