@@ -31,7 +31,7 @@ const catalog:Record<FeatureRole,Feature[]>={
   feature('Cierre semanal','Liquidar recorridos sin diferencias ni cobros pendientes.','Usa Cierre semanal después de la recepción de Almacén.','/contabilidad'),
   feature('Correcciones fiscales','Solicitar correcciones para operaciones futuras.','Completar su acceso en la navegación y la decisión de Gerencia.'),
   feature('CFDI y complementos','Emitir documentos fiscales y consultar XML/PDF.','Validar datos fiscales, certificados, PAC y pruebas integrales.'),
-  feature('Doble captura de pedimentos','Capturar independientemente de Subgerencia.','Conectar comparación y bloqueo de diferencias; una sola entrada.'),
+  feature('Doble captura de pedimentos','Capturar independientemente de Subgerencia.','Selecciona la empresa importadora autorizada y completa tu captura. La recepción física sigue bloqueada.','/contabilidad/pedimentos'),
   feature('Cartera y rehabilitación','Revisar mora, pagos y recuperación del permiso de venta.','Integrar las reglas de 60/90 días, cheques y pagos parciales.'),
   feature('Depósitos y cierre mensual','Controlar efectivo y conciliar depósitos de fin de mes.','Conectar custodia, depósito y conciliación.'),
   feature('Constancias fiscales','Consultar vigencia y validación documental.','Definir responsables y conectar documentos.')],
@@ -52,7 +52,7 @@ export function PortalFeatures({role}:{role:FeatureRole}){
   <section aria-label={`Funciones de ${portalRoles[role].label}`} className={s.list}>
    {catalog[role].map(f=><details key={f.name} className={s.feature}>
     <summary><span>{f.name}</span><span className={f.href?s.existing:s.pending}>{f.href?'Vista existente':'En preparación'}</span></summary>
-    <div className={s.detail}><p>{f.description}</p><p><strong>{f.href?'Para continuar: ':'Falta: '}</strong>{f.next}</p>{f.href&&<Link href={f.href}>Ir a {portalRoles[role].label}</Link>}</div>
+    <div className={s.detail}><p>{f.description}</p><p><strong>{f.href?'Para continuar: ':'Falta: '}</strong>{f.next}</p>{f.href&&<Link href={f.href}>{f.href==='/contabilidad/pedimentos'?'Abrir Pedimentos':`Ir a ${portalRoles[role].label}`}</Link>}</div>
    </details>)}
   </section>
  </main>;

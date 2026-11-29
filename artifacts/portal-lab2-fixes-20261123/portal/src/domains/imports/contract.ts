@@ -1,0 +1,14 @@
+export type Scope={identityId:string;accessId:string;companyId:string;role:string};
+export type Option={id:string;name:string};
+export type Options={partners:Option[];purchaseOrders:(Option&{partnerId:string})[];products:(Option&{uomId:string})[];uoms:Option[];currencies:Option[]};
+export type Side='sub'|'billing';
+export type Capabilities={createCase:boolean;manageDocuments:boolean;captureSides:Side[];reconcile:boolean;resolveDifference:boolean;receive:false};
+export type Line={productId:string;sourceSku:string;quantity:string;uomId:string;unitPrice:string;amount:string;currencyId:string|null;sourceValues:string};
+export type Document={id:string;declarationId:string;kind:string;filename:string;reference:string;date:string;state:string;own:boolean;downloadUrl:string;lines:Line[]};
+export type Capture={id:string;declarationId:string;side:Side;state:string;own:boolean;actorName:string;previousId:string|null;header:{reference:string;notes:string};lines:Line[]};
+export type CaseSummary={id:string;name:string;state:string;revision:number;partnerId:string;partnerName:string;declarationCount:number};
+export type ImportCase=Omit<CaseSummary,'declarationCount'>&{purchaseOrderIds:string[];policyNotice:string;costPolicyNotice:string;declarations:{id:string;name:string;released:boolean}[];documents:Document[];captures:Capture[];differences:{id:string;declarationId:string;message:string;state:string;resolution:string;evidenceDocumentId:string|null}[];receipts:{id:string;declarationId:string;state:string}[]};
+export type Workspace={scope:Scope;companyName:string;importingCompanyId:string;capabilities:Capabilities;notices:string[];cases:CaseSummary[];options:Options};
+export type Detail={scope:Scope;capabilities:Capabilities;case:ImportCase};
+export type Action='create_case'|'create_declaration'|'save_document'|'update_document'|'submit_document'|'save_capture'|'submit_capture'|'revise_capture'|'reconcile'|'resolve_difference';
+export type Command={operationId:string;companyId:string;expectedRevision:number;action:Action;data:Record<string,unknown>};

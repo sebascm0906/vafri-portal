@@ -113,3 +113,9 @@ it('shows a no-routes message instead of zero counters when the company has no r
  expect(screen.getByText(/MEF no tiene rutas asignadas a tu acceso/)).toBeTruthy();
  expect(screen.queryByRole('heading',{name:'Tu operación asignada'})).toBeNull();
 });
+
+it('offers the restored pedimentos workspace from purchasing without receiving inventory',async()=>{
+ const data=workspace();data.capabilities.push({id:'purchasing',label:'Compras',status:'pending',sectionIds:[]});vi.mocked(fetch).mockResolvedValue({ok:true,json:async()=>data} as Response);mount();await screen.findByRole('heading',{name:'Resumen'});await go('purchasing');
+ expect((await screen.findByRole('link',{name:'Abrir Pedimentos'})).getAttribute('href')).toBe('/gerencia/pedimentos');
+ expect(screen.queryByRole('button',{name:/Recibir inventario/})).toBeNull();
+});

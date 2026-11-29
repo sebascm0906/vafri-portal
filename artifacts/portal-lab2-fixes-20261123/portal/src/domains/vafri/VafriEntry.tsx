@@ -6,9 +6,11 @@ import {portalRoles, type PortalSession} from '@/auth/portal-api';
 import {isVafriEntry} from './entry';
 import s from './VafriEntry.module.css';
 import {BillingConnected} from './BillingConnected';
+import {importsHref} from '@/domains/imports/ImportsPortal';
+import {canUseImports} from '@/domains/imports/client';
 const sections=[
  {id:'clients',title:'Clientes',status:'Consulta existente',description:'Comercializadoras, RIF internos, distribuidores y demás figuras fiscales. La clasificación y el número definitivo de RIF están pendientes de conciliación.'},
- {id:'imports',title:'Pedimentos',status:'En preparación',description:'Registro y seguimiento de pedimentos de importación. El acceso se conectará cuando el módulo esté disponible.'},
+ {id:'imports',title:'Pedimentos',status:'Expedientes y doble captura',description:'Documentos originales, capturas independientes y resolución de diferencias. Recepción física y costeo pendientes.'},
  {id:'inventory',title:'Inventario VAFRI (Internacional)',status:'Pendiente de conexión',description:'Consulta del inventario internacional de VAFRI. Este apartado todavía no tiene una consulta conectada.'},
  {id:'billing-inventory',title:'Inventario Facturación',status:'Conexión pendiente',description:'Inventario Facturación está en preparación. La creación de borradores todavía no está habilitada.'},
  {id:'billing',title:'Facturación',status:'Vista existente',description:'Acceso a la pantalla actual de Facturación con los permisos de tu acceso vigente.'},
@@ -24,6 +26,7 @@ function Menu({session}:{session:PortalSession}) {
   <div className={s.layout}><nav className={s.menu} aria-label="Menú VAFRI">{sections.map(item=><button key={item.id} aria-expanded={selected===item.id} aria-controls="vafri-section" className={selected===item.id?s.selected:undefined} onClick={()=>setSelected(item.id)}>{item.title}</button>)}</nav>
   <section id="vafri-section" className={s.panel} aria-live="polite">
    {section?<><p className={s.status}>{section.status}</p><h2>{section.title}</h2><p>{section.description}</p>
+    {section.id==='imports'&&(canUseImports(session)?<Link className={s.open} href={importsHref(access.role)}>Abrir Pedimentos</Link>:<p>Pedimentos requiere un acceso autorizado de Gerencia, Subgerencia o Facturación.</p>)}
     {section.id==='billing-inventory'&&<BillingConnected session={session} enabled={false}/>}
     {section.id==='clients'&&<p>El directorio actual conserva su alcance autorizado; todavía no es una lista separada de las figuras fiscales de VAFRI.</p>}
     {href?<Link className={s.open} href={href}>{section.id==='clients'?'Abrir directorio de clientes':'Abrir Facturación'}</Link>:(section.id==='clients'||section.id==='billing')&&<p>Esta consulta no está habilitada para el acceso activo. Puedes cambiar a otro acceso que ya tengas autorizado.</p>}

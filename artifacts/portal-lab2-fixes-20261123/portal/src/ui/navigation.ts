@@ -23,6 +23,7 @@ export function portalNavigation(role:PortalRole,{catalog,supply=false,loads=fal
    {id:'mini',label:'Mini almacenes',href:`${base}/mini-almacenes`,icon:'truck'},
    ...(catalog?[{id:'catalog',label:'Catálogo',href:`${base}/catalogo`,icon:'catalog'}]:[]),
   ]},
+  {label:'Importaciones',items:[{id:'pedimentos',label:'Pedimentos',href:`${base}/pedimentos`,icon:'purchasing'}]},
   {label:'Control',items:[
    // Gerencia resolves weekly close locks (count differences, late operations).
    ...(base==='/gerencia'?[{id:'closing',label:'Cierre semanal',href:`${base}/cierre`,icon:'closing'}]:[]),
@@ -43,6 +44,7 @@ export function portalNavigation(role:PortalRole,{catalog,supply=false,loads=fal
     {id:'deposits',label:'Depósitos',href:'/contabilidad/depositos',icon:'bank'},
    ]},
    {label:'Facturación',items:[
+    {id:'pedimentos',label:'Pedimentos',href:'/contabilidad/pedimentos',icon:'purchasing'},
     {id:'rif',label:'RIF por ruta',href:'/contabilidad#rif',icon:'routes'},
     {id:'weekly-invoicing',label:'Facturación semanal',href:'/contabilidad/facturacion-semanal',icon:'invoice'},
     {id:'billing-inventory',label:'Inventario facturación',href:'/contabilidad/inventario-facturacion',icon:'invoice'},

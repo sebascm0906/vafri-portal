@@ -41,10 +41,10 @@ const readCollapsed=()=>{try{return localStorage.getItem(COLLAPSED)==='true';}ca
 function storeCollapsed(value:boolean){try{localStorage.setItem(COLLAPSED,String(value));}catch{/* optional */}window.dispatchEvent(new Event(COLLAPSE_EVENT));}
 
 export type ShellProps={portalLabel:string;companyName:string;fallbackBrand?:string;userName:string;navigation:NavGroup[];
- working:boolean;error:string;onLogout:()=>void;children:ReactNode};
+ working:boolean;navigationBlocked?:boolean;error:string;onLogout:()=>void;children:ReactNode};
 
 /** The single frame for every signed-in portal: header, side menu (drawer on phones) and content. */
-export function AppShell({portalLabel,companyName,fallbackBrand,userName,navigation,working,error,onLogout,children}:ShellProps){
+export function AppShell({portalLabel,companyName,fallbackBrand,userName,navigation,working,navigationBlocked=false,error,onLogout,children}:ShellProps){
  const path=usePathname();
  const hash=useSyncExternalStore(subscribeHash,readHash,()=>'');
  const collapsed=useSyncExternalStore(subscribeCollapsed,readCollapsed,()=>false);
@@ -59,7 +59,8 @@ export function AppShell({portalLabel,companyName,fallbackBrand,userName,navigat
   return <nav aria-label={`Menú de ${portalLabel}`}>{navigation.filter(g=>g.items.length).map(g=><div className={s.group} key={g.label}>
    <p className={s.groupLabel}>{g.label}</p>
    {g.items.map(i=><Link key={i.id} href={i.href} className={s.item} aria-current={current?.id===i.id?'page':undefined}
-     aria-label={i.label+(i.pending?' · Pendiente de conexión':'')} onClick={e=>{
+     aria-disabled={navigationBlocked||undefined} aria-label={i.label+(i.pending?' · Pendiente de conexión':'')} onClick={e=>{
+     if(navigationBlocked){e.preventDefault();return;}
      // Same-page sections: set the hash directly so pages listening to hashchange update.
      const [itemPath,itemHash]=i.href.split('#');
      if(itemHash&&itemPath===path){e.preventDefault();if(window.location.hash!=='#'+itemHash)window.location.hash=itemHash;}
@@ -73,11 +74,11 @@ export function AppShell({portalLabel,companyName,fallbackBrand,userName,navigat
   <header className={s.header}>
    {hasMenu&&<button ref={opener} type="button" className={s.menuButton} aria-label="Abrir menú" aria-expanded={open} onClick={()=>setOpen(true)}>
     <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>}
-   <Link className={s.brand} href="/"><CompanyBrand companyName={companyName} fallback={fallbackBrand??(companyName===''?null:'Vafri')}/><span>{portalLabel}</span></Link>
+   <Link className={s.brand} href="/" onClick={e=>{if(navigationBlocked)e.preventDefault();}} aria-disabled={navigationBlocked||undefined}><CompanyBrand companyName={companyName} fallback={fallbackBrand??(companyName===''?null:'Vafri')}/><span>{portalLabel}</span></Link>
    {companyName&&<strong className={s.company}>{companyName}</strong>}
    <details className={s.account}><summary aria-label={`Cuenta de ${userName}`}><span className={s.userName}>{userName}</span>
     <span className={s.initials} aria-hidden="true">{userName.split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()}</span></summary><div>
-    <Link href="/">Cambiar acceso</Link>
+    <Link href="/" onClick={e=>{if(navigationBlocked)e.preventDefault();}} aria-disabled={navigationBlocked||undefined}>Cambiar acceso</Link>
     <button type="button" disabled={working} onClick={onLogout}>Cerrar sesión</button>
    </div></details>
   </header>

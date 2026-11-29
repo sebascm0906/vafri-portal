@@ -28,3 +28,7 @@ it('shows attention onboarding while keeping planned customer edits informationa
  expect(screen.getByText('Altas y correcciones')).toBeTruthy();
  expect(screen.getByText('Edición de clientes').closest('details')?.querySelector('a,button,input')).toBeNull();
 });
+it('links accounting pedimentos to the scoped restored workspace',()=>{
+ render(<PortalFeatures role="accounting"/>);const detail=screen.getByText('Doble captura de pedimentos').closest('details')!;
+ expect(detail.querySelector('a')?.getAttribute('href')).toBe('/contabilidad/pedimentos');
+});
