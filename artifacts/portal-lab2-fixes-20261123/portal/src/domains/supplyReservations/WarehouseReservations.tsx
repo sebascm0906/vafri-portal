@@ -2,10 +2,11 @@
 // Almacén requests (owner 2026-11-28): Recibidas · En preparación · Terminadas with counters, a separate
 // Historial with search, and one screen per request. Lists never reload by themselves (only after an action
 // or «Actualizar»), so nothing moves while someone is typing.
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {CARRIERS,type Carrier,parseRequests,parseSummary,ReservationAccessError,STAGE_STATES,type Fraction,type Reservation,type ReservationScope,type Stage,type Summary} from './contract';
 import {reservationRequest} from './client';
 import type {Command} from './Workspace';
+import {queueRowKey,readWarehouseQueue,sortQueue,summarizeWarehouseQueue,type QueueCursors,type WarehouseQueue} from './warehouse-queue';
 import {WarehouseDetail,kindLabel} from './WarehouseDetail';
 import {qty,when} from './Slip';
 import req from './Requests.module.css';
@@ -17,33 +18,48 @@ const VIEWS:{key:Exclude<Stage,'history'>;label:string}[]=[{key:'received',label
 export const fractionLabel:Record<Fraction['state'],string>={reserved:'Recibida',preparing:'En preparación',confirmed:'Terminada',released:'Liberada sin traslado',cancelled:'Cancelada por el vendedor'};
 const stageOf=(state:Fraction['state'])=>(['received','preparing','done'] as const).find(k=>STAGE_STATES[k].includes(state));
 
-export function WarehouseReservations({scope,capabilities,command,disabled,onDenied,reloadKey}:{scope:ReservationScope;capabilities:string[];command:Command;disabled:boolean;onDenied:()=>void;reloadKey:number}){
+type DetailRenderer=(open:Open,onBack:()=>void,onUpdated:(request:Reservation)=>void)=>ReactNode;
+export function WarehouseReservations({scope,capabilities=[],command,disabled=false,onDenied,reloadKey,queue,renderDetail}:{
+ scope:ReservationScope;capabilities?:string[];command?:Command;disabled?:boolean;onDenied:()=>void;reloadKey:number;
+ queue?:WarehouseQueue;renderDetail?:DetailRenderer;
+}){
  const [view,setView]=useState<Stage>('received');
  const [summary,setSummary]=useState<Summary|null>(null);
- const [rows,setRows]=useState<Reservation[]>([]),[cursor,setCursor]=useState<number|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState('');
+ const [rows,setRows]=useState<Reservation[]>([]),[cursor,setCursor]=useState<number|QueueCursors|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState('');
  const [open,setOpen]=useState<Open|null>(null);
  const [shipping,setShipping]=useState<'all'|'truck'|Carrier|'parcel'>('all');
  const [draft,setDraft]=useState<Filters>({q:'',from:'',to:''}),[filters,setFilters]=useState<Filters>({q:'',from:'',to:''});
  const live=useRef(scope);live.current=scope;const scopeKey=JSON.stringify({...scope,expiresAt:0});
  const generation=useRef(0);
+ const liveQueue=useRef(queue);liveQueue.current=queue;
+ const queueKey=queue?.scopes.map(s=>s.companyId).join(',')??'';
 
  const query=(stage:Stage,after=0)=>{const p=new URLSearchParams({stage,limit:'30'});if(after)p.set('after',String(after));if(stage==='history'){if(filters.q.trim())p.set('q',filters.q.trim());if(filters.from)p.set('from',filters.from);if(filters.to)p.set('to',filters.to);}return 'warehouse/requests?'+p.toString();};
  useEffect(()=>{
   const g=++generation.current;const abort=new AbortController();setLoading(true);setError('');
+  const currentQueue=liveQueue.current;
+  if(currentQueue){setRows([]);setCursor(null);setSummary(null);}
   void Promise.all([
-   reservationRequest(live.current,'warehouse/summary',undefined,abort.signal).then(v=>parseSummary(v,live.current)).catch(e=>{if(e instanceof ReservationAccessError)throw e;return null;}),
-   reservationRequest(live.current,query(view),undefined,abort.signal).then(v=>parseRequests(v,live.current)),
+   (currentQueue?summarizeWarehouseQueue(currentQueue,abort.signal):
+    reservationRequest(live.current,'warehouse/summary',undefined,abort.signal).then(v=>parseSummary(v,live.current))).catch(e=>{if(e instanceof ReservationAccessError)throw e;return null;}),
+   currentQueue?readWarehouseQueue(currentQueue,view,query(view),undefined,abort.signal):
+    reservationRequest(live.current,query(view),undefined,abort.signal).then(v=>parseRequests(v,live.current)),
   ]).then(([s,page])=>{if(g!==generation.current)return;setSummary(s);setRows(page.items);setCursor(page.nextCursor);
    // Keep the open screen on the server's latest version of that request.
-   setOpen(o=>{if(!o)return o;const fresh=page.items.find(r=>r.requestId===o.request.requestId);return fresh&&fresh.fractions.some(f=>f.linkId===o.linkId)&&fresh.revision>o.request.revision?{...o,request:fresh}:o;});
+   setOpen(o=>{if(!o)return o;const fresh=page.items.find(r=>r.requestId===o.request.requestId&&r.fractions.some(f=>f.linkId===o.linkId));return fresh&&fresh.revision>o.request.revision?{...o,request:fresh}:o;});
   }).catch(e=>{if(g!==generation.current||abort.signal.aborted)return;if(e instanceof ReservationAccessError)onDenied();else setError(e instanceof Error?e.message:'No se pudieron consultar las solicitudes.');})
    .finally(()=>{if(g===generation.current)setLoading(false);});
   return()=>abort.abort();
   // eslint-disable-next-line react-hooks/exhaustive-deps
- },[view,filters,reloadKey,scopeKey]);
+ },[view,filters,reloadKey,scopeKey,queueKey]);
 
  async function more(){if(cursor===null||loading)return;const g=generation.current;setLoading(true);
-  try{const page=parseRequests(await reservationRequest(live.current,query(view,cursor)),live.current);if(g!==generation.current)return;setRows(old=>[...old,...page.items.filter(x=>!old.some(y=>y.requestId===x.requestId))]);setCursor(page.nextCursor);}
+  try{const page=queue?await readWarehouseQueue(queue,view,query(view),typeof cursor==='number'?undefined:cursor):
+   parseRequests(await reservationRequest(live.current,query(view,typeof cursor==='number'?cursor:0)),live.current);
+   if(g!==generation.current)return;
+   setRows(old=>queue?sortQueue([...new Map([...old,...page.items].map(r=>[queueRowKey(r),r])).values()],view):
+    [...old,...page.items.filter(x=>!old.some(y=>y.requestId===x.requestId))]);
+   setCursor(page.nextCursor);}
   catch(e){if(e instanceof ReservationAccessError)onDenied();else setError('No se pudo consultar la siguiente página.');}finally{if(g===generation.current)setLoading(false);}}
 
  // The phone's back button closes the request screen instead of leaving the page.
@@ -52,9 +68,10 @@ export function WarehouseReservations({scope,capabilities,command,disabled,onDen
  function back(){try{if(window.history.state?.almacenSolicitud){window.history.back();return;}}catch{/* ignore */}setOpen(null);}
 
  if(open){
+  const updated=(r:Reservation)=>{setOpen({request:r,linkId:open.linkId});const f=r.fractions.find(x=>x.linkId===open.linkId);const next=f&&stageOf(f.state);if(next&&view!=='history')setView(next);};
+  if(renderDetail)return renderDetail(open,back,updated);
   const fraction=open.request.fractions.find(f=>f.linkId===open.linkId);
-  if(fraction)return <WarehouseDetail key={`${open.request.requestId}:${open.linkId}`} scope={scope} request={open.request} fraction={fraction} capabilities={capabilities} command={command} disabled={disabled} onBack={back} onDenied={onDenied}
-   onUpdated={r=>{setOpen({request:r,linkId:open.linkId});const f=r.fractions.find(x=>x.linkId===open.linkId);const next=f&&stageOf(f.state);if(next&&view!=='history')setView(next);}}/>;
+  if(fraction&&command)return <WarehouseDetail key={`${open.request.requestId}:${open.linkId}`} scope={scope} request={open.request} fraction={fraction} capabilities={capabilities} command={command} disabled={disabled} onBack={back} onDenied={onDenied} onUpdated={updated}/>;
  }
 
  const kind=(r:Reservation)=>r.fulfillment!=='parcel'?'truck':(r.carrier??'parcel');

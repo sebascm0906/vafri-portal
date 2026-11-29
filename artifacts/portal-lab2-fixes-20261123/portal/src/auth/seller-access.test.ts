@@ -1,7 +1,8 @@
 import {describe,expect,it} from 'vitest';
-import type {PortalSession} from './portal-api';
+import {parsePortalSession,type PortalSession} from './portal-api';
 import {isCombinedSeller,sellerSwitchTarget} from './seller-access';
 import {portalNavigation} from '@/ui/navigation';
+import {entryDestination} from '@/domains/vafri/entry';
 
 const access=(id:string,role:string,extra:object={})=>({id,role,companyId:role==='supply'?null:'1',companyName:'Vafri',label:'x',href:'/',available:true,...extra});
 const session=(active:string|null,ids:[string,string][]):PortalSession=>{
@@ -11,6 +12,15 @@ const session=(active:string|null,ids:[string,string][]):PortalSession=>{
 const seller=[['seller:33','seller'],['seller:42','seller'],['seller:all','seller'],['supply:18','supply']] as [string,string][];
 
 describe('one «Vendedor» access',()=>{
+ it('accepts the staging sales URL and opens the seller home when selected',()=>{
+  const wire=session(null,seller);
+  const accesses=wire.accesses.map(a=>({...a,href:a.role==='seller'?'/vendedor/ventas':'/vendedor/solicitudes'}));
+  const activeAccess=accesses.find(a=>a.id==='seller:all')!;
+
+  expect(isCombinedSeller(parsePortalSession({...wire,accesses}))).toBe(true);
+  expect(entryDestination(parsePortalSession({...wire,accesses,activeAccess}))).toBe('/vendedor');
+  expect(()=>parsePortalSession({...wire,accesses:[...accesses,{...activeAccess,id:'seller:99',href:'/contabilidad'}]})).toThrow('invalid_response');
+ });
  it('combines only people who already have both accesses',()=>{
   expect(isCombinedSeller(session(null,seller))).toBe(true);
   expect(isCombinedSeller(session(null,[['seller:all','seller']]))).toBe(false);

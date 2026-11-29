@@ -1,33 +1,54 @@
 'use client';
-import {useEffect,useRef,useState} from 'react';
+import {useContext,useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
-import {usePortalSession} from '@/auth/use-portal-session';
+import {PortalScopeContext,PortalSessionContext} from '@/auth/PortalGuard';
+import {warehousePath} from '@/ui/navigation';
+import {OperationalInventoryContext} from '../physicalWarehouses/operational';
 import {parseInbox,type InboxItem,type InboxScope} from './inbox';
 import {WarehouseRequestCard} from './WarehouseRequestCard';
 import {ReservationWorkspace} from '../supplyReservations/Workspace';
+import {WarehouseReservations} from '../supplyReservations/WarehouseReservations';
+import {warehouseQueue,type WarehouseQueue} from '../supplyReservations/warehouse-queue';
 import styles from './Supply.module.css';
-import {CompanyTabs,UNIFIED_ACCESS,type ScopeCompany} from '../warehouseScope/CompanyTabs';
-import {reservationRequest} from '../supplyReservations/client';
-import {parseSummary,type ReservationScope} from '../supplyReservations/contract';
-export function WarehouseInbox(){
- const {session,loading}=usePortalSession();
- if(loading)return <main className={styles.page}><p role="status">Verificando acceso…</p></main>;
- if(!session||session.activeAccess?.role!=='warehouse_view')return <main className={styles.page}><h1>Solicitudes de mercancía</h1><p>Selecciona tu acceso de bodega.</p><Link href="/">Ir al acceso único</Link></main>;
- const access=session.activeAccess;
- if(access.id===UNIFIED_ACCESS&&access.companies?.length)return <UnifiedInbox identityId={session.identityId} companies={access.companies} expiresAt={Date.parse(session.expiresAt)} csrfToken={session.csrfToken}/>;
- const scope={identityId:session.identityId,companyId:access.companyId,accessId:access.id};
- return <ReservationWorkspace key={`${scope.identityId}:${scope.accessId}:${session.csrfToken}`} scope={{role:"warehouse",identityId:Number(scope.identityId),companyId:Number(scope.companyId),accessId:scope.accessId,expiresAt:Date.parse(session.expiresAt),csrfToken:session.csrfToken}} legacy={<InboxRows scope={scope} companyName={access.companyName} readOnly/>}/>;
+import req from '../supplyReservations/Requests.module.css';
+
+export function WarehouseInbox({code}:{code?:string}){
+ const session=useContext(PortalSessionContext);
+ const scope=useContext(PortalScopeContext);
+ const inventory=useContext(OperationalInventoryContext);
+ if(!session||!scope||!inventory)return <main className={styles.page}><p role="alert">Selecciona tu acceso de bodega.</p><Link href="/">Ir al acceso único</Link></main>;
+ if(inventory.error)return <main className={styles.page}><p role="alert">No se pudieron verificar las bodegas autorizadas.</p><button type="button" onClick={inventory.retry}>Reintentar</button></main>;
+ const {bodegas}=inventory;
+ if(!bodegas)return <main className={styles.page}><p role="status">Consultando bodegas autorizadas.</p></main>;
+ const selected=code?bodegas.find(b=>b.warehouse.code===code):bodegas.length===1?bodegas[0]:undefined;
+ if(!selected)return <main className={styles.page}><h1>Solicitudes de mercancía</h1>
+  {code||!bodegas.length?<p>No hay acceso autorizado a esta bodega.</p>:
+   <ul>{bodegas.map(({warehouse})=><li key={warehouse.id}><Link href={warehousePath(warehouse.code,'solicitudes')}>{warehouse.name}</Link></li>)}</ul>}
+ </main>;
+ const queue=warehouseQueue(scope,session,selected.warehouse);
+ return <PhysicalWarehouseInbox key={JSON.stringify([scope.identityId,scope.accessId,session.csrfToken,queue.warehouseId])} queue={queue}/>;
 }
-/** One «Almacén» over every company: a tab per company (with its open requests) and that company's workspace. */
-function UnifiedInbox({identityId,companies,expiresAt,csrfToken}:{identityId:string;companies:ScopeCompany[];expiresAt:number;csrfToken:string}){
- const scopeFor=(companyId:string):ReservationScope=>({role:'warehouse',identityId:Number(identityId),companyId:Number(companyId),accessId:UNIFIED_ACCESS,expiresAt,csrfToken});
- const [counts,setCounts]=useState<Record<string,number|undefined>>({});
- // Start on the first company with open requests (Martín should not have to guess where they are).
- const [selected,setSelected]=useState<string|null>(null);
- useEffect(()=>{let active=true;void Promise.all(companies.map(async c=>{try{const s=parseSummary(await reservationRequest(scopeFor(c.id),'warehouse/summary'),scopeFor(c.id));return [c.id,s.received+s.preparing] as const;}catch{return [c.id,undefined] as const;}})).then(rows=>{if(!active)return;const next=Object.fromEntries(rows);setCounts(next);setSelected(old=>old??(companies.find(c=>(next[c.id]??0)>0)?.id??companies[0].id));});return()=>{active=false;};},[companies.map(c=>c.id).join(','),identityId,csrfToken]);
- const current=selected??companies[0].id;
- return <ReservationWorkspace key={`${identityId}:${current}:${csrfToken}`} scope={scopeFor(current)} companyTabs={<CompanyTabs companies={companies} selected={current} counts={counts} onSelect={setSelected}/>}/>;
+
+function PhysicalWarehouseInbox({queue}:{queue:WarehouseQueue}){
+ const [reload,setReload]=useState(0);
+ const [denied,setDenied]=useState(false);
+ if(denied)return <main className={styles.page}><h1>Solicitudes de mercancía</h1><p role="alert">No se pudo verificar el acceso a esta bandeja.</p><Link href="/">Ir al acceso único</Link></main>;
+ return <main className={`${styles.page} ${req.page}`}>
+  <div className={req.pageHead}><div><h1>Solicitudes de mercancía</h1><p>{queue.name}</p></div>
+   <button type="button" className={req.refresh} onClick={()=>setReload(n=>n+1)}>Actualizar</button>
+  </div>
+  <WarehouseReservations scope={queue.scopes[0]} queue={queue} reloadKey={reload} onDenied={()=>setDenied(true)}
+   renderDetail={(open,onBack,onUpdated)=>{
+    const companyId=open.request.fractions.find(f=>f.linkId===open.linkId)?.companyId;
+    const scope=queue.scopes.find(s=>s.companyId===companyId);
+    if(!scope)return null;
+    return <ReservationWorkspace key={`${open.request.requestId}:${open.linkId}`} scope={scope}
+     warehouseDetail={{...open,onBack:()=>{onBack();setReload(n=>n+1);},onUpdated}}/>;
+   }}/>
+ </main>;
 }
+
+
 export function InboxRows({scope,companyName,csrf,readOnly=false}:{scope:InboxScope;companyName:string;csrf?:string;readOnly?:boolean}){
  const [items,setItems]=useState<InboxItem[]>([]),[cursor,setCursor]=useState<number|null>(null),[busy,setBusy]=useState(true),[error,setError]=useState('');
  const active=useRef(true),working=useRef(false);
@@ -39,7 +60,7 @@ export function InboxRows({scope,companyName,csrf,readOnly=false}:{scope:InboxSc
  }
  useEffect(()=>{active.current=true;void load();return()=>{active.current=false;};},[]);
  return <main className={styles.page}>
- <header className={styles.header}><Link href="/bodegas" className={styles.brand}>VAFRI <span>Almacén</span></Link><Link href="/">Cambiar acceso</Link></header>
+
  <div className={styles.heading}><p className={styles.eyebrow}>ABASTECIMIENTO DE RUTA</p><h1>Solicitudes recibidas</h1><p>{companyName} · Tus bodegas autorizadas</p><p>Revisa las solicitudes y prepara las cantidades disponibles en tus bodegas autorizadas.</p></div>
  <button disabled={busy} onClick={()=>void load()}>Actualizar bandeja</button>
  {busy&&<p role="status">Consultando solicitudes…</p>}{error&&<p className={styles.notice} role="alert">{error}</p>}

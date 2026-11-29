@@ -2,9 +2,11 @@ import type {PortalRole} from '@/auth/portal-api';
 
 export type NavItem={id:string;label:string;href:string;icon:string;pending?:boolean};
 export type NavGroup={label:string;items:NavItem[]};
+export const warehousePath = (code:string, section:'inventario'|'solicitudes') =>
+ `/bodegas/${code.toLowerCase()}/${section}`;
 
 /** One menu definition per portal. Sections inside a page use #hash links so state stays mounted. */
-export function portalNavigation(role:PortalRole,{catalog,supply=false,loads=false}:{catalog:boolean;supply?:boolean;loads?:boolean}):NavGroup[]{
+export function portalNavigation(role:PortalRole,{catalog,supply=false,loads=false,warehouses=[]}:{catalog:boolean;supply?:boolean;loads?:boolean;warehouses?:readonly {code:string;name:string}[]}):NavGroup[]{
  // Only connected modules are listed: pending modules stay out of the menu until they work (owner 2026-11-27).
  const exec=(base:string):NavGroup[]=>[
   {label:'Inicio',items:[{id:'overview',label:'Resumen',href:`${base}#overview`,icon:'overview'}]},
@@ -67,9 +69,18 @@ export function portalNavigation(role:PortalRole,{catalog,supply=false,loads=fal
    {id:'home',label:'Mis solicitudes',href:'/distribuidores',icon:'inbox'},
    {id:'features',label:'Funciones del portal',href:'/distribuidores/funciones',icon:'help'},
   ]}];
-  case 'warehouse_view':return [{label:'Bodegas',items:[
+  case 'warehouse_view':return warehouses.length>1 ? [
+   {label:'Supervisión',items:[
+    {id:'warehouse-home',label:'Resumen',href:'/bodegas',icon:'overview'},
+    ...(loads?[{id:'loads',label:'Cargas y devoluciones',href:'/bodegas/cargas',icon:'truck'}]:[]),
+   ]},
+   ...warehouses.map(({code,name})=>({label:name,items:[
+    {id:`stock-${code}`,label:'Inventario',href:warehousePath(code,'inventario'),icon:'boxes'},
+    ...(process.env.NEXT_PUBLIC_ROUTE_SUPPLY==='1'?[{id:`requests-${code}`,label:'Solicitudes de mercancía',href:warehousePath(code,'solicitudes'),icon:'inbox'}]:[]),
+   ]})),
+  ] : [{label:warehouses[0]?.name??'Bodegas',items:[
    {id:'physical',label:'Bodegas físicas',href:'/bodegas',icon:'boxes'},
-   ...(process.env.NEXT_PUBLIC_ROUTE_SUPPLY==='1'?[{id:'requests',label:'Solicitudes de ruta',href:'/bodegas/solicitudes',icon:'inbox'}]:[]),
+   ...(process.env.NEXT_PUBLIC_ROUTE_SUPPLY==='1'?[{id:'requests',label:'Solicitudes de mercancía',href:'/bodegas/solicitudes',icon:'inbox'}]:[]),
   ]},...(loads?[{label:'Operación',items:[
    // The per-company loads/returns app, inside the single «Almacén» access (owner 2026-11-28).
    {id:'loads',label:'Cargas y devoluciones',href:'/bodegas/cargas',icon:'truck'},

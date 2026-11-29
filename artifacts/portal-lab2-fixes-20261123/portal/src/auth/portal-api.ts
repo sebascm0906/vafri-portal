@@ -27,6 +27,7 @@ export class PortalError extends Error {
   constructor(
     public code: string,
     public status = 0,
+    public retryAt = 0,
   ) {
     super(code);
   }
@@ -55,7 +56,8 @@ export function parsePortalSession(value: unknown): PortalSession {
     typeof a.available === "boolean" &&
     typeof a.role === "string" &&
     Object.hasOwn(portalRoles, a.role) &&
-    a.href === portalRoles[a.role as PortalRole].href &&
+    (a.href === portalRoles[a.role as PortalRole].href ||
+      (a.role === "seller" && a.href === "/vendedor")) &&
     (value.identityKind === "distributor"
       ? a.role === "distributor"
       : a.role !== "distributor");
@@ -103,6 +105,14 @@ export class PortalApi {
       cache: "no-store",
       ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
     });
+    if (generation !== this.generation) throw new PortalError("stale_response");
+    if (response.status === 429) {
+      const retryAfter = response.headers.get("Retry-After");
+      const retryAt = retryAfter && /^\d+$/.test(retryAfter)
+        ? Date.now() + Number(retryAfter) * 1000
+        : Date.parse(retryAfter ?? "");
+      throw new PortalError("rate_limited", 429, Math.max(Date.now() + 60_000, retryAt || 0));
+    }
     const data = response.status === 204 ? null : await response.json();
     if (generation !== this.generation) throw new PortalError("stale_response");
     if (!response.ok) {

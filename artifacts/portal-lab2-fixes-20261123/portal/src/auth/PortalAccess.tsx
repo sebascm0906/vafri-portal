@@ -35,7 +35,9 @@ export function PortalEntry({
       setError(
         e instanceof PortalError && [401, 403].includes(e.status)
           ? "ID, NIP o acceso no autorizado. Verifica tus datos."
-          : "No se pudo confirmar la solicitud. Revisa tu conexión e intenta nuevamente.",
+          : e instanceof PortalError && e.status === 429
+            ? "Odoo está recibiendo demasiadas solicitudes. Espera un momento e intenta de nuevo."
+            : "No se pudo confirmar la solicitud. Revisa tu conexión e intenta nuevamente.",
       );
     } finally {
       busyRef.current = false;

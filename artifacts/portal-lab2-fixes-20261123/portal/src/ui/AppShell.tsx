@@ -40,11 +40,11 @@ const subscribeCollapsed=(cb:()=>void)=>{window.addEventListener(COLLAPSE_EVENT,
 const readCollapsed=()=>{try{return localStorage.getItem(COLLAPSED)==='true';}catch{return false;}};
 function storeCollapsed(value:boolean){try{localStorage.setItem(COLLAPSED,String(value));}catch{/* optional */}window.dispatchEvent(new Event(COLLAPSE_EVENT));}
 
-export type ShellProps={portalLabel:string;companyName:string;userName:string;navigation:NavGroup[];
+export type ShellProps={portalLabel:string;companyName:string;fallbackBrand?:string;userName:string;navigation:NavGroup[];
  working:boolean;error:string;onLogout:()=>void;children:ReactNode};
 
 /** The single frame for every signed-in portal: header, side menu (drawer on phones) and content. */
-export function AppShell({portalLabel,companyName,userName,navigation,working,error,onLogout,children}:ShellProps){
+export function AppShell({portalLabel,companyName,fallbackBrand,userName,navigation,working,error,onLogout,children}:ShellProps){
  const path=usePathname();
  const hash=useSyncExternalStore(subscribeHash,readHash,()=>'');
  const collapsed=useSyncExternalStore(subscribeCollapsed,readCollapsed,()=>false);
@@ -73,7 +73,7 @@ export function AppShell({portalLabel,companyName,userName,navigation,working,er
   <header className={s.header}>
    {hasMenu&&<button ref={opener} type="button" className={s.menuButton} aria-label="Abrir menú" aria-expanded={open} onClick={()=>setOpen(true)}>
     <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>}
-   <Link className={s.brand} href="/"><CompanyBrand companyName={companyName} fallback={companyName===''?null:'Vafri'}/><span>{portalLabel}</span></Link>
+   <Link className={s.brand} href="/"><CompanyBrand companyName={companyName} fallback={fallbackBrand??(companyName===''?null:'Vafri')}/><span>{portalLabel}</span></Link>
    {companyName&&<strong className={s.company}>{companyName}</strong>}
    <details className={s.account}><summary aria-label={`Cuenta de ${userName}`}><span className={s.userName}>{userName}</span>
     <span className={s.initials} aria-hidden="true">{userName.split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()}</span></summary><div>

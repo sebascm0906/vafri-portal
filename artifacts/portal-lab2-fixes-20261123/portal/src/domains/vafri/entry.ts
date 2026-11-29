@@ -5,7 +5,7 @@ export function isVafriEntry(session: PortalSession | null): boolean {
  return !!session && session.identityKind==='employee' && !!access && access.role!=='supply' && access.role!=='seller' && access.role!=='distributor' && access.companyId==='1';
 }
 /** Roles whose VAFRI page only links to their own portal land on it directly (owner 2026-11-27). */
-const DIRECT=new Set(['management','submanagement']);
+const DIRECT=new Set(['management','submanagement','warehouse_view']);
 export function entryDestination(session: PortalSession): string {
  const access=session.activeAccess;
  if(isVafriEntry(session)&&!(access?.available&&DIRECT.has(access.role)))return '/vafri';

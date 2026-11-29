@@ -11,9 +11,11 @@ import { SessionExpiryNotice, useSessionKeeper } from "./session-keeper";
 import { isShellUnified, selectCompany } from "./company-scope";
 import { isCombinedSeller, useSellerSwitch } from "./seller-access";
 import { CompanyTabs } from "@/domains/warehouseScope/CompanyTabs";
+import {OperationalInventoryContext, canOpenWarehouseLoads, useOperationalWarehouses} from "@/domains/physicalWarehouses/operational";
 export const PortalScopeContext = createContext<PortalScope | undefined>(
   undefined,
 );
+export const PortalSessionContext = createContext<ReturnType<typeof usePortalSession>['session']>(null);
 export function PortalGuard({
   role,
   children,
@@ -37,6 +39,7 @@ export function PortalGuard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [identityId, accessId, companyId, companyKey],
   );
+  const warehouseInventory = useOperationalWarehouses(role === "warehouse_view" && session?.activeAccess?.role === role ? scope : undefined);
   async function logout() {
     if (busyRef.current) return;
     busyRef.current = true;
@@ -69,9 +72,12 @@ export function PortalGuard({
     );
   const catalog = process.env.NEXT_PUBLIC_CATALOG_LAB === '1' ||
     (process.env.NEXT_PUBLIC_CATALOG_CONSULTATION === '1' && ['1', '2'].includes(session.activeAccess.companyId));
+  // Cargas is a menu preference while the functional scope of the module is being defined.
+  const showLoads = role === "warehouse_view" && canOpenWarehouseLoads(warehouseInventory.bodegas,session.accesses);
   return (
-    <AppShell portalLabel={role === "seller" && isCombinedSeller(session) ? "Vendedor" : portalRoles[role].label} companyName={role === "seller" ? "" : session.activeAccess.companyName} userName={session.name}
-      navigation={portalNavigation(role, {catalog, supply: role === "seller" && isCombinedSeller(session), loads: role === "warehouse_view" && session.accesses.some((a) => a.role === "warehouse")})} working={working} error={error} onLogout={() => void logout()}>
+    <AppShell portalLabel={role === "seller" && isCombinedSeller(session) ? "Vendedor" : role === "warehouse_view" ? "Almacén" : portalRoles[role].label} companyName={role === "seller" || role === "warehouse_view" ? "" : session.activeAccess.companyName} userName={session.name}
+      fallbackBrand={role === "warehouse_view" ? "Vafri" : undefined}
+      navigation={portalNavigation(role, {catalog, supply: role === "seller" && isCombinedSeller(session), loads: showLoads, warehouses: warehouseInventory.bodegas?.map(b=>b.warehouse)})} working={working} error={error} onLogout={() => void logout()}>
       <SessionExpiryNotice {...keeper} />
       <Fragment
         key={`${session.identityId}:${session.activeAccess.id}:${session.activeAccess.companyId}`}
@@ -82,21 +88,25 @@ export function PortalGuard({
               onSelect={(id) => selectCompany(session.activeAccess!.id, id)} />
           </div>
         )}
-        <PortalScopeContext.Provider value={scope}>
-          {children ?? (
-            <main className={styles.status}>
-              <h1>{portalRoles[role].label}</h1>
-              <p>
-                Tu acceso está autorizado para{" "}
-                {session.activeAccess.companyName}.
-              </p>
-              <p>
-                Las funciones de este módulo están pendientes de conexión. Aquí
-                aparecerán cuando estén habilitadas.
-              </p>
-            </main>
-          )}
-        </PortalScopeContext.Provider>
+        <OperationalInventoryContext.Provider value={role === "warehouse_view" ? warehouseInventory : undefined}>
+          <PortalSessionContext.Provider value={session}>
+          <PortalScopeContext.Provider value={scope}>
+            {children ?? (
+              <main className={styles.status}>
+                <h1>{portalRoles[role].label}</h1>
+                <p>
+                  Tu acceso está autorizado para{" "}
+                  {session.activeAccess.companyName}.
+                </p>
+                <p>
+                  Las funciones de este módulo están pendientes de conexión. Aquí
+                  aparecerán cuando estén habilitadas.
+                </p>
+              </main>
+            )}
+          </PortalScopeContext.Provider>
+          </PortalSessionContext.Provider>
+        </OperationalInventoryContext.Provider>
       </Fragment>
     </AppShell>
   );

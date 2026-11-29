@@ -68,3 +68,37 @@ it('al cambiar de pestaña o regresar no oculta ni vacía la tabla y actualiza e
  await waitFor(()=>expect(screen.getByText('9')).toBeTruthy());
  expect(screen.getByText('Pasta')).toBeTruthy();
 });
+
+it.each([
+ {vafri:['B1'], fv:[], initial:'Bodega 1', company:'1', warehouseId:'11'},
+ {vafri:[], fv:['B2'], initial:'Bodega 2', company:'3', warehouseId:'22'},
+ {vafri:['B1','B2'], fv:['B1','B2'], initial:null, company:'3', warehouseId:'22'},
+])('opens canonical operational inventory for $initial',async ({vafri,fv,initial,company,warehouseId})=>{
+ const companies=[{id:'3',name:'Fricciones Valladolid'},{id:'1',name:'Vafri'},{id:'2',name:'MEF'}];
+ const operationalScope={...scope,companyId:'3',accessId:'warehouses:all',companies};
+ const b2={...warehouse,id:'22',code:'B2',name:'Bodega 2',primaryUse:'Nacional'};
+ const b1={...warehouse,id:'11'};
+ const fetcher=vi.fn(async(url:string,options:RequestInit)=>{
+  const companyId=(options.headers as Record<string,string>)['X-Vafri-Company'];
+  const selectedWarehouseId=new URL(url,'http://test').searchParams.get('warehouseId');
+  const granted=companyId==='1'?vafri:fv;
+  return response({...base,companyId,companyName:companies.find(c=>c.id===companyId)?.name,
+   portalAccessId:operationalScope.accessId,warehouses:[b1,b2].filter(w=>granted.includes(w.code)),
+   selectedWarehouseId,rows:selectedWarehouseId?[row]:[]});
+ });
+ vi.stubGlobal('fetch',fetcher);
+ render(<PortalScopeContext.Provider value={operationalScope}><PhysicalWarehouses operational/></PortalScopeContext.Provider>);
+ if(initial){
+  await screen.findByRole('heading',{level:1,name:initial});
+  expect(screen.queryByRole('button',{name:/Consultar Bodega/})).toBeNull();
+ }else{
+  expect(await screen.findByRole('button',{name:'Consultar Bodega 1'})).toBeTruthy();
+  fireEvent.click(screen.getByRole('button',{name:'Consultar Bodega 2'}));
+ }
+ await screen.findByText('Pasta');
+ expect(screen.queryByRole('tablist',{name:'Empresa'})).toBeNull();
+ expect(fetcher.mock.calls.map(([url,opts])=>[url,(opts.headers as Record<string,string>)['X-Vafri-Company']])).toEqual([
+  ['/portal/physical-warehouses','3'],['/portal/physical-warehouses','1'],
+  ['/portal/physical-warehouses?warehouseId='+warehouseId+'&offset=0',company],
+ ]);
+});

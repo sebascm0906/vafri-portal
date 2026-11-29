@@ -48,7 +48,7 @@ describe('Entrada VAFRI',()=>{
   const view=render(<VafriEntry/>);fireEvent.click(screen.getByRole('button',{name:'Clientes'}));state.session=session('attention','2');view.rerender(<VafriEntry/>);expect(screen.queryByRole('link',{name:'Abrir directorio de clientes'})).toBeNull();
  });
  it('changes only the employee VAFRI entry destination',()=>{
-  expect(entryDestination(session())).toBe('/vafri');expect(entryDestination(session('management'))).toBe('/gerencia');expect(entryDestination(session('submanagement'))).toBe('/subgerencia');expect(entryDestination(session('attention','2'))).toBe('/atencion');expect(entryDestination(session('distributor'))).toBe('/distribuidores');
+  expect(entryDestination(session())).toBe('/vafri');expect(entryDestination(session('warehouse_view'))).toBe('/bodegas');expect(entryDestination(session('management'))).toBe('/gerencia');expect(entryDestination(session('submanagement'))).toBe('/subgerencia');expect(entryDestination(session('attention','2'))).toBe('/atencion');expect(entryDestination(session('distributor'))).toBe('/distribuidores');
   const s=session();s.activeAccess={id:'supply:1',role:'supply',companyId:null,companyIds:['1','2'],assignmentId:1,companyName:'',label:'Synthetic',href:'/vendedor/solicitudes',available:true};expect(entryDestination(s)).toBe('/vendedor/solicitudes');
  });
 });

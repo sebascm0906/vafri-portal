@@ -1,8 +1,20 @@
 'use client';
-import {useState} from 'react';
+import {useContext,useState} from 'react';
+import Link from 'next/link';
+import {PortalSessionContext} from '@/auth/PortalGuard';
 import {usePortalSession,announceAccessChange} from '@/auth/use-portal-session';
 import {portalRoles} from '@/auth/portal-api';
+import {OperationalInventoryContext,canOpenWarehouseLoads} from '../physicalWarehouses/operational';
 import s from './WarehouseLoads.module.css';
+
+export function WarehouseLoadsPage(){
+ const inventory=useContext(OperationalInventoryContext);
+ const session=useContext(PortalSessionContext);
+ if(inventory?.error)return <section className={s.page}><p role="alert">No se pudo verificar el acceso a Cargas y devoluciones.</p><button type="button" onClick={inventory.retry}>Reintentar</button></section>;
+ if(inventory&&!inventory.bodegas)return <section className={s.page}><p role="status">Consultando bodegas autorizadas.</p></section>;
+ return canOpenWarehouseLoads(inventory?.bodegas,session?.accesses)?<WarehouseLoads/>:
+  <section className={s.page}><h1>Cargas y devoluciones</h1><p>Esta vista está disponible para Supervisión.</p><Link href="/bodegas">Ir a Almacén</Link></section>;
+}
 
 /** «Cargas y devoluciones» inside the single «Almacén» access (owner 2026-11-28: «unificar en todos los
  * almacenistas»). Each company's loads app keeps its own access in Odoo (device session); opening it

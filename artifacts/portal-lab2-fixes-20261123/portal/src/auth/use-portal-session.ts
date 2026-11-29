@@ -3,6 +3,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PortalApi, PortalError, type PortalSession } from "./portal-api";
 import { COMPANY_EVENT, installCompanyFetch, projectSession } from "./company-scope";
 export const ACCESS_EVENT = "vafri-access-changed";
+let backgroundRetryAt = 0;
+const busyMessage = "Odoo está recibiendo demasiadas solicitudes. Espera un momento e intenta de nuevo.";
+
+function deferBackgroundCheck(error: unknown) {
+  if (!(error instanceof PortalError) || error.status !== 429) return false;
+  backgroundRetryAt = Math.max(backgroundRetryAt, error.retryAt);
+  return true;
+}
 export function announceAccessChange() {
   window.dispatchEvent(new Event(ACCESS_EVENT));
   if (typeof BroadcastChannel !== "undefined") {
@@ -33,6 +41,10 @@ export function usePortalSession() {
       setSession(value);
       setError("");
     } catch (e) {
+      if (deferBackgroundCheck(e)) {
+        if (!api.session) setError(busyMessage);
+        return;
+      }
       if (e instanceof PortalError && e.code === "stale_response") return;
       const lost =
         e instanceof PortalError && (e.status === 401 || e.status === 403);
@@ -58,6 +70,10 @@ export function usePortalSession() {
         if (active) setSession(value);
       })
       .catch((e) => {
+        if (deferBackgroundCheck(e)) {
+          if (active) setError(busyMessage);
+          return;
+        }
         if (
           active &&
           !(
@@ -73,7 +89,7 @@ export function usePortalSession() {
         if (active) setLoading(false);
       });
     const check = () => {
-      if (!busyRef.current) void restore();
+      if (!busyRef.current && Date.now() >= backgroundRetryAt) void restore();
     };
     // Another tab changed access: re-check in the background. A different access
     // remounts the workspace through its scope key; a logout ends it with 401.
@@ -86,7 +102,9 @@ export function usePortalSession() {
     window.addEventListener("focus", check);
     window.addEventListener("pageshow", check);
     window.addEventListener(ACCESS_EVENT, invalidate);
-    const timer = setInterval(check, 15000);
+    const timer = setInterval(() => {
+      if (api.session && !document.hidden) check();
+    }, 15000);
     return () => {
       active = false;
       clearInterval(timer);
