@@ -1,0 +1,96 @@
+{
+  "scope": {
+    "identityId": "3",
+    "accessId": "management:all",
+    "companyId": "1"
+  },
+  "role": "management",
+  "companyName": "VAFRI",
+  "currency": "MXN",
+  "canRecord": true,
+  "recordWarehouses": [
+    {
+      "id": "1",
+      "label": "Bodega Central"
+    }
+  ],
+  "filters": {
+    "start": "2026-11-01",
+    "end": "2026-11-30",
+    "place": "",
+    "type": "",
+    "routeId": "",
+    "q": "",
+    "folio": ""
+  },
+  "places": [
+    {
+      "id": "bodega:1",
+      "kind": "bodega",
+      "label": "Bodega Central"
+    }
+  ],
+  "types": [
+    {
+      "id": "customer",
+      "label": "Entrega a cliente"
+    }
+  ],
+  "routes": [
+    {
+      "id": "1",
+      "code": "CENTRO"
+    }
+  ],
+  "totals": {
+    "count": 1,
+    "in": 0,
+    "out": 3,
+    "transfer": 0,
+    "valueIn": 0,
+    "valueOut": 30,
+    "valueTransfer": 0,
+    "byType": [
+      {
+        "type": "customer",
+        "label": "Entrega a cliente",
+        "count": 1,
+        "in": 0,
+        "out": 3,
+        "transfer": 0,
+        "valueIn": 0,
+        "valueOut": 30,
+        "valueTransfer": 0
+      }
+    ]
+  },
+  "rows": [
+    {
+      "id": "10",
+      "date": "2026-11-23 16:00",
+      "type": "customer",
+      "typeLabel": "Entrega a cliente",
+      "direction": "out",
+      "productId": "1",
+      "sku": "FRT-0057",
+      "name": "Balata",
+      "uom": "Unidades",
+      "quantity": 3,
+      "unitCost": 10,
+      "value": 30,
+      "recorded": false,
+      "from": "Mini Centro",
+      "to": "Cliente sint\u00e9tico",
+      "reference": "WH/OUT/00001",
+      "folio": "",
+      "routeId": "1",
+      "route": "CENTRO",
+      "seller": "Vendedor sint\u00e9tico",
+      "partner": "Cliente sint\u00e9tico",
+      "actor": "",
+      "reason": ""
+    }
+  ],
+  "offset": 0,
+  "nextOffset": null
+}

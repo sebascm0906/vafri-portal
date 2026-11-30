@@ -21,6 +21,7 @@ export function portalNavigation(role:PortalRole,{catalog,supply=false,loads=fal
    {id:'warehouse',label:'Almacén',href:`${base}#warehouse`,icon:'warehouse'},
    {id:'physical',label:'Bodegas físicas',href:`${base}/bodegas`,icon:'boxes'},
    {id:'mini',label:'Mini almacenes',href:`${base}/mini-almacenes`,icon:'truck'},
+   {id:'movements',label:'Entradas y salidas',href:`${base}/movimientos`,icon:'movements'},
    ...(catalog?[{id:'catalog',label:'Catálogo',href:`${base}/catalogo`,icon:'catalog'}]:[]),
   ]},
   {label:'Importaciones',items:[{id:'pedimentos',label:'Pedimentos',href:`${base}/pedimentos`,icon:'purchasing'}]},

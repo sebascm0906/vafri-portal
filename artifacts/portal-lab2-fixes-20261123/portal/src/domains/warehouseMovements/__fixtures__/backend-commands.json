@@ -1,0 +1,587 @@
+[
+  [
+    {
+      "requestId": "2701e7c4-c6a2-4da7-a8fd-e07690bce57a",
+      "action": "entry",
+      "warehouseId": "45",
+      "productId": "88",
+      "quantity": 10,
+      "reason": "Synthetic count check",
+      "expectedScope": {
+        "identityId": "40",
+        "accessId": "management:all",
+        "companyId": "1"
+      },
+      "unitCost": 12.5,
+      "supplier": "Synthetic supplier",
+      "reference": "SYN-ONLY"
+    },
+    {
+      "record": {
+        "requestId": "2701e7c4-c6a2-4da7-a8fd-e07690bce57a",
+        "action": "entry",
+        "companyId": "1",
+        "companyName": "My Company",
+        "warehouseId": "45",
+        "productId": "88",
+        "productName": "[SYN-PAD] Synthetic pad",
+        "quantity": 10.0,
+        "uom": "Units",
+        "unitCost": 12.5,
+        "supplier": "Synthetic supplier",
+        "reference": "SYN-ONLY",
+        "reason": "Synthetic count check",
+        "actorName": "Synthetic manager",
+        "role": "management",
+        "createdAt": "2026-11-30 20:18:03",
+        "picking": "WH/IN/00006",
+        "moveIds": [
+          "241"
+        ]
+      }
+    }
+  ],
+  [
+    {
+      "requestId": "61bfc788-ba9f-4e33-8d6c-bb2dc3e70e4f",
+      "action": "entry",
+      "warehouseId": "46",
+      "productId": "88",
+      "quantity": 10,
+      "reason": "Synthetic count check",
+      "expectedScope": {
+        "identityId": "40",
+        "accessId": "management:all",
+        "companyId": "1"
+      },
+      "unitCost": 12.5,
+      "supplier": "Synthetic supplier",
+      "reference": "SYN-ONLY"
+    },
+    {
+      "record": {
+        "requestId": "61bfc788-ba9f-4e33-8d6c-bb2dc3e70e4f",
+        "action": "entry",
+        "companyId": "1",
+        "companyName": "My Company",
+        "warehouseId": "46",
+        "productId": "88",
+        "productName": "[SYN-PAD] Synthetic pad",
+        "quantity": 10.0,
+        "uom": "Units",
+        "unitCost": 12.5,
+        "supplier": "Synthetic supplier",
+        "reference": "SYN-ONLY",
+        "reason": "Synthetic count check",
+        "actorName": "Synthetic manager",
+        "role": "management",
+        "createdAt": "2026-11-30 20:18:03",
+        "picking": "B21/IN/00001",
+        "moveIds": [
+          "242"
+        ]
+      }
+    }
+  ],
+  [
+    {
+      "requestId": "435a2919-8170-486c-b61b-bff8d9b97a29",
+      "action": "entry",
+      "warehouseId": "45",
+      "productId": "88",
+      "quantity": 10,
+      "reason": "Synthetic count check",
+      "expectedScope": {
+        "identityId": "40",
+        "accessId": "management:all",
+        "companyId": "82"
+      },
+      "unitCost": 12.5,
+      "supplier": "Synthetic supplier",
+      "reference": "SYN-ONLY"
+    },
+    {
+      "record": {
+        "requestId": "435a2919-8170-486c-b61b-bff8d9b97a29",
+        "action": "entry",
+        "companyId": "82",
+        "companyName": "Synthetic owner B",
+        "warehouseId": "45",
+        "productId": "88",
+        "productName": "[SYN-PAD] Synthetic pad",
+        "quantity": 10.0,
+        "uom": "Units",
+        "unitCost": 12.5,
+        "supplier": "Synthetic supplier",
+        "reference": "SYN-ONLY",
+        "reason": "Synthetic count check",
+        "actorName": "Synthetic manager",
+        "role": "management",
+        "createdAt": "2026-11-30 20:18:03",
+        "picking": "B182/IN/00001",
+        "moveIds": [
+          "243"
+        ]
+      }
+    }
+  ],
+  [
+    {
+      "requestId": "606d7990-13da-4fd1-bd26-32f05fe82a2d",
+      "action": "entry",
+      "warehouseId": "46",
+      "productId": "88",
+      "quantity": 10,
+      "reason": "Synthetic count check",
+      "expectedScope": {
+        "identityId": "40",
+        "accessId": "management:all",
+        "companyId": "82"
+      },
+      "unitCost": 12.5,
+      "supplier": "Synthetic supplier",
+      "reference": "SYN-ONLY"
+    },
+    {
+      "record": {
+        "requestId": "606d7990-13da-4fd1-bd26-32f05fe82a2d",
+        "action": "entry",
+        "companyId": "82",
+        "companyName": "Synthetic owner B",
+        "warehouseId": "46",
+        "productId": "88",
+        "productName": "[SYN-PAD] Synthetic pad",
+        "quantity": 10.0,
+        "uom": "Units",
+        "unitCost": 12.5,
+        "supplier": "Synthetic supplier",
+        "reference": "SYN-ONLY",
+        "reason": "Synthetic count check",
+        "actorName": "Synthetic manager",
+        "role": "management",
+        "createdAt": "2026-11-30 20:18:04",
+        "picking": "B282/IN/00001",
+        "moveIds": [
+          "244"
+        ]
+      }
+    }
+  ],
+  [
+    {
+      "requestId": "90800e98-7168-43e4-ba72-389999ada7df",
+      "action": "entry",
+      "warehouseId": "45",
+      "productId": "88",
+      "quantity": 10,
+      "reason": "Synthetic count check",
+      "expectedScope": {
+        "identityId": "40",
+        "accessId": "management:all",
+        "companyId": "83"
+      },
+      "unitCost": 12.5,
+      "supplier": "Synthetic supplier",
+      "reference": "SYN-ONLY"
+    },
+    {
+      "record": {
+        "requestId": "90800e98-7168-43e4-ba72-389999ada7df",
+        "action": "entry",
+        "companyId": "83",
+        "companyName": "Synthetic owner C (not granted)",
+        "warehouseId": "45",
+        "productId": "88",
+        "productName": "[SYN-PAD] Synthetic pad",
+        "quantity": 10.0,
+        "uom": "Units",
+        "unitCost": 12.5,
+        "supplier": "Synthetic supplier",
+        "reference": "SYN-ONLY",
+        "reason": "Synthetic count check",
+        "actorName": "Synthetic manager",
+        "role": "management",
+        "createdAt": "2026-11-30 20:18:04",
+        "picking": "B183/IN/00001",
+        "moveIds": [
+          "245"
+        ]
+      }
+    }
+  ],
+  [
+    {
+      "requestId": "87823516-3bd9-401c-894b-a989c3cdc2be",
+      "action": "entry",
+      "warehouseId": "46",
+      "productId": "88",
+      "quantity": 10,
+      "reason": "Synthetic count check",
+      "expectedScope": {
+        "identityId": "40",
+        "accessId": "management:all",
+        "companyId": "83"
+      },
+      "unitCost": 12.5,
+      "supplier": "Synthetic supplier",
+      "reference": "SYN-ONLY"
+    },
+    {
+      "record": {
+        "requestId": "87823516-3bd9-401c-894b-a989c3cdc2be",
+        "action": "entry",
+        "companyId": "83",
+        "companyName": "Synthetic owner C (not granted)",
+        "warehouseId": "46",
+        "productId": "88",
+        "productName": "[SYN-PAD] Synthetic pad",
+        "quantity": 10.0,
+        "uom": "Units",
+        "unitCost": 12.5,
+        "supplier": "Synthetic supplier",
+        "reference": "SYN-ONLY",
+        "reason": "Synthetic count check",
+        "actorName": "Synthetic manager",
+        "role": "management",
+        "createdAt": "2026-11-30 20:18:04",
+        "picking": "B283/IN/00001",
+        "moveIds": [
+          "246"
+        ]
+      }
+    }
+  ],
+  [
+    {
+      "requestId": "8c428d20-5ebf-423a-9fd8-fa4c2f4c2ab8",
+      "action": "entry",
+      "warehouseId": "45",
+      "productId": "88",
+      "quantity": 10,
+      "reason": "Synthetic count check",
+      "expectedScope": {
+        "identityId": "41",
+        "accessId": "submanagement:all",
+        "companyId": "1"
+      },
+      "unitCost": 12.5,
+      "supplier": "Synthetic supplier",
+      "reference": "SYN-ONLY"
+    },
+    {
+      "record": {
+        "requestId": "8c428d20-5ebf-423a-9fd8-fa4c2f4c2ab8",
+        "action": "entry",
+        "companyId": "1",
+        "companyName": "My Company",
+        "warehouseId": "45",
+        "productId": "88",
+        "productName": "[SYN-PAD] Synthetic pad",
+        "quantity": 10.0,
+        "uom": "Units",
+        "unitCost": 12.5,
+        "supplier": "Synthetic supplier",
+        "reference": "SYN-ONLY",
+        "reason": "Synthetic count check",
+        "actorName": "Synthetic deputy",
+        "role": "submanagement",
+        "createdAt": "2026-11-30 20:18:04",
+        "picking": "WH/IN/00007",
+        "moveIds": [
+          "247"
+        ]
+      }
+    }
+  ],
+  [
+    {
+      "requestId": "8a60e138-9d6b-4f77-a368-12eee7e068e8",
+      "action": "entry",
+      "warehouseId": "46",
+      "productId": "88",
+      "quantity": 10,
+      "reason": "Synthetic count check",
+      "expectedScope": {
+        "identityId": "41",
+        "accessId": "submanagement:all",
+        "companyId": "1"
+      },
+      "unitCost": 12.5,
+      "supplier": "Synthetic supplier",
+      "reference": "SYN-ONLY"
+    },
+    {
+      "record": {
+        "requestId": "8a60e138-9d6b-4f77-a368-12eee7e068e8",
+        "action": "entry",
+        "companyId": "1",
+        "companyName": "My Company",
+        "warehouseId": "46",
+        "productId": "88",
+        "productName": "[SYN-PAD] Synthetic pad",
+        "quantity": 10.0,
+        "uom": "Units",
+        "unitCost": 12.5,
+        "supplier": "Synthetic supplier",
+        "reference": "SYN-ONLY",
+        "reason": "Synthetic count check",
+        "actorName": "Synthetic deputy",
+        "role": "submanagement",
+        "createdAt": "2026-11-30 20:18:04",
+        "picking": "B21/IN/00002",
+        "moveIds": [
+          "248"
+        ]
+      }
+    }
+  ],
+  [
+    {
+      "requestId": "43f34968-bc70-488f-b3f0-78805ace5999",
+      "action": "entry",
+      "warehouseId": "45",
+      "productId": "88",
+      "quantity": 10,
+      "reason": "Synthetic count check",
+      "expectedScope": {
+        "identityId": "41",
+        "accessId": "submanagement:all",
+        "companyId": "82"
+      },
+      "unitCost": 12.5,
+      "supplier": "Synthetic supplier",
+      "reference": "SYN-ONLY"
+    },
+    {
+      "record": {
+        "requestId": "43f34968-bc70-488f-b3f0-78805ace5999",
+        "action": "entry",
+        "companyId": "82",
+        "companyName": "Synthetic owner B",
+        "warehouseId": "45",
+        "productId": "88",
+        "productName": "[SYN-PAD] Synthetic pad",
+        "quantity": 10.0,
+        "uom": "Units",
+        "unitCost": 12.5,
+        "supplier": "Synthetic supplier",
+        "reference": "SYN-ONLY",
+        "reason": "Synthetic count check",
+        "actorName": "Synthetic deputy",
+        "role": "submanagement",
+        "createdAt": "2026-11-30 20:18:04",
+        "picking": "B182/IN/00002",
+        "moveIds": [
+          "249"
+        ]
+      }
+    }
+  ],
+  [
+    {
+      "requestId": "07e5e9c4-ce53-4d25-8170-f230a8c33a23",
+      "action": "entry",
+      "warehouseId": "46",
+      "productId": "88",
+      "quantity": 10,
+      "reason": "Synthetic count check",
+      "expectedScope": {
+        "identityId": "41",
+        "accessId": "submanagement:all",
+        "companyId": "82"
+      },
+      "unitCost": 12.5,
+      "supplier": "Synthetic supplier",
+      "reference": "SYN-ONLY"
+    },
+    {
+      "record": {
+        "requestId": "07e5e9c4-ce53-4d25-8170-f230a8c33a23",
+        "action": "entry",
+        "companyId": "82",
+        "companyName": "Synthetic owner B",
+        "warehouseId": "46",
+        "productId": "88",
+        "productName": "[SYN-PAD] Synthetic pad",
+        "quantity": 10.0,
+        "uom": "Units",
+        "unitCost": 12.5,
+        "supplier": "Synthetic supplier",
+        "reference": "SYN-ONLY",
+        "reason": "Synthetic count check",
+        "actorName": "Synthetic deputy",
+        "role": "submanagement",
+        "createdAt": "2026-11-30 20:18:04",
+        "picking": "B282/IN/00002",
+        "moveIds": [
+          "250"
+        ]
+      }
+    }
+  ],
+  [
+    {
+      "requestId": "b56619ba-1407-4a95-9daf-f2fca965042f",
+      "action": "entry",
+      "warehouseId": "45",
+      "productId": "88",
+      "quantity": 10,
+      "reason": "Synthetic count check",
+      "expectedScope": {
+        "identityId": "41",
+        "accessId": "submanagement:all",
+        "companyId": "83"
+      },
+      "unitCost": 12.5,
+      "supplier": "Synthetic supplier",
+      "reference": "SYN-ONLY"
+    },
+    {
+      "record": {
+        "requestId": "b56619ba-1407-4a95-9daf-f2fca965042f",
+        "action": "entry",
+        "companyId": "83",
+        "companyName": "Synthetic owner C (not granted)",
+        "warehouseId": "45",
+        "productId": "88",
+        "productName": "[SYN-PAD] Synthetic pad",
+        "quantity": 10.0,
+        "uom": "Units",
+        "unitCost": 12.5,
+        "supplier": "Synthetic supplier",
+        "reference": "SYN-ONLY",
+        "reason": "Synthetic count check",
+        "actorName": "Synthetic deputy",
+        "role": "submanagement",
+        "createdAt": "2026-11-30 20:18:04",
+        "picking": "B183/IN/00002",
+        "moveIds": [
+          "251"
+        ]
+      }
+    }
+  ],
+  [
+    {
+      "requestId": "4a00fcae-3f98-46e1-baad-81541d11b692",
+      "action": "entry",
+      "warehouseId": "46",
+      "productId": "88",
+      "quantity": 10,
+      "reason": "Synthetic count check",
+      "expectedScope": {
+        "identityId": "41",
+        "accessId": "submanagement:all",
+        "companyId": "83"
+      },
+      "unitCost": 12.5,
+      "supplier": "Synthetic supplier",
+      "reference": "SYN-ONLY"
+    },
+    {
+      "record": {
+        "requestId": "4a00fcae-3f98-46e1-baad-81541d11b692",
+        "action": "entry",
+        "companyId": "83",
+        "companyName": "Synthetic owner C (not granted)",
+        "warehouseId": "46",
+        "productId": "88",
+        "productName": "[SYN-PAD] Synthetic pad",
+        "quantity": 10.0,
+        "uom": "Units",
+        "unitCost": 12.5,
+        "supplier": "Synthetic supplier",
+        "reference": "SYN-ONLY",
+        "reason": "Synthetic count check",
+        "actorName": "Synthetic deputy",
+        "role": "submanagement",
+        "createdAt": "2026-11-30 20:18:04",
+        "picking": "B283/IN/00002",
+        "moveIds": [
+          "252"
+        ]
+      }
+    }
+  ],
+  [
+    {
+      "requestId": "02e4bd8f-f77e-45d6-81b5-088796b78e18",
+      "action": "entry",
+      "warehouseId": "45",
+      "productId": "89",
+      "quantity": 10,
+      "reason": "Synthetic count check",
+      "expectedScope": {
+        "identityId": "40",
+        "accessId": "management:all",
+        "companyId": "1"
+      },
+      "unitCost": 12.5,
+      "supplier": "Synthetic supplier",
+      "reference": "SYN-ONLY"
+    },
+    {
+      "record": {
+        "uom": "Units",
+        "role": "management",
+        "action": "entry",
+        "reason": "Synthetic count check",
+        "moveIds": [
+          "253"
+        ],
+        "picking": "WH/IN/00008",
+        "quantity": 10.0,
+        "supplier": "Synthetic supplier",
+        "unitCost": 12.5,
+        "actorName": "Synthetic manager",
+        "companyId": "1",
+        "createdAt": "2026-11-30 20:18:04",
+        "productId": "89",
+        "reference": "SYN-ONLY",
+        "requestId": "02e4bd8f-f77e-45d6-81b5-088796b78e18",
+        "companyName": "My Company",
+        "productName": "[SYN-ROT] Synthetic rotor",
+        "warehouseId": "45"
+      }
+    }
+  ],
+  [
+    {
+      "requestId": "1b9af1a0-9328-43f3-9425-9a0bdcf1964e",
+      "action": "adjustment",
+      "warehouseId": "45",
+      "productId": "89",
+      "quantity": -7,
+      "reason": "Synthetic count check",
+      "expectedScope": {
+        "identityId": "41",
+        "accessId": "submanagement:all",
+        "companyId": "1"
+      }
+    },
+    {
+      "record": {
+        "requestId": "1b9af1a0-9328-43f3-9425-9a0bdcf1964e",
+        "action": "adjustment",
+        "companyId": "1",
+        "companyName": "My Company",
+        "warehouseId": "45",
+        "productId": "89",
+        "productName": "[SYN-ROT] Synthetic rotor",
+        "quantity": -7.0,
+        "uom": "Units",
+        "unitCost": null,
+        "supplier": "",
+        "reference": "",
+        "reason": "Synthetic count check",
+        "actorName": "Synthetic deputy",
+        "role": "submanagement",
+        "createdAt": "2026-11-30 20:18:04",
+        "picking": "",
+        "moveIds": [
+          "254"
+        ]
+      }
+    }
+  ]
+]

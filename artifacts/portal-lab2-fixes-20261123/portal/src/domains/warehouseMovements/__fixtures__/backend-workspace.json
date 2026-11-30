@@ -1,0 +1,109 @@
+{
+  "scope": {
+    "identityId": "40",
+    "accessId": "management:all",
+    "companyId": "1"
+  },
+  "role": "management",
+  "companyName": "My Company",
+  "currency": "USD",
+  "canRecord": true,
+  "recordWarehouses": [
+    {
+      "id": "45",
+      "label": "Bodega B1 \u00b7 Bodega 1"
+    },
+    {
+      "id": "46",
+      "label": "Bodega B2 \u00b7 Synthetic Bodega 2"
+    }
+  ],
+  "filters": {
+    "start": "2026-11-01",
+    "end": "2026-11-30",
+    "place": "",
+    "type": "",
+    "routeId": "",
+    "q": "",
+    "folio": ""
+  },
+  "places": [
+    {
+      "id": "bodega:45",
+      "kind": "bodega",
+      "label": "Bodega B1 \u00b7 Bodega 1"
+    },
+    {
+      "id": "bodega:46",
+      "kind": "bodega",
+      "label": "Bodega B2 \u00b7 Synthetic Bodega 2"
+    },
+    {
+      "id": "mini:81",
+      "kind": "mini",
+      "label": "Mini almac\u00e9n CENTRO"
+    },
+    {
+      "id": "parcel",
+      "kind": "parcel",
+      "label": "Paqueter\u00eda en tr\u00e1nsito"
+    }
+  ],
+  "types": [
+    {
+      "id": "receipt",
+      "label": "Entrada / compra"
+    },
+    {
+      "id": "supply",
+      "label": "Surtido a mini almac\u00e9n"
+    },
+    {
+      "id": "return",
+      "label": "Regreso de sobrantes"
+    },
+    {
+      "id": "adjustment",
+      "label": "Ajuste autorizado"
+    },
+    {
+      "id": "customer",
+      "label": "Entrega a cliente"
+    },
+    {
+      "id": "customer_return",
+      "label": "Devoluci\u00f3n de cliente"
+    },
+    {
+      "id": "parcel",
+      "label": "Paqueter\u00eda"
+    },
+    {
+      "id": "supplier_return",
+      "label": "Devoluci\u00f3n a proveedor"
+    },
+    {
+      "id": "internal",
+      "label": "Otro traspaso"
+    }
+  ],
+  "routes": [
+    {
+      "id": "81",
+      "code": "CENTRO"
+    }
+  ],
+  "totals": {
+    "in": 0,
+    "out": 0,
+    "transfer": 0,
+    "valueIn": 0,
+    "valueOut": 0,
+    "valueTransfer": 0,
+    "byType": [],
+    "count": 0
+  },
+  "rows": [],
+  "offset": 0,
+  "nextOffset": null
+}
