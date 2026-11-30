@@ -98,7 +98,7 @@ export function PortalGuard({
   const showLoads = role === "warehouse_view" && canOpenWarehouseLoads(warehouseInventory.bodegas,session.accesses);
   return (
     <AppShell portalLabel={role === "seller" && isCombinedSeller(session) ? "Vendedor" : role === "warehouse_view" ? "Almacén" : portalRoles[role].label} companyName={role === "seller" || role === "warehouse_view" || hideCompanySelector ? "" : session.activeAccess.companyName} userName={session.name}
-      fallbackBrand={role === "warehouse_view" ? "Vafri" : undefined}
+      brandName={role === "warehouse_view" ? "Vafri" : undefined}
       navigation={portalNavigation(role, {catalog, supply: role === "seller" && isCombinedSeller(session), loads: showLoads, warehouses: warehouseInventory.bodegas?.map(b=>b.warehouse)})} working={working || operationPending} navigationBlocked={operationPending} error={error} onLogout={() => void logout()}>
       <SessionExpiryNotice {...keeper} />
       <Fragment

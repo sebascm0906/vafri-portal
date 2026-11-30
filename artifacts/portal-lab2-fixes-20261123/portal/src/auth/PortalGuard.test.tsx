@@ -71,6 +71,8 @@ it.each([
  vi.stubGlobal('fetch',fetcher);
  render(<PortalGuard role="warehouse_view"><Child/></PortalGuard>);
  await screen.findByText('Contenido de trabajo');
+ expect(screen.getByRole('img',{name:'Vafri Ceramic'})).toBeTruthy();
+ expect(screen.queryByText('Todas las empresas')).toBeNull();
  if(expectsLoads){
   expect(await screen.findByRole('link',{name:'Cargas y devoluciones'})).toBeTruthy();
   expect(screen.getAllByRole('link',{name:'Inventario'}).map(link=>link.getAttribute('href'))).toEqual(['/bodegas/b1/inventario','/bodegas/b2/inventario']);
