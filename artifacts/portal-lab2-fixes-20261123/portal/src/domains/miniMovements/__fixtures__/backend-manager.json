@@ -1,0 +1,200 @@
+{
+  "contract": "route-movement-history/1",
+  "scope": {
+    "identityId": "621",
+    "accessId": "grant:240",
+    "role": "management",
+    "key": "65dd54f9ecc2611fed9a26696f1c4d3635d5fcb96531f33919363d63dbed26ab"
+  },
+  "asOf": "2026-11-30T18:41:59.037184Z",
+  "rows": [
+    {
+      "eventId": "stock.move:865",
+      "source": "stock.move",
+      "occurredAt": "2026-11-30T15:00:00.000000Z",
+      "recordedAt": "2026-11-30T18:36:38.850927Z",
+      "type": "entry",
+      "stockEffect": "in",
+      "status": "done",
+      "routeIds": [
+        "402"
+      ],
+      "companyId": "1",
+      "product": {
+        "id": "486",
+        "name": "History synthetic bolt",
+        "sku": ""
+      },
+      "quantity": 3.0,
+      "uom": {
+        "id": "1",
+        "name": "Units"
+      },
+      "from": {
+        "id": "3003",
+        "name": "History synthetic outside",
+        "inScope": false
+      },
+      "to": {
+        "id": "2994",
+        "name": "Synthetic mobile root/Centro",
+        "inScope": true
+      },
+      "references": {
+        "moveId": "865",
+        "pickingId": null,
+        "pickingName": null
+      },
+      "actor": null
+    },
+    {
+      "eventId": "stock.move:864",
+      "source": "stock.move",
+      "occurredAt": "2026-11-30T01:00:00.000000Z",
+      "recordedAt": "2026-11-30T18:36:38.850927Z",
+      "type": "exit",
+      "stockEffect": "out",
+      "status": "done",
+      "routeIds": [
+        "402"
+      ],
+      "companyId": "1",
+      "product": {
+        "id": "486",
+        "name": "History synthetic bolt",
+        "sku": ""
+      },
+      "quantity": 1.0,
+      "uom": {
+        "id": "1",
+        "name": "Units"
+      },
+      "from": {
+        "id": "2994",
+        "name": "Synthetic mobile root/Centro",
+        "inScope": true
+      },
+      "to": {
+        "id": "3003",
+        "name": "History synthetic outside",
+        "inScope": false
+      },
+      "references": {
+        "moveId": "864",
+        "pickingId": null,
+        "pickingName": null
+      },
+      "actor": null
+    },
+    {
+      "eventId": "stock.move:863",
+      "source": "stock.move",
+      "occurredAt": "2026-11-29T18:00:00.000000Z",
+      "recordedAt": "2026-11-30T18:36:38.850927Z",
+      "type": "entry",
+      "stockEffect": "in",
+      "status": "done",
+      "routeIds": [
+        "402"
+      ],
+      "companyId": "1",
+      "product": {
+        "id": "486",
+        "name": "History synthetic bolt",
+        "sku": ""
+      },
+      "quantity": 2.0,
+      "uom": {
+        "id": "1",
+        "name": "Units"
+      },
+      "from": {
+        "id": "3003",
+        "name": "History synthetic outside",
+        "inScope": false
+      },
+      "to": {
+        "id": "2994",
+        "name": "Synthetic mobile root/Centro",
+        "inScope": true
+      },
+      "references": {
+        "moveId": "863",
+        "pickingId": null,
+        "pickingName": null
+      },
+      "actor": null
+    }
+  ],
+  "routes": [
+    {
+      "id": "402",
+      "name": "Centro",
+      "code": "CENTRO"
+    },
+    {
+      "id": "404",
+      "name": "Morelia",
+      "code": "MORELIA"
+    }
+  ],
+  "locations": [
+    {
+      "id": "2994",
+      "name": "Synthetic mobile root/Centro",
+      "routeId": "402",
+      "companyId": "1"
+    },
+    {
+      "id": "2995",
+      "name": "Synthetic mobile root/Centro",
+      "routeId": "402",
+      "companyId": "170"
+    },
+    {
+      "id": "2996",
+      "name": "Synthetic mobile root/Centro",
+      "routeId": "402",
+      "companyId": "171"
+    },
+    {
+      "id": "3000",
+      "name": "Synthetic mobile root/Morelia",
+      "routeId": "404",
+      "companyId": "1"
+    },
+    {
+      "id": "3001",
+      "name": "Synthetic mobile root/Morelia",
+      "routeId": "404",
+      "companyId": "170"
+    },
+    {
+      "id": "3002",
+      "name": "Synthetic mobile root/Morelia",
+      "routeId": "404",
+      "companyId": "171"
+    }
+  ],
+  "nextCursor": null,
+  "scannedCount": 3,
+  "coverage": {
+    "physicalSource": "stock.move:done",
+    "eventSources": [
+      "vafri.supply.reservation.fraction",
+      "vafri.supply.reservation.event",
+      "vafri.load.audit"
+    ],
+    "reservationsAffectPhysicalStock": false,
+    "actorMayBeUnknown": true,
+    "consignedStockIncluded": false,
+    "historyScope": "currently_granted_route_locations",
+    "excluded": [
+      "financial_events",
+      "unrecorded_events",
+      "unattributed_seller_movements"
+    ],
+    "pagination": "signed_keyset_refresh_on_detected_native_edit",
+    "emptyPageMayContinue": true
+  }
+}

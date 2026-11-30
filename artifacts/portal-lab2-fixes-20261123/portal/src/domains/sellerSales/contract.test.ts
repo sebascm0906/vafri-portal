@@ -56,3 +56,11 @@ it('contrasta éxito y rechazo HTTP reales del backend y conserva operación ind
  expect(rejectedFixture.status).toBe(200);expect(knownRejection(rejected,JSON.stringify({catalogRevision:'revision',operationId:rejected.operationId}))).toBe(true);
  expect(knownRejection(rejected,JSON.stringify({catalogRevision:'revision',operationId:success.operationId}))).toBe(false);
 });
+
+it('retains explicit pricing activation without inferring it for legacy workspaces',()=>{
+ expect(parseWorkspace(fixture(),scope).pricingContract).toBeUndefined();
+ for(const pricingRequired of [true,false])expect(parseWorkspace({...fixture(),pricingContract:'seller-invoice-price/2',pricingRequired},scope)).toMatchObject({pricingContract:'seller-invoice-price/2',pricingRequired});
+});
+it('rejects partial, unknown or non-mini pricing activation',()=>{
+ for(const patch of [{pricingContract:'seller-invoice-price/2'},{pricingRequired:true},{pricingContract:'seller-invoice-price/3',pricingRequired:true},{pricingContract:'seller-invoice-price/2',pricingRequired:'true'},{pricingContract:'seller-invoice-price/2',pricingRequired:true,contract:undefined},{pricingContract:'seller-invoice-price/2',pricingRequired:true,catalogRevision:undefined}])expect(()=>parseWorkspace({...fixture(),...patch},scope)).toThrow();
+});

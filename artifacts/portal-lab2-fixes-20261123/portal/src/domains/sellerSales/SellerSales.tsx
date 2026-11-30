@@ -1,11 +1,15 @@
 'use client';
-import {useContext,useEffect,useMemo,useState,useSyncExternalStore} from 'react';
+import {useContext,useEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
 import {PortalScopeContext} from '@/auth/PortalGuard';
 import {PortalWorkspaceContext} from '@/auth/portal-workspace-context';
 import {PortalApi} from '@/auth/portal-api';
 import {ERRORS,MINI_ERRORS,REASONS,OFFER_REASONS,priceReady,allowedDiscount,lineCents,listLabel,money,routeLabel,parseSales,parseWorkspace,type Customer,type Sale,type Workspace} from './contract';
+import {requestInvoiceQuote,type InvoiceQuote} from './pricing';
+import {InvoiceQuoteSummary} from './InvoiceQuoteSummary';
+import {recoverSaleResponse} from './recovery';
+import {SaleReceipt} from './SaleReceipt';
 import {SaleSettlementActions} from './SaleSettlement';
-import {readPending,savePending,clearPending,knownRejection,matchesPending,withSaleLock} from './pending';
+import {readPending,savePending,clearPending,knownRejection,matchesPending,withSaleLock,saleEndpoint} from './pending';
 import s from './SellerSales.module.css';
 
 const DAYS=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
@@ -78,45 +82,66 @@ function SaleForm({data,customer,onBack,onSold,onReload}:{data:Workspace;custome
  const [cart,setCart]=useState<Cart>({}),[query,setQuery]=useState(''),[confirming,setConfirming]=useState(false),[invoice,setInvoice]=useState(customer.invoiceDefault);
  const [stale,setStale]=useState(false);
  const mini=data.contract==='seller-mini/2';
+ const priced=data.pricingContract==='seller-invoice-price/2';
+ const [quote,setQuote]=useState<InvoiceQuote|null>(null),[quoting,setQuoting]=useState(false),[expiredQuote,setExpiredQuote]=useState<string|null>(null);
+ const quoteRequest=useRef<AbortController|null>(null);
+ useEffect(()=>()=>quoteRequest.current?.abort(),[]);
+ useEffect(()=>{if(!quote)return;const timer=setTimeout(()=>setExpiredQuote(quote.quoteId),Math.max(0,Date.parse(quote.expiresAt)-Date.now()));return()=>clearTimeout(timer);},[quote]);
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[pending,setPending]=useState<string|null>(null),[receipt,setReceipt]=useState<string|null>(null);
+ const [receiptOperation,setReceiptOperation]=useState<string|null>(null);
  const markPending=useContext(PortalWorkspaceContext)?.setPending;
  useEffect(()=>{markPending?.(busy||!!pending);return()=>markPending?.(false);},[markPending,busy,pending]);
  const prices=new Map(customer.prices.map(p=>[p.productId,p]));
  const products=data.products.filter(p=>p.available>0&&(mini||prices.has(p.id))&&(!query.trim()||p.name.toLowerCase().includes(query.trim().toLowerCase())||p.sku.toLowerCase().includes(query.trim().toLowerCase())));
  const lines=Object.entries(cart).filter(([,l])=>l.quantity>0).map(([id,l])=>({id,...l,price:prices.get(id)!.unitPrice,name:data.products.find(p=>p.id===id)!.name,cents:lineCents(prices.get(id)!.unitPrice,l.discount,l.quantity)}));
- const total=lines.reduce((a,l)=>a+l.cents,0);
- const set=(id:string,patch:Partial<{quantity:number;discount:number}>)=>{if(busy||pending||receipt||stale)return;setCart(c=>({...c,[id]:{...(c[id]??{quantity:0,discount:0}),...patch}}));setConfirming(false);setError('');};
+ const total=priced?(quote?.totalCents??0):lines.reduce((a,l)=>a+l.cents,0);
+ const quoteExpired=!!quote&&expiredQuote===quote.quoteId;
+ const set=(id:string,patch:Partial<{quantity:number;discount:number}>)=>{if(busy||quoting||pending||receipt||stale)return;setQuote(null);setCart(c=>({...c,[id]:{...(c[id]??{quantity:0,discount:0}),...patch}}));setConfirming(false);setError('');};
+ async function review(){
+  if(busy||quoting||pending||stale||!lines.length)return;
+  if(!priced){setConfirming(true);return;}
+  const controller=new AbortController();quoteRequest.current=controller;setQuoting(true);setError('');setQuote(null);setConfirming(false);
+  try{const next=await requestInvoiceQuote(scope,{customerId:customer.id,catalogRevision:data.catalogRevision!,invoiceRequested:invoice,lines:lines.map(l=>({productId:l.id,quantity:l.quantity,discount:l.discount}))},controller.signal);
+   if(!controller.signal.aborted){setQuote(next);setExpiredQuote(null);setConfirming(true);}
+  }catch{if(!controller.signal.aborted)setError('No se pudo cotizar la venta. Revisa tu conexión y vuelve a calcular el importe.');}
+  finally{if(!controller.signal.aborted){quoteRequest.current=null;setQuoting(false);}}
+ }
  async function submit(){
-  if(busy||stale||!lines.length)return;setBusy(true);setError('');
-  const payload=pending??JSON.stringify({operationId:crypto.randomUUID(),createdAt:new Date().toISOString().replace(/\.\d{3}Z$/,'.000Z'),customerId:customer.id,
+  if(busy||stale||!lines.length)return;
+  // Event-handler deadline check also covers throttled background-tab timers.
+  // eslint-disable-next-line react-hooks/purity
+  if(priced&&!pending&&(!quote||quoteExpired||Date.parse(quote.expiresAt)<=Date.now())){if(quote)setExpiredQuote(quote.quoteId);return;}
+  setBusy(true);setError('');
+  const payload=pending??JSON.stringify(priced?{operationId:crypto.randomUUID(),createdAt:new Date().toISOString().replace(/\.\d{3}Z$/,'.000Z'),quoteId:quote!.quoteId,expectedTotalCents:quote!.totalCents}:{operationId:crypto.randomUUID(),createdAt:new Date().toISOString().replace(/\.\d{3}Z$/,'.000Z'),customerId:customer.id,
    lines:lines.map(l=>({productId:l.id,quantity:l.quantity,discount:l.discount})),expectedTotalCents:total,invoiceRequested:invoice,...(mini?{catalogRevision:data.catalogRevision}:{})});
   try{
    await withSaleLock(scope,async()=>{
    savePending(scope,payload);setPending(payload);
    const session=await new PortalApi().restore();
    if(session.identityId!==scope.identityId||session.activeAccess?.id!==scope.accessId||String(session.activeAccess.companyId)!==scope.companyId)throw new Error('forbidden');
-   const r=await fetch('/portal/seller/sales',{method:'POST',credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(30000),
+   const r=await fetch(saleEndpoint(payload),{method:'POST',credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(30000),
     headers:{'Content-Type':'application/json','X-Vafri-CSRF':session.csrfToken,'X-Vafri-Identity':scope.identityId,'X-Vafri-Access':scope.accessId,'X-Vafri-Company':scope.companyId},body:payload});
    const body=await r.json().catch(()=>({}));
-   if(!r.ok){if(knownRejection(body?.result??body,payload)){clearPending(scope,payload);setPending(null);if((body?.result??body)?.code==='version_conflict')setStale(true);}throw new Error(body?.code||'service');}
+   if(!r.ok){if(knownRejection(body?.result??body,payload)){clearPending(scope,payload);setPending(null);if(priced){setQuote(null);setConfirming(false);}if((body?.result??body)?.code==='version_conflict')setStale(true);}throw new Error(body?.result?.code||body?.code||'service');}
    const result=body?.result;
-   if(result?.code!=='ok'){if(knownRejection(result,payload)){clearPending(scope,payload);setPending(null);if(result?.code==='version_conflict')setStale(true);}throw new Error(result?.code||'service');}
+   if(result?.code!=='ok'){if(knownRejection(result,payload)){clearPending(scope,payload);setPending(null);if(priced){setQuote(null);setConfirming(false);}if(result?.code==='version_conflict')setStale(true);}throw new Error(result?.code||'service');}
    if(!matchesPending(payload,result))throw new Error('service');
    const names=Array.isArray(result.orderNames)?result.orderNames:result.orderName?[result.orderName]:Array.isArray(result.orderIds)?result.orderIds.map((id:unknown)=>`#${String(id)}`):[];
    if(!names.length)throw new Error('service');
-   clearPending(scope,payload);setReceipt(names.join(', '));setPending(null);if(body.sales)onSold(parseSales(body.sales));
+   clearPending(scope,payload);setReceiptOperation(result.operationId??null);setReceipt(names.join(', '));setPending(null);if(body.sales)onSold(parseSales(body.sales));
    });
-  }catch(e){const code=e instanceof Error?e.message:'';setError(code==='pending_storage'?'No se puede conservar la venta de forma segura en este navegador. No se envió una operación nueva.':code==='pending_sale'?'Hay una venta pendiente. Recarga para recuperar la misma operación.':(mini?MINI_ERRORS:ERRORS)[code]??'No se confirmó la venta. Puedes reintentar la misma venta sin duplicarla.');}
+  }catch(e){const code=e instanceof Error?e.message:'';setError(code==='pending_storage'?'No se puede conservar la venta de forma segura en este navegador. No se envió una operación nueva.':code==='pending_sale'?'Hay una venta pendiente. Recarga para recuperar la misma operación.':({pricing_quote_expired:'La cotización venció. Revisa de nuevo la venta.',pricing_routing_incomplete:'La facturación de esta venta requiere revisión comercial.',pricing_tax_unsupported:'La configuración de impuestos requiere revisión.',pricing_rounding_unsupported:'No se pudo confirmar el redondeo del importe. Revisa la configuración.'} as Record<string,string>)[code]??(mini?MINI_ERRORS:ERRORS)[code]??'No se confirmó la venta. Puedes reintentar la misma venta sin duplicarla.');}
   finally{setBusy(false);}
  }
  if(receipt)return <div className={s.receipt} role="status"><h2>Venta registrada</h2><p>Pedido(s) <strong>{receipt}</strong> · {money(total)} de contado.</p>
+  {receiptOperation&&<SaleReceipt operationId={receiptOperation}/>}
   <p className={s.hint}>La mercancía quedó reservada para esta venta. Cóbrala y entrégala con firma del cliente en <a href="#ventas">Ventas de la carga</a>.</p>
   <div className={s.actions}><button type="button" onClick={()=>{onReload();onBack();}}>Vender a otro cliente</button></div></div>;
  // The real best discount for this customer (owner 2026-11-29: no generic 19 % when no product allows it).
  const bestDiscount=customer.discountsAllowed?Math.max(0,...data.products.filter(p=>p.available>0&&priceReady(prices.get(p.id),mini)&&(!mini||p.sellable)).map(p=>allowedDiscount(prices.get(p.id)!,mini))):0;
  return <div className={s.sale}>
   <div className={s.products}>
-   <button type="button" className={s.link} onClick={onBack} disabled={busy||!!pending}>← Cambiar cliente</button>
+   <button type="button" className={s.link} onClick={onBack} disabled={busy||quoting||!!pending}>← Cambiar cliente</button>
    <p className={s.hint}>{customer.address} · {listLabel(customer.priceList)} · {!customer.discountsAllowed?'Sin descuento':bestDiscount>0?`Descuento hasta ${bestDiscount}%, sin bajar del precio mínimo de cada producto`:'Sin descuento: los productos ya están en su precio mínimo'}</p>
    {mini&&!customer.cashAllowed&&<p role="status" className={s.blocked}>Sólo consulta: {OFFER_REASONS[customer.cashReason]??REASONS[customer.cashReason]??'Este cliente no tiene venta autorizada.'}</p>}
    <label className={s.search}>Buscar producto<input value={query} maxLength={100} placeholder="Nombre o clave" onChange={e=>setQuery(e.target.value)}/></label>
@@ -124,21 +149,22 @@ function SaleForm({data,customer,onBack,onSold,onReload}:{data:Workspace;custome
     <div><strong>{p.name}</strong><small>Disponibles: {p.available}{p.uom?` ${p.uom.name}`:''}</small>{mini&&!ready&&<small className={s.blocked}>{OFFER_REASONS[reason??'']??REASONS[reason??'']??'Producto pendiente de autorización comercial.'}</small>}</div>
     <span className={s.price}>{price?money(Math.round(price.unitPrice*100)):'Sin precio'}</span>
     <label className={s.qty}><span className={s.sr}>Cantidad de {p.name}</span>
-     <input type="number" inputMode="numeric" min={0} max={p.available} value={line?.quantity??0} disabled={!ready||!p.available||busy||!!pending||stale}
+     <input type="number" inputMode="numeric" min={0} max={p.available} value={line?.quantity??0} disabled={!ready||!p.available||busy||quoting||!!pending||stale}
       onChange={e=>set(p.id,{quantity:Math.max(0,Math.min(p.available,Math.floor(Number(e.target.value)||0)))})}/></label>
     {customer.discountsAllowed&&ready&&price&&<label className={s.discount}><span className={s.sr}>Descuento de {p.name}</span>
-     <select value={line?.discount??0} disabled={busy||!!pending||stale} onChange={e=>set(p.id,{discount:Number(e.target.value)})}>{Array.from({length:allowedDiscount(price,mini)+1},(_,i)=><option key={i} value={i}>{i}%</option>)}</select></label>}
+     <select value={line?.discount??0} disabled={busy||quoting||!!pending||stale} onChange={e=>set(p.id,{discount:Number(e.target.value)})}>{Array.from({length:allowedDiscount(price,mini)+1},(_,i)=><option key={i} value={i}>{i}%</option>)}</select></label>}
     {customer.discountsAllowed&&ready&&price&&allowedDiscount(price,mini)<19&&<small>Máx. {allowedDiscount(price,mini)}% por precio mínimo</small>}
    </li>;})}</ul>
    {!products.length&&<p>{query.trim()?'No hay productos disponibles que coincidan con la búsqueda.':'No hay productos con existencias disponibles en tu minialmacén.'}</p>}
   </div>
   <aside className={s.cart} aria-label="Resumen de la venta"><h2>Venta de contado</h2>
-   {!lines.length?<p className={s.hint}>Agrega cantidades para armar la venta.</p>:<ul>{lines.map(l=><li key={l.id}><span>{l.quantity} × {l.name}{l.discount?` (−${l.discount}%)`:''}</span><strong>{money(l.cents)}</strong></li>)}</ul>}
-   <p className={s.total}><span>Total</span><strong>{money(total)}</strong></p>
-   <label className={s.invoice}><input type="checkbox" checked={invoice} disabled={busy||!!pending||stale} onChange={e=>{setInvoice(e.target.checked);setConfirming(false);}}/> Con factura{customer.invoiceDefault?' (el cliente pide factura)':''}</label>
+   {!lines.length?<p className={s.hint}>Agrega cantidades para armar la venta.</p>:<ul>{lines.map(l=><li key={l.id}><span>{l.quantity} × {l.name}{l.discount?` (−${l.discount}%)`:''}</span>{!priced&&<strong>{money(l.cents)}</strong>}</li>)}</ul>}
+   {priced?(quote?<InvoiceQuoteSummary quote={quote} productNames={Object.fromEntries(data.products.map(p=>[p.id,p.name]))}/>:<p className={s.hint}>Revisa la venta para consultar el importe comercial, el IVA adicional por factura y el total.</p>):<p className={s.total}><span>Total</span><strong>{money(total)}</strong></p>}
+   <label className={s.invoice}><input type="checkbox" checked={invoice} disabled={busy||quoting||!!pending||stale} onChange={e=>{setInvoice(e.target.checked);setQuote(null);setConfirming(false);}}/> Con factura{customer.invoiceDefault?' (el cliente pide factura)':''}</label>
    {error&&<p role="alert" className={s.error}>{error}{error.startsWith('Los precios')&&<button type="button" className={s.link} onClick={onReload}>Actualizar</button>}</p>}
-   {!confirming&&!pending?<button type="button" disabled={!lines.length||busy||stale} onClick={()=>setConfirming(true)}>Revisar y confirmar</button>:
-    <div className={s.confirm}><p>¿Confirmas la venta de contado a <strong>{customer.name}</strong> por <strong>{money(total)}</strong>, <strong>{invoice?'con factura':'sin factura'}</strong>?</p>
+   {priced&&quoteExpired&&!pending&&<p role="status">La cotización venció. Revisa nuevamente el importe antes de confirmar.</p>}
+   {(!confirming||quoteExpired)&&!pending?<button type="button" disabled={!lines.length||busy||quoting||stale} onClick={()=>void review()}>{quoting?'Cotizando…':'Revisar y confirmar'}</button>:
+    <div className={s.confirm}><p>¿Confirmas la venta de contado a <strong>{customer.name}</strong> por <strong>{money(total)}</strong>, <strong>{(priced?quote?.invoiceEffective:invoice)?'con factura':'sin factura'}</strong>?</p>
      <div className={s.actions}><button type="button" className={s.secondary} disabled={busy||!!pending} onClick={()=>{setConfirming(false);setPending(null);setError('');}}>Volver</button>
       <button type="button" disabled={busy||stale} onClick={()=>void submit()}>{busy?'Registrando…':pending?'Reintentar misma venta':'Confirmar venta'}</button></div></div>}
   </aside>
@@ -152,11 +178,12 @@ function SalesList({sales,onChanged}:{sales:Sale[];onChanged:(sales:Sale[])=>voi
   <div><strong>{x.name}</strong> · {x.customer}<small>{new Date(x.createdAt.replace(' ','T')+'Z').toLocaleString('es-MX')}</small></div>
   <strong>{money(Math.round(x.total*100))}</strong>
   <ul>{x.lines.map((l,i)=><li key={i}>{l.quantity} × {l.product}</li>)}</ul>
-  {x.document&&<p className={x.document.kind==='pending'?s.blocked:s.hint}>{/* The document and its issuer stay in the back (owner 2026-11-28): the seller sees only con/sin factura. */}{x.document.invoiceRequested?'Con factura':'Sin factura'}{x.document.kind==='pending'?' — Facturación lo revisa antes de cerrar la semana.':''}</p>}<SaleSettlementActions sale={x} onChanged={onChanged}/></li>)}</ul></>;
+  {x.document&&<p className={x.document.kind==='pending'?s.blocked:s.hint}>{/* The document and its issuer stay in the back (owner 2026-11-28): the seller sees only con/sin factura. */}{x.document.invoiceRequested?'Con factura':'Sin factura'}{x.document.kind==='pending'?' — Facturación lo revisa antes de cerrar la semana.':''}</p>}{x.settlement&&<SaleReceipt key={x.settlement.operationId} operationId={x.settlement.operationId}/>}<SaleSettlementActions sale={x} onChanged={onChanged}/></li>)}</ul></>;
 }
 
 function RecoverSale({scope,payload,onResolved}:{scope:NonNullable<React.ContextType<typeof PortalScopeContext>>;payload:string;onResolved:()=>void}){
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[done,setDone]=useState(false);
+ const [receiptOperation,setReceiptOperation]=useState<string|null>(null);
  const markPending=useContext(PortalWorkspaceContext)?.setPending;
  useEffect(()=>{markPending?.(!done);return()=>markPending?.(false);},[markPending,done]);
  async function retry(){
@@ -165,9 +192,9 @@ function RecoverSale({scope,payload,onResolved}:{scope:NonNullable<React.Context
    await withSaleLock(scope,async()=>{
    const session=await new PortalApi().restore();
    if(session.identityId!==scope.identityId||session.activeAccess?.id!==scope.accessId||String(session.activeAccess.companyId)!==scope.companyId)throw new Error('forbidden');
-   const r=await fetch('/portal/seller/sales',{method:'POST',credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(30000),headers:{'Content-Type':'application/json','X-Vafri-CSRF':session.csrfToken,'X-Vafri-Identity':scope.identityId,'X-Vafri-Access':scope.accessId,'X-Vafri-Company':scope.companyId},body:payload});
+   const r=await recoverSaleResponse(payload,{'Content-Type':'application/json','X-Vafri-CSRF':session.csrfToken,'X-Vafri-Identity':scope.identityId,'X-Vafri-Access':scope.accessId,'X-Vafri-Company':scope.companyId});
    const body=await r.json().catch(()=>({}));const result=body?.result??body;
-   if(r.ok&&result.code==='ok'&&matchesPending(payload,result)){clearPending(scope,payload);setDone(true);return;}
+   if(r.ok&&result.code==='ok'&&matchesPending(payload,result)){clearPending(scope,payload);setReceiptOperation(result.operationId??null);setDone(true);return;}
    if(knownRejection(result,payload)){clearPending(scope,payload);setDone(true);setError(MINI_ERRORS[result.code]??'La venta no se registró. Revisa el inventario antes de volver a vender.');return;}
    throw new Error(result.code??'service');
    });
@@ -178,6 +205,7 @@ function RecoverSale({scope,payload,onResolved}:{scope:NonNullable<React.Context
   <p>Conservamos la operación original para consultar su resultado sin duplicarla.</p>
   {error&&<p role="alert">{error}</p>}
   {done&&!error&&<p role="status">Venta registrada. Consulta sus pedidos en Ventas de la carga.</p>}
+  {done&&!error&&receiptOperation&&<SaleReceipt operationId={receiptOperation}/>}
   {done?<button type="button" onClick={onResolved}>Continuar</button>:<button type="button" disabled={busy} onClick={()=>void retry()}>{busy?'Consultando…':'Reintentar misma venta'}</button>}
  </section>;
 }

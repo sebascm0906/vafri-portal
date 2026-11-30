@@ -1,6 +1,8 @@
 import {afterEach,expect,it,vi} from 'vitest';
 import {cleanup,fireEvent,render,screen,waitFor} from '@testing-library/react';
 import {PortalScopeContext} from '@/auth/PortalGuard';
+import {PortalWorkspaceContext} from '@/auth/portal-workspace-context';
+import type {PortalSession} from '@/auth/portal-api';
 import {MiniWarehouses} from './MiniWarehouses';
 import {base,row,scope,warehouse} from './fixtures';
 const response=(data:unknown)=>({ok:true,status:200,json:async()=>data});
@@ -41,4 +43,14 @@ it('labels partial configuration without treating missing company locations as z
  const partial={...warehouse,configurationStatus:'partial',configuredCompanyCount:1};
  vi.stubGlobal('fetch',vi.fn().mockResolvedValueOnce(response({...base,warehouses:[partial]})).mockResolvedValueOnce(response({...base,warehouses:[partial],selectedWarehouseId:warehouse.id,inventoryState:'available',rows:[row]})));
  render(view());await screen.findByText('Configuración parcial');fireEvent.click(screen.getByRole('button',{name:'Consultar Mini almacén Centro'}));await screen.findByText('Faltan ubicaciones por configurar. La consulta incluye sólo las empresas con un vínculo disponible.');expect(screen.getByText('Empresas autorizadas: VAFRI · MEF')).toBeTruthy();expect(screen.queryByText('Sin existencias registradas en las ubicaciones configuradas de esta ruta.')).toBeNull();
+});
+vi.mock('../miniMovements/MiniMovements',()=>({MiniMovements:({scope,routeId}:{scope:{identityId:string;accessId:string;role:string};routeId?:string})=><div data-testid="movement-scope">{JSON.stringify({scope,routeId})}</div>}));
+
+it('opens movements for the authorized physical route and executive role',async()=>{
+ const actualWarehouse={...warehouse,id:'7'};
+ vi.stubGlobal('fetch',vi.fn().mockResolvedValueOnce(response({...base,warehouses:[actualWarehouse]})).mockResolvedValueOnce(response({...base,warehouses:[actualWarehouse],selectedWarehouseId:'7',inventoryState:'empty'})));
+ const session={identityId:scope.identityId,activeAccess:{id:scope.accessId,role:'management',companyId:scope.companyId}} as PortalSession;
+ render(<PortalWorkspaceContext.Provider value={{session,setPending:()=>{}}}>{view()}</PortalWorkspaceContext.Provider>);
+ fireEvent.click(await screen.findByRole('button',{name:'Consultar Mini almacén Centro'}));await screen.findByRole('button',{name:'Ver movimientos'});
+ fireEvent.click(screen.getByRole('button',{name:'Ver movimientos'}));expect(JSON.parse(screen.getByTestId('movement-scope').textContent!)).toEqual({scope:{identityId:scope.identityId,accessId:scope.accessId,role:'management'},routeId:'7'});
 });

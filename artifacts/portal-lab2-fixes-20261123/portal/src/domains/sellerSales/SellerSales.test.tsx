@@ -1,4 +1,5 @@
 import React from 'react';
+import terminalHTTP from './__fixtures__/backend-pricing-terminal-http.json';
 import {act,cleanup,fireEvent,render,screen,within} from '@testing-library/react';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import {PortalScopeContext} from '@/auth/PortalGuard';
@@ -232,4 +233,104 @@ it('ignora el éxito tardío de una recuperación anterior después de cambiar i
  await act(async()=>{resolve(ok({result:{code:'ok',status:'confirmed',operationId:oldId,orderIds:['11']},sales:[]}));});
  expect(screen.getByRole('heading',{name:'Venta pendiente de confirmar'})).toBeTruthy();expect(screen.queryByText('Resultado de la venta')).toBeNull();
  expect(localStorage.length).toBe(1);
+});
+
+it('ofrece comprobante después de venta confirmada con el UUID padre',async()=>{
+ vi.stubGlobal('fetch',vi.fn(async(url:string,init?:RequestInit)=>url==='/portal/seller/sales'?ok({result:{code:'ok',status:'confirmed',operationId:JSON.parse(String(init!.body)).operationId,orderNames:['S1','S2']},sales:[]}):ok(workspace())));
+ render(view());fireEvent.click(await screen.findByRole('button',{name:/Refaccionaria Méndez/}));
+ fireEvent.change(screen.getByLabelText('Cantidad de Tacón 9'),{target:{value:'1'}});
+ fireEvent.click(screen.getByRole('button',{name:'Revisar y confirmar'}));fireEvent.click(screen.getByRole('button',{name:'Confirmar venta'}));
+ expect(await screen.findByRole('button',{name:'Descargar comprobante'})).toBeTruthy();
+ expect(screen.getByRole('status').textContent).toContain('S1, S2');
+});
+it('ofrece comprobante al recuperar una venta confirmada',async()=>{
+ const id='11111111-1111-4111-8111-111111111111';
+ savePending(scope,JSON.stringify({operationId:id,createdAt:'2026-11-30T12:00:00Z',customerId:'partner:1',lines:[{productId:'p1',quantity:1,discount:0}],expectedTotalCents:12500,invoiceRequested:false,catalogRevision:'a'.repeat(64)}));
+ vi.stubGlobal('fetch',vi.fn(async(url:string)=>url==='/portal/seller/sales'?ok({result:{code:'ok',status:'confirmed',operationId:id,orderNames:['S1']}}):ok(workspace())));
+ render(view());fireEvent.click(screen.getByRole('button',{name:'Reintentar misma venta'}));
+ expect(await screen.findByRole('button',{name:'Descargar comprobante'})).toBeTruthy();
+});
+it('ofrece comprobante de cada pedido en historial de ventas',async()=>{
+ window.history.replaceState(null,'','/vendedor/ventas#ventas');
+ vi.stubGlobal('fetch',vi.fn(async()=>ok(workspace({sales:[{id:'1',name:'S1',customer:'Cliente',total:100,state:'sale',createdAt:'2026-11-30 12:00:00',lines:[],operationId:'11111111-1111-4111-8111-111111111111',totalCents:10000,delivered:false,collection:null}]}))));
+ render(view());expect(await screen.findByRole('button',{name:'Descargar comprobante'})).toBeTruthy();
+});
+
+const quotedWorkspace=()=>miniWorkspace({pricingContract:'seller-invoice-price/2',pricingRequired:true});
+const quoteFor=(request:{invoiceRequested:boolean;lines:{productId:string;quantity:number;discount:number}[]})=>({contract:'seller-invoice-price/2',quoteId:'22222222-2222-4222-8222-222222222222',expiresAt:new Date(Date.now()+600000).toISOString(),customerId:'partner:1',catalogRevision:'a'.repeat(64),currency:'MXN',invoiceRequested:request.invoiceRequested,invoiceEffective:request.invoiceRequested,lines:request.lines.map(l=>({...l,commercialUnitPrice:'100',minimumCommercial:'95',baseCents:10000,taxCents:request.invoiceRequested?1600:0,totalCents:request.invoiceRequested?11600:10000,invoiceEffective:request.invoiceRequested,taxes:request.invoiceRequested?[{id:'1',rate:'16'}]:[]})),baseCents:10000,taxCents:request.invoiceRequested?1600:0,totalCents:request.invoiceRequested?11600:10000});
+it('cotiza el importe autoritativo y conserva el mismo payload v2 tras timeout',async()=>{
+ const posts:string[]=[];
+ vi.stubGlobal('fetch',vi.fn(async(url:string,init?:RequestInit)=>{
+  if(url.endsWith('/quote'))return ok(quoteFor(JSON.parse(String(init?.body))));
+  if(url==='/portal/seller/pricing/v2/sales'){posts.push(String(init?.body));if(posts.length===1)throw Error('timeout');return ok({result:{code:'ok',status:'confirmed',operationId:JSON.parse(posts[0]).operationId,orderNames:['S116']},sales:[]});}
+  return ok(quotedWorkspace());
+ }));render(view());fireEvent.click(await screen.findByRole('button',{name:/Cliente sintético/}));
+ fireEvent.change(screen.getByLabelText('Cantidad de Artículo adicional'),{target:{value:'1'}});fireEvent.click(screen.getByLabelText(/Con factura/));
+ fireEvent.click(screen.getByRole('button',{name:'Revisar y confirmar'}));
+ expect(await screen.findByText('IVA adicional por factura')).toBeTruthy();expect(screen.getByRole('region',{name:'Desglose de la venta'}).textContent).toContain('$116.00');
+ fireEvent.click(screen.getByRole('button',{name:'Confirmar venta'}));await screen.findByRole('alert');
+ fireEvent.click(screen.getByRole('button',{name:'Reintentar misma venta'}));await screen.findByText(/S116/);
+ expect(posts).toHaveLength(2);expect(posts[0]).toBe(posts[1]);
+ expect(JSON.parse(posts[0])).toEqual({operationId:expect.any(String),createdAt:expect.any(String),quoteId:'22222222-2222-4222-8222-222222222222',expectedTotalCents:11600});
+});
+it('no usa precio legacy ni permite confirmar si falla la cotización',async()=>{
+ vi.stubGlobal('fetch',vi.fn(async(url:string)=>url.endsWith('/quote')?{ok:false,status:503,json:async()=>({code:'unavailable'})}:ok(quotedWorkspace())));
+ render(view());fireEvent.click(await screen.findByRole('button',{name:/Cliente sintético/}));fireEvent.change(screen.getByLabelText('Cantidad de Artículo adicional'),{target:{value:'1'}});
+ fireEvent.click(screen.getByRole('button',{name:'Revisar y confirmar'}));await screen.findByRole('alert');expect(screen.queryByRole('button',{name:'Confirmar venta'})).toBeNull();
+});
+it('cambiar factura invalida la cotización anterior',async()=>{
+ vi.stubGlobal('fetch',vi.fn(async(url:string,init?:RequestInit)=>url.endsWith('/quote')?ok(quoteFor(JSON.parse(String(init?.body)))):ok(quotedWorkspace())));
+ render(view());fireEvent.click(await screen.findByRole('button',{name:/Cliente sintético/}));fireEvent.change(screen.getByLabelText('Cantidad de Artículo adicional'),{target:{value:'1'}});
+ fireEvent.click(screen.getByRole('button',{name:'Revisar y confirmar'}));await screen.findByRole('region',{name:'Desglose de la venta'});
+ fireEvent.click(screen.getByLabelText(/Con factura/));expect(screen.queryByRole('button',{name:'Confirmar venta'})).toBeNull();expect(screen.queryByRole('region',{name:'Desglose de la venta'})).toBeNull();
+});
+it('recupera el payload pricing v2 desde storage sin depender de cotización vigente',async()=>{
+ const id='11111111-1111-4111-8111-111111111111';const payload=JSON.stringify({operationId:id,createdAt:'2026-11-30T12:00:00Z',quoteId:'22222222-2222-4222-8222-222222222222',expectedTotalCents:11600});savePending(scope,payload);
+ const fetcher=vi.fn(async(url:string,init?:RequestInit)=>{
+  if(url.includes('/pricing/v2/operations/'))return {ok:false,status:404,json:async()=>({operationId:id,code:'operation_not_found',executionUnknown:true})};
+  if(url==='/portal/seller/pricing/v2/sales'){expect(init?.body).toBe(payload);return ok({result:{code:'ok',status:'confirmed',operationId:id,orderNames:['S116']}});}
+  return {ok:false,status:503,json:async()=>({})};});vi.stubGlobal('fetch',fetcher);
+ render(view());fireEvent.click(screen.getByRole('button',{name:'Reintentar misma venta'}));await screen.findByRole('button',{name:'Descargar comprobante'});
+ expect(fetcher.mock.calls.some(([url])=>url==='/portal/seller/sales'||url.endsWith('/quote'))).toBe(false);
+});
+it('una respuesta v2 de otro UUID conserva el pendiente para reintentar',async()=>{
+ const id='11111111-1111-4111-8111-111111111111';const payload=JSON.stringify({operationId:id,createdAt:'2026-11-30T12:00:00Z',quoteId:'22222222-2222-4222-8222-222222222222',expectedTotalCents:11600});savePending(scope,payload);
+ vi.stubGlobal('fetch',vi.fn(async()=>ok({result:{code:'ok',status:'confirmed',operationId:'33333333-3333-4333-8333-333333333333',orderNames:['OTHER']}})));
+ render(view());fireEvent.click(screen.getByRole('button',{name:'Reintentar misma venta'}));await screen.findByRole('alert');expect(localStorage.getItem('vafri.seller.pending:'+JSON.stringify(['e','seller:9','2']))).toBe(payload);expect(screen.queryByRole('button',{name:'Descargar comprobante'})).toBeNull();
+});
+it('bloquea confirmar una cotización vencida aunque el temporizador de pantalla se retrase',async()=>{
+ let sales=0;vi.stubGlobal('fetch',vi.fn(async(url:string,init?:RequestInit)=>{
+  if(url.endsWith('/quote'))return ok(quoteFor(JSON.parse(String(init?.body))));
+  if(url.endsWith('/sales')){sales++;throw Error('must not send');}return ok(quotedWorkspace());
+ }));render(view());fireEvent.click(await screen.findByRole('button',{name:/Cliente sintético/}));fireEvent.change(screen.getByLabelText('Cantidad de Artículo adicional'),{target:{value:'1'}});fireEvent.click(screen.getByRole('button',{name:'Revisar y confirmar'}));await screen.findByRole('region',{name:'Desglose de la venta'});
+ const later=Date.now()+700000;const clock=vi.spyOn(Date,'now').mockReturnValue(later);
+ try{fireEvent.click(screen.getByRole('button',{name:'Confirmar venta'}));expect(screen.getByText(/cotización venció/)).toBeTruthy();expect(sales).toBe(0);}finally{clock.mockRestore();}
+});
+it('descarta cotización tardía cuando se desmonta el formulario por otro acceso',async()=>{
+ let finish!:(v:ReturnType<typeof ok>)=>void;let request:Parameters<typeof quoteFor>[0]|undefined;
+ vi.stubGlobal('fetch',vi.fn(async(url:string,init?:RequestInit)=>{
+  if(url.endsWith('/quote')){request=JSON.parse(String(init?.body));return new Promise<ReturnType<typeof ok>>(resolve=>{finish=resolve;});}return ok(quotedWorkspace());
+ }));const mounted=render(view());fireEvent.click(await screen.findByRole('button',{name:/Cliente sintético/}));fireEvent.change(screen.getByLabelText('Cantidad de Artículo adicional'),{target:{value:'1'}});await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Revisar y confirmar'}));});
+ mounted.rerender(<PortalScopeContext.Provider value={{...scope,identityId:'other'}}><SellerSales/></PortalScopeContext.Provider>);
+ await act(async()=>finish(ok(quoteFor(request!))));expect(screen.queryByRole('region',{name:'Desglose de la venta'})).toBeNull();expect(screen.queryByRole('button',{name:'Confirmar venta'})).toBeNull();
+});
+
+it.each([true,false])('GET terminal HTTP correlacionado=%s no reenvía ni genera UUID',async correlated=>{
+ // HTTP response is unchanged from isolated backend; persisted command is synthetic.
+ const body=terminalHTTP.lookup[1] as {result:{operationId:string;status:string;code:string}};
+ const operationId=correlated?body.result.operationId:'11111111-1111-4111-8111-111111111111';
+ const payload=JSON.stringify({operationId,createdAt:'2026-11-30T18:37:00Z',quoteId:'22222222-2222-4222-8222-222222222222',expectedTotalCents:11600});savePending(scope,payload);
+ const uuid=vi.spyOn(crypto,'randomUUID');
+ const fetcher=vi.fn(async(url:string,init?:RequestInit)=>{
+  if(init?.method==='POST')throw Error('Unexpected POST after terminal GET');
+  return url.includes('/pricing/v2/operations/')?ok(body):ok(quotedWorkspace());
+ });vi.stubGlobal('fetch',fetcher);
+ try{
+  render(view());fireEvent.click(screen.getByRole('button',{name:'Reintentar misma venta'}));await screen.findByRole('alert');
+  const stored=localStorage.getItem('vafri.seller.pending:'+JSON.stringify(['e','seller:9','2']));expect(stored).toBe(correlated?null:payload);
+  expect(fetcher.mock.calls.filter(([url])=>url.includes('/pricing/v2/operations/'))).toHaveLength(1);
+  expect(fetcher.mock.calls.some(([,init])=>init?.method==='POST')).toBe(false);expect(uuid).not.toHaveBeenCalled();
+  expect(screen.queryByRole('button',{name:'Descargar comprobante'})).toBeNull();
+  if(correlated)expect(screen.getByRole('button',{name:'Continuar'})).toBeTruthy();else expect(screen.getByRole('button',{name:'Reintentar misma venta'})).toBeTruthy();
+ }finally{uuid.mockRestore();}
 });

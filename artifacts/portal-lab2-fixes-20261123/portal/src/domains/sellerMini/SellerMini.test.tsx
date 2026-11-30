@@ -33,3 +33,10 @@ it('removes displayed stock immediately when the captured session expires',async
  await act(async()=>{await vi.advanceTimersByTimeAsync(1001);});expect(screen.queryByText('Producto sintético')).toBeNull();expect(screen.getByRole('alert').textContent).toContain('venció');
 });
 it('offers the next page when the server filters out every row in the first page',async()=>{state.session=sellerSession();const gap=inventoryFixture();gap.rows=[];gap.inventoryState='empty';Object.assign(gap,{nextCursor:60});const later=inventoryFixture();later.rows[0].quantId=61;const f=vi.fn().mockResolvedValueOnce(reply(gap)).mockResolvedValueOnce(reply(later));vi.stubGlobal('fetch',f);render(<SellerMini/>);await screen.findByText('No hay productos visibles en esta página. Continúa a la siguiente.');fireEvent.click(screen.getByRole('button',{name:'Siguiente'}));await screen.findByText('Producto sintético');expect(f.mock.calls[1][0]).toContain('after=60');});
+vi.mock('../miniMovements/MiniMovements',()=>({MiniMovements:({scope,routeId}:{scope:{identityId:string;accessId:string;role:string};routeId?:string})=><div data-testid="movement-scope">{JSON.stringify({scope,routeId})}</div>}));
+it('opens authorized route movements from seller minialmacen without changing access',async()=>{
+ state.session=sellerSession();vi.stubGlobal('fetch',vi.fn(async()=>reply()));render(<SellerMini/>);await screen.findByText('Producto sintético');
+ fireEvent.click(screen.getByRole('button',{name:'Ver movimientos'}));
+ const value=JSON.parse(screen.getByTestId('movement-scope').textContent!);expect(value.scope).toMatchObject({identityId:sellerSession().identityId,accessId:sellerSession().activeAccess!.id,role:'supply'});expect(value.routeId).toBe(String(inventoryFixture().route.id));
+ fireEvent.click(screen.getByRole('button',{name:'Volver a existencias'}));expect(screen.getByText('Producto sintético')).toBeTruthy();
+});

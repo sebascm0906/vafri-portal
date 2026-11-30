@@ -1,5 +1,7 @@
 "use client";
 import {useContext,useEffect,useState} from 'react';
+import {PortalWorkspaceContext} from '@/auth/portal-workspace-context';
+import {MiniMovements} from '../miniMovements/MiniMovements';
 import {PortalScopeContext} from '@/auth/PortalGuard';
 import type {PortalScope} from '@/auth/portal-api';
 import {parseMiniWarehouses,type MiniWarehouseResult} from './contract';
@@ -12,6 +14,10 @@ export function MiniWarehouses(){
  return <MiniWarehouseView key={`${scope.identityId}:${scope.accessId}:${scope.companyId}`} scope={scope}/>;
 }
 function MiniWarehouseView({scope}:{scope:PortalScope}){
+ const context=useContext(PortalWorkspaceContext);
+ const role=context?.session.activeAccess?.role;
+ const movementRole=context?.session.identityId===scope.identityId&&context.session.activeAccess?.id===scope.accessId&&(role==='management'||role==='submanagement')?role:null;
+ const [history,setHistory]=useState(false);
  const [selected,setSelected]=useState<string|null>(null),[offset,setOffset]=useState(0),[pages,setPages]=useState<number[]>([]);
  const [search,setSearch]=useState(''),[query,setQuery]=useState(''),[revision,setRevision]=useState(0);
  const [data,setData]=useState<MiniWarehouseResult|null>(null),[busy,setBusy]=useState(true),[error,setError]=useState('');
@@ -30,9 +36,10 @@ function MiniWarehouseView({scope}:{scope:PortalScope}){
   void load();return()=>{active=false;abort.abort();clearTimeout(timeout);};
  },[scope,selected,offset,query,revision]);
  function clear(){setData(null);setBusy(true);setError('');}
- function select(id:string){clear();setSelected(id);setOffset(0);setPages([]);setSearch('');setQuery('');setRevision(x=>x+1);}
+ function select(id:string){setHistory(false);clear();setSelected(id);setOffset(0);setPages([]);setSearch('');setQuery('');setRevision(x=>x+1);}
  const warehouse=data?.warehouses.find(w=>w.id===selected);
  const number=(value:number)=>new Intl.NumberFormat('es-MX',{maximumFractionDigits:6}).format(value);
+ if(history&&selected&&movementRole)return <main className={styles.page}><button type="button" onClick={()=>setHistory(false)}>Volver a existencias</button><MiniMovements scope={{identityId:scope.identityId,accessId:scope.accessId,role:movementRole}} routeId={selected}/></main>;
  return <main className={styles.page}>
   <p className={styles.eyebrow}>Inventario por ruta · Sólo consulta</p><h1>Mini almacenes</h1>
   <p className={styles.intro}>Una vista por ruta con las empresas autorizadas para tu perfil. No necesitas cambiar de empresa para consultar su mercancía.</p>
@@ -50,6 +57,7 @@ function MiniWarehouseView({scope}:{scope:PortalScope}){
    </article>)}</div>
    {warehouse&&<section className={styles.detail} aria-label="Existencias del mini almacén">
     <h2>{warehouse.name}</h2>
+    {movementRole&&/^[1-9]\d*$/.test(warehouse.id)&&<button type="button" onClick={()=>setHistory(true)}>Ver movimientos</button>}
     <p className={styles.state}>Empresas autorizadas: {data.authorizedCompanies.map(c=>c.name).join(' · ')||'Sin empresas autorizadas'}</p>
     {warehouse.configurationStatus==='partial'&&<p className={styles.notice}>Faltan ubicaciones por configurar. La consulta incluye sólo las empresas con un vínculo disponible.</p>}
     <form className={mini.search} onSubmit={event=>{event.preventDefault();clear();setQuery(search.trim());setOffset(0);setPages([]);setRevision(x=>x+1);}}><label>Buscar producto<input value={search} maxLength={120} onChange={event=>setSearch(event.target.value)} placeholder="Clave o nombre del producto"/></label><button>Buscar</button></form>

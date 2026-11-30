@@ -1,0 +1,35 @@
+{
+  "first": [
+    200,
+    {
+      "result": {
+        "operationId": "c313a659-91e6-4e9c-a4a2-8f488cd37767",
+        "status": "rejected",
+        "code": "version_conflict"
+      },
+      "sales": null
+    }
+  ],
+  "replay": [
+    200,
+    {
+      "result": {
+        "code": "version_conflict",
+        "status": "rejected",
+        "operationId": "c313a659-91e6-4e9c-a4a2-8f488cd37767"
+      },
+      "sales": null
+    }
+  ],
+  "lookup": [
+    200,
+    {
+      "result": {
+        "code": "version_conflict",
+        "status": "rejected",
+        "operationId": "c313a659-91e6-4e9c-a4a2-8f488cd37767"
+      }
+    }
+  ],
+  "inventoryUnchanged": true
+}

@@ -7,7 +7,7 @@ export type Customer={id:string;name:string;address:string;scheduledDate:string|
 export type Product={id:string;sku:string;name:string;loaded:number;available:number;uom?:{id:string;name:string;rounding:number;step:number};sellable?:boolean;blockedReason?:string|null};
 export type SaleDocument={kind:'fv_invoice'|'rif_note'|'fv_quote'|'pending';label:string;invoiceRequested:boolean;issuer:string;pendingCode:string};
 export type Sale={id:string;name:string;customer:string;total:number;state:string;createdAt:string;lines:{product:string;quantity:number;total:number}[];settlement:SaleSettlement|null;document:SaleDocument|null};
-export type Workspace={contract?:'seller-mini/2';catalogRevision?:string;state:'ready'|'no_load'|'multiple_loads'|'not_departed';companyName:string;sellerName:string;
+export type Workspace={pricingContract?:'seller-invoice-price/2';pricingRequired?:boolean;contract?:'seller-mini/2';catalogRevision?:string;state:'ready'|'no_load'|'multiple_loads'|'not_departed';companyName:string;sellerName:string;
  load:{id:string;routeKey:string;routeDate:string;state:string}|null;customers:Customer[];products:Product[];sales:Sale[]};
 
 const bad=()=>new Error('Respuesta de ventas no válida.');
@@ -26,11 +26,13 @@ export function parseWorkspace(v:unknown,scope:PortalScope):Workspace{
  const b=obj(v);if(b.identityId!==scope.identityId||b.accessId!==scope.accessId||b.companyId!==scope.companyId)throw bad();
  const mini=b.contract==='seller-mini/2';
  if(b.contract!==undefined&&!mini)throw bad();
+ const hasPricing=Object.hasOwn(b,'pricingContract')||Object.hasOwn(b,'pricingRequired');
+ if(hasPricing&&(!mini||b.pricingContract!=='seller-invoice-price/2'||typeof b.pricingRequired!=='boolean'))throw bad();
  const catalogRevision=mini?str(b.catalogRevision,false):undefined;
  if(mini&&!/^[a-f0-9]{64}$/.test(catalogRevision!))throw bad();
  const state=str(b.state);if(!['ready','no_load','multiple_loads','not_departed'].includes(state))throw bad();
  const load=b.load===null||b.load===undefined?null:(()=>{const l=obj(b.load);return {id:str(l.id,false),routeKey:str(l.routeKey),routeDate:str(l.routeDate),state:str(l.state)};})();
- return {...(mini?{contract:'seller-mini/2' as const,catalogRevision}:{}),state:state as Workspace['state'],companyName:str(b.companyName,false),sellerName:opt(b.sellerName),load,
+ return {...(hasPricing?{pricingContract:'seller-invoice-price/2' as const,pricingRequired:bool(b.pricingRequired)}:{}),...(mini?{contract:'seller-mini/2' as const,catalogRevision}:{}),state:state as Workspace['state'],companyName:str(b.companyName,false),sellerName:opt(b.sellerName),load,
   customers:list(b.customers).map(x=>{const c=obj(x);return {id:str(c.id,false),name:str(c.name,false),address:opt(c.address),
    scheduledDate:c.scheduledDate===null||c.scheduledDate===undefined?null:str(c.scheduledDate),sequence:c.sequence===null||c.sequence===undefined?null:num(c.sequence),
    kind:opt(c.kind),priceList:opt(c.priceList),accountState:opt(c.accountState),agingState:opt(c.agingState),cashAllowed:bool(c.cashAllowed),cashReason:opt(c.cashReason),

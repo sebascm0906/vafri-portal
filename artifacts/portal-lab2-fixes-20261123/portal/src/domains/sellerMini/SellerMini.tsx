@@ -6,6 +6,7 @@ import {sellerMiniScope,SellerMiniAccessError,type SellerMiniScope} from './sess
 import {loadSellerMini} from './client';
 import type {SellerMiniResult} from './contract';
 import styles from './SellerMini.module.css';
+import {MiniMovements} from '../miniMovements/MiniMovements';
 import {MiniSummary} from './MiniSummary';
 import {productName} from '../productName';
 import {SessionExpiryNotice,useSessionKeeper} from '@/auth/session-keeper';
@@ -26,6 +27,7 @@ function Inventory({initialScope}:{initialScope:SellerMiniScope}){
  // Latest expiry for requests without restarting the view; global session expiry unmounts this view.
  const live=useRef(initialScope);live.current=initialScope;
  const [scope]=useState(initialScope);
+ const [history,setHistory]=useState(false);
  const [search,setSearch]=useState('');
  const [query,setQuery]=useState('');
  const [after,setAfter]=useState(0);
@@ -60,11 +62,13 @@ function Inventory({initialScope}:{initialScope:SellerMiniScope}){
  },[scope,after,query,revision,denied]);
  function resetView(){setData(null);setError('');setBusy(true);}
  const number=(n:number)=>new Intl.NumberFormat('es-MX',{maximumFractionDigits:6}).format(n);
+ if(history&&data&&!denied)return <main className={styles.page}><button type="button" onClick={()=>setHistory(false)}>Volver a existencias</button><MiniMovements scope={{identityId:scope.identityId,accessId:scope.accessId,role:'supply'}} routeId={String(data.route.id)}/></main>;
  return <main className={styles.page}>
   <header className={styles.header}><Link href="/vendedor/solicitudes">← Solicitudes de mercancía</Link><Link href="/">Cambiar acceso</Link></header>
   <div className={styles.heading}><div><p className={styles.eyebrow}>INVENTARIO DE TU RUTA · SÓLO CONSULTA</p><h1>Mi minialmacén</h1>{data&&<p className={styles.route}>{data.route.name} <span>{data.route.code}</span></p>}</div>
    {!denied&&<button disabled={busy} onClick={()=>{resetView();setAfter(0);setPages([]);setRevision(x=>x+1);}}>{error?'Reintentar':'Actualizar'}</button>}
   </div>
+  {!denied&&data&&<button type="button" onClick={()=>setHistory(true)}>Ver movimientos</button>}
   <p className={styles.notice}>Existencias registradas en Odoo. Una reserva no suma mercancía al minialmacén. La confirmación final de Almacén registra el traslado al destino configurado. Cada producto conserva su empresa propietaria y unidad.</p>
   {!denied&&<form className={styles.search} onSubmit={event=>{event.preventDefault();resetView();setQuery(search.trim());setAfter(0);setPages([]);setRevision(x=>x+1);}}><label htmlFor="mini-search">Buscar producto<input id="mini-search" value={search} maxLength={100} placeholder="Clave o nombre" onChange={e=>setSearch(e.target.value)}/></label><button disabled={busy}>Buscar</button></form>}
   {busy&&<p role="status">Consultando existencias…</p>}

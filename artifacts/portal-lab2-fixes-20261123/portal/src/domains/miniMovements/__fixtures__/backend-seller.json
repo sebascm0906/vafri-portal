@@ -1,0 +1,164 @@
+{
+  "contract": "route-movement-history/1",
+  "scope": {
+    "identityId": "622",
+    "accessId": "supply:236",
+    "role": "supply",
+    "key": "c95561c9177bfe2f276b9d9aae68768150da04f72c66d47e23b306732573fe8d"
+  },
+  "asOf": "2026-11-30T18:41:59.114178Z",
+  "rows": [
+    {
+      "eventId": "stock.move:866",
+      "source": "stock.move",
+      "occurredAt": "2026-11-30T18:36:39.000000Z",
+      "recordedAt": "2026-11-30T18:36:38.850927Z",
+      "type": "entry",
+      "stockEffect": "in",
+      "status": "done",
+      "routeIds": [
+        "405"
+      ],
+      "companyId": "1",
+      "product": {
+        "id": "487",
+        "name": "Synthetic supply article",
+        "sku": ""
+      },
+      "quantity": 3.0,
+      "uom": {
+        "id": "1",
+        "name": "Units"
+      },
+      "from": {
+        "id": "5",
+        "name": "WH/Stock",
+        "inScope": false
+      },
+      "to": {
+        "id": "3004",
+        "name": "V2 mini",
+        "inScope": true
+      },
+      "references": {
+        "moveId": "866",
+        "pickingId": "739",
+        "pickingName": "WH/INT/00400"
+      },
+      "actor": null
+    },
+    {
+      "eventId": "vafri.supply.reservation.event:736",
+      "source": "vafri.supply.reservation.event",
+      "occurredAt": "2026-11-30T18:36:38.850927Z",
+      "recordedAt": "2026-11-30T18:36:38.850927Z",
+      "type": "supply_event",
+      "stockEffect": "none",
+      "status": "confirm",
+      "routeIds": [
+        "405"
+      ],
+      "companyId": "1",
+      "product": null,
+      "quantity": null,
+      "uom": null,
+      "from": null,
+      "to": null,
+      "references": {
+        "requestId": "4236c874-c204-4cba-93b8-ee82faa232e5",
+        "folio": "SOL-00372"
+      },
+      "actor": {
+        "id": "623",
+        "name": "V2 preparer",
+        "evidence": "reservation_event_actor"
+      }
+    },
+    {
+      "eventId": "vafri.supply.reservation.event:735",
+      "source": "vafri.supply.reservation.event",
+      "occurredAt": "2026-11-30T18:36:38.850927Z",
+      "recordedAt": "2026-11-30T18:36:38.850927Z",
+      "type": "supply_event",
+      "stockEffect": "none",
+      "status": "start",
+      "routeIds": [
+        "405"
+      ],
+      "companyId": "1",
+      "product": null,
+      "quantity": null,
+      "uom": null,
+      "from": null,
+      "to": null,
+      "references": {
+        "requestId": "4236c874-c204-4cba-93b8-ee82faa232e5",
+        "folio": "SOL-00372"
+      },
+      "actor": {
+        "id": "623",
+        "name": "V2 preparer",
+        "evidence": "reservation_event_actor"
+      }
+    },
+    {
+      "eventId": "vafri.supply.reservation.fraction:376",
+      "source": "vafri.supply.reservation.fraction",
+      "occurredAt": "2026-11-30T18:36:38.850927Z",
+      "recordedAt": "2026-11-30T18:36:38.850927Z",
+      "type": "reservation",
+      "stockEffect": "none",
+      "status": "reserved",
+      "routeIds": [
+        "405"
+      ],
+      "companyId": "1",
+      "product": null,
+      "quantity": null,
+      "uom": null,
+      "from": null,
+      "to": null,
+      "references": {
+        "requestId": "4236c874-c204-4cba-93b8-ee82faa232e5",
+        "folio": "SOL-00372"
+      },
+      "actor": null
+    }
+  ],
+  "routes": [
+    {
+      "id": "405",
+      "name": "MEF Synthetic Route",
+      "code": "SUPPLY-TEST"
+    }
+  ],
+  "locations": [
+    {
+      "id": "3004",
+      "name": "V2 mini",
+      "routeId": "405",
+      "companyId": "1"
+    }
+  ],
+  "nextCursor": null,
+  "scannedCount": 4,
+  "coverage": {
+    "physicalSource": "stock.move:done",
+    "eventSources": [
+      "vafri.supply.reservation.fraction",
+      "vafri.supply.reservation.event",
+      "vafri.load.audit"
+    ],
+    "reservationsAffectPhysicalStock": false,
+    "actorMayBeUnknown": true,
+    "consignedStockIncluded": false,
+    "historyScope": "own_attributed_journeys_and_assignments",
+    "excluded": [
+      "financial_events",
+      "unrecorded_events",
+      "unattributed_seller_movements"
+    ],
+    "pagination": "signed_keyset_refresh_on_detected_native_edit",
+    "emptyPageMayContinue": true
+  }
+}

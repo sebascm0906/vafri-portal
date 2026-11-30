@@ -1,0 +1,12 @@
+import {cleanup,render,screen,within} from '@testing-library/react';
+import {afterEach,expect,it} from 'vitest';
+import {InvoiceQuoteSummary} from './InvoiceQuoteSummary';
+import type {InvoiceQuote} from './pricing';
+afterEach(cleanup);
+// Synthetic quote values; component must display them without tax arithmetic.
+const quote=(taxCents=1600):InvoiceQuote=>({contract:'seller-invoice-price/2',quoteId:'b38409af-46ea-407e-916a-f328981d2926',expiresAt:'2026-11-30T12:05:00Z',customerId:'c',catalogRevision:'a'.repeat(64),currency:'MXN',invoiceRequested:true,invoiceEffective:true,baseCents:10000,taxCents,totalCents:10000+taxCents,lines:[{productId:'opaque-private-offer',quantity:1,discount:0,commercialUnitPrice:'100',minimumCommercial:'80',baseCents:10000,taxCents,totalCents:10000+taxCents,invoiceEffective:true,taxes:[{id:'1',rate:String(taxCents/100)}]}]});
+it('shows authoritative base, IVA and total for 100/116',()=>{render(<InvoiceQuoteSummary quote={quote()}/>);const section=screen.getByRole('region',{name:'Desglose de la venta'});for(const label of ['Importe comercial','IVA adicional por factura','Total'])expect(within(section).getByText(label)).toBeTruthy();for(const value of ['$100.00','$16.00','$116.00'])expect(within(section).getByText(value)).toBeTruthy();});
+it('shows configured zero tax',()=>{render(<InvoiceQuoteSummary quote={quote(0)}/>);expect(screen.getByText('$0.00')).toBeTruthy();expect(screen.getAllByText('$100.00')).toHaveLength(2);});
+it('uses authoritative amounts without deriving sixteen percent',()=>{render(<InvoiceQuoteSummary quote={quote(725)}/>);expect(screen.getByText('$7.25')).toBeTruthy();expect(screen.getByText('$107.25')).toBeTruthy();expect(screen.queryByText('$116.00')).toBeNull();});
+it('identifies forced invoice lines in a mixed basket with names',()=>{const q=quote();q.invoiceRequested=false;q.lines.push({...q.lines[0],productId:'second',invoiceEffective:false,taxCents:0});render(<InvoiceQuoteSummary quote={q} productNames={{'opaque-private-offer':'Tacón','second':'Pasta'}}/>);expect(screen.getByText('Tacón: requiere factura.')).toBeTruthy();expect(screen.getByText('Pasta: sin factura.')).toBeTruthy();expect(screen.queryByText(/opaque-private-offer/)).toBeNull();});
+it('uses line order rather than opaque offers when names are missing',()=>{const q=quote();q.invoiceRequested=false;render(<InvoiceQuoteSummary quote={q}/>);expect(screen.getByText('Producto 1: requiere factura.')).toBeTruthy();expect(screen.queryByText(/opaque-private-offer/)).toBeNull();});
