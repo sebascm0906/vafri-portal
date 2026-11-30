@@ -2,6 +2,7 @@
 import {useContext,useEffect,useState} from 'react';
 import {PortalScopeContext} from '@/auth/PortalGuard';
 import type {PortalScope} from '@/auth/portal-api';
+import {DraftDocument} from './DraftDocument';
 import {BillingInventory} from './BillingInventory';
 import s from './CompanyBillingInventory.module.css';
 type Draft={id:number;label:string;customer:string;origin:string;amount:number;currency:string;state:'draft';date:string|null};
@@ -31,7 +32,7 @@ function CompanyDrafts(){
    {mode==='prepare'&&current.issuerRole==='vafri'?<BillingInventory/>:<>
     <label className={s.search}>Buscar en los borradores consultados<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Cliente, documento u origen"/></label>
     <p className={s.count}>{current.total} borradores{current.truncated?' · Mostrando los primeros 200. Consulta el resto en Odoo.':''}</p>
-    {rows.length?<ul className={s.list}>{rows.map(i=><li key={i.id}><div><strong>{i.customer}</strong><span>{i.label} · Odoo #{i.id}</span>{i.origin&&<span>{i.origin}</span>}</div><span>{i.date?i.date.split('-').reverse().join('/'):'Sin fecha'}</span><strong className={s.amount}>{new Intl.NumberFormat('es-MX',{style:'currency',currency:i.currency}).format(i.amount)}</strong><span className={s.badge}>Borrador</span></li>)}</ul>:<p className={s.empty}>{search?'No hay coincidencias con esta búsqueda.':'Esta empresa no tiene facturas en borrador dentro de tu alcance autorizado.'}</p>}
+    {rows.length?<ul className={s.list}>{rows.map(i=><li key={i.id}><div><strong>{i.customer}</strong><span>{i.label} · Odoo #{i.id}</span>{i.origin&&<span>{i.origin}</span>}</div><span>{i.date?i.date.split('-').reverse().join('/'):'Sin fecha'}</span><strong className={s.amount}>{new Intl.NumberFormat('es-MX',{style:'currency',currency:i.currency}).format(i.amount)}</strong><span className={s.badge}>Borrador</span>{scope&&<DraftDocument scope={scope} invoiceId={i.id}/>}</li>)}</ul>:<p className={s.empty}>{search?'No hay coincidencias con esta búsqueda.':'Esta empresa no tiene facturas en borrador dentro de tu alcance autorizado.'}</p>}
    </>}
   </>}
  </section>;

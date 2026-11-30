@@ -1,0 +1,678 @@
+{
+  "contract": "billing-draft-read/1",
+  "scope": {
+    "identityId": "61",
+    "accessId": "grant:77",
+    "companyId": "122"
+  },
+  "invoice": {
+    "id": 84,
+    "label": "Borrador",
+    "state": "draft",
+    "date": null,
+    "issuer": {
+      "id": "122",
+      "name": "Fricciones Demo - Emisor B",
+      "logoAvailable": true
+    },
+    "customer": {
+      "name": "Cliente sint\u00e9tico de revisi\u00f3n"
+    },
+    "currency": {
+      "code": "MXN",
+      "decimalPlaces": 2,
+      "symbol": "$"
+    },
+    "lines": [
+      {
+        "id": "189",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 00 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "190",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 01 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "191",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 02 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "192",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 03 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "193",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 04 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "194",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 05 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "195",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 06 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "196",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 07 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "197",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 08 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "198",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 09 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "199",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 10 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "200",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 11 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "201",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 12 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "202",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 13 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "203",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 14 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "204",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 15 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "205",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 16 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "206",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 17 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "207",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 18 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "208",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 19 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "209",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 20 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "210",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 21 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "211",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 22 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "212",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 23 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "213",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 24 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "214",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 25 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "215",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 26 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "216",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 27 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "217",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 28 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "218",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 29 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "219",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 30 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "220",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 31 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "221",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 32 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "222",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 33 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "223",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 34 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "224",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 35 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "225",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 36 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "226",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 37 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "227",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 38 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "228",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 39 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "229",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 40 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      },
+      {
+        "id": "230",
+        "displayType": "product",
+        "sku": "",
+        "name": "Producto sint\u00e9tico 41 - descripci\u00f3n extensa para comprobar saltos de p\u00e1gina, cantidades y descuentos.",
+        "quantity": "1",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "90.00",
+        "total": "104.40",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      }
+    ],
+    "totals": {
+      "subtotal": "3780.00",
+      "tax": "604.80",
+      "total": "4384.80",
+      "roundingAdjustment": "0.00",
+      "taxGroups": [
+        {
+          "name": "IVA FV",
+          "base": "3780.00",
+          "amount": "604.80"
+        }
+      ]
+    },
+    "sellerDiscount": {
+      "kind": "unavailable",
+      "percent": null
+    },
+    "sellerDiscountEvidence": "unavailable",
+    "revision": "16fef14bbab63d8f4caf972b8547b09163b918c3eb9c3438a5526be79c5c46ec"
+  }
+}

@@ -51,14 +51,14 @@ it('arma la venta con el mismo redondeo que el servidor, confirma y reintenta id
  fireEvent.change(screen.getByLabelText('Cantidad de Pasta clutch VFC'),{target:{value:'9'}});
  expect((screen.getByLabelText('Cantidad de Pasta clutch VFC') as HTMLInputElement).value).toBe('3');
  fireEvent.change(screen.getByLabelText('Cantidad de Tacón 9'),{target:{value:'3'}});
- fireEvent.change(screen.getByLabelText('Descuento de Tacón 9'),{target:{value:'5'}});
- const expected=lineCents(125,0,3)+lineCents(10.5,5,3);
- expect(expected).toBe(37500+2993);
+ fireEvent.change(screen.getByLabelText('Descuento de la nota'),{target:{value:'5'}});
+ const expected=lineCents(125,5,3)+lineCents(10.5,5,3);
+ expect(expected).toBe(35625+2993);
  fireEvent.click(screen.getByRole('button',{name:'Revisar y confirmar'}));
  await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Confirmar venta'}));});
  expect(await screen.findByRole('alert')).toBeTruthy();
  expect(JSON.parse(posted)).toMatchObject({customerId:'partner:1',expectedTotalCents:expected,
-  lines:[{productId:'p1',quantity:3,discount:0},{productId:'p2',quantity:3,discount:5}]});
+  lines:[{productId:'p1',quantity:3,discount:5},{productId:'p2',quantity:3,discount:5}]});
  await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Reintentar misma venta'}));});
  expect((await screen.findByRole('status')).textContent).toContain('S00042');
 });
@@ -90,7 +90,8 @@ it('solo ofrece descuentos que respetan el precio mínimo',async()=>{
  expect(maxDiscount(100,'85')).toBe(15);expect(maxDiscount(125,'110.001')).toBe(11);expect(maxDiscount(10.5,'9')).toBe(14);expect(maxDiscount(100,'120')).toBe(0);expect(maxDiscount(100,'')).toBe(19);
  vi.stubGlobal('fetch',vi.fn(async()=>ok(workspace())));render(view());
  fireEvent.click(await screen.findByRole('button',{name:/Refaccionaria Méndez/}));
- const select=screen.getByLabelText('Descuento de Pasta clutch VFC') as HTMLSelectElement;
+ fireEvent.change(screen.getByLabelText('Cantidad de Pasta clutch VFC'),{target:{value:'1'}});
+ const select=screen.getByLabelText('Descuento de la nota') as HTMLSelectElement;
  expect(Array.from(select.options).map(o=>o.value).at(-1)).toBe('11');
  expect(screen.getByText('Máx. 11% por precio mínimo')).toBeTruthy();
 });
@@ -139,7 +140,8 @@ it('muestra todo el catálogo del minialmacén y explica ofertas bloqueadas sin 
  expect(screen.getByText(/Sin precio autorizado/)).toBeTruthy();expect(screen.getByText(/Sin origen autorizado/)).toBeTruthy();
  expect((screen.getByLabelText('Cantidad de Artículo adicional') as HTMLInputElement).max).toBe('100');
  expect(screen.getByText(/100 Pieza/)).toBeTruthy();
- expect((screen.getByLabelText('Descuento de Artículo adicional') as HTMLSelectElement).options.length).toBe(4);
+ fireEvent.change(screen.getByLabelText('Cantidad de Artículo adicional'),{target:{value:'1'}});
+ expect((screen.getByLabelText('Descuento de la nota') as HTMLSelectElement).options.length).toBe(4);
 });
 it('envía revisión y oferta opaca; conserva el mismo payload tras timeout y muestra todos los pedidos',async()=>{
  const bodies:string[]=[];vi.stubGlobal('fetch',vi.fn(async(url:string,init?:RequestInit)=>{
@@ -156,7 +158,7 @@ it('rechaza el mínimo ausente y un máximo de descuento superior al mínimo',as
  vi.stubGlobal('fetch',vi.fn(async()=>ok(miniWorkspace({customers:[customer('partner:1','Cliente sintético',{prices:[{productId:'offer-A',unitPrice:100,minimumGross:'',maxDiscount:19}]})]}))));render(view());
  fireEvent.click(await screen.findByRole('button',{name:/Cliente sintético/}));expect((screen.getByLabelText('Cantidad de Artículo adicional') as HTMLInputElement).disabled).toBe(true);
  cleanup();vi.stubGlobal('fetch',vi.fn(async()=>ok(miniWorkspace({customers:[customer('partner:1','Cliente sintético',{prices:[{productId:'offer-A',unitPrice:100,minimumGross:'95',maxDiscount:19}]})]}))));render(view());
- fireEvent.click(await screen.findByRole('button',{name:/Cliente sintético/}));expect((screen.getByLabelText('Descuento de Artículo adicional') as HTMLSelectElement).options.length).toBe(6);
+ fireEvent.click(await screen.findByRole('button',{name:/Cliente sintético/}));fireEvent.change(screen.getByLabelText('Cantidad de Artículo adicional'),{target:{value:'1'}});expect((screen.getByLabelText('Descuento de la nota') as HTMLSelectElement).options.length).toBe(6);
 });
 it('exige recargar y revisar si cambió la revisión del catálogo',async()=>{
  vi.stubGlobal('fetch',vi.fn(async(url:string,init?:RequestInit)=>url==='/portal/seller/sales'?ok({result:{code:'version_conflict',status:'requires_review',operationId:JSON.parse(String(init!.body)).operationId}}):ok(miniWorkspace())));render(view());
@@ -333,4 +335,60 @@ it.each([true,false])('GET terminal HTTP correlacionado=%s no reenvía ni genera
   expect(screen.queryByRole('button',{name:'Descargar comprobante'})).toBeNull();
   if(correlated)expect(screen.getByRole('button',{name:'Continuar'})).toBeTruthy();else expect(screen.getByRole('button',{name:'Reintentar misma venta'})).toBeTruthy();
  }finally{uuid.mockRestore();}
+});
+
+it('conserva el descuento elegido y bloquea al agregar un producto más restrictivo',async()=>{
+ vi.stubGlobal('fetch',vi.fn(async()=>ok(workspace())));render(view());
+ fireEvent.click(await screen.findByRole('button',{name:/Refaccionaria Méndez/}));
+ const select=screen.getByLabelText('Descuento de la nota') as HTMLSelectElement;
+ expect(select.disabled).toBe(true);
+ fireEvent.change(screen.getByLabelText('Cantidad de Tacón 9'),{target:{value:'1'}});
+ fireEvent.change(select,{target:{value:'14'}});
+ fireEvent.change(screen.getByLabelText('Cantidad de Pasta clutch VFC'),{target:{value:'1'}});
+ expect(select.value).toBe('14');expect(screen.getByRole('alert').textContent).toContain('11%');
+ expect((screen.getByRole('button',{name:'Revisar y confirmar'}) as HTMLButtonElement).disabled).toBe(true);
+ fireEvent.change(select,{target:{value:'7'}});
+ expect(screen.queryByRole('alert')).toBeNull();
+ fireEvent.change(screen.getByLabelText('Cantidad de Pasta clutch VFC'),{target:{value:'0'}});
+ expect(select.value).toBe('7');
+ expect(screen.queryByLabelText('Descuento de Tacón 9')).toBeNull();
+});
+it('cambiar descuento uniforme o cantidades invalida la cotización',async()=>{
+ const bodies:unknown[]=[];
+ vi.stubGlobal('fetch',vi.fn(async(url:string,init?:RequestInit)=>{if(url.endsWith('/quote')){const body=JSON.parse(String(init?.body));bodies.push(body);return ok(quoteFor(body));}return ok(quotedWorkspace());}));
+ render(view());fireEvent.click(await screen.findByRole('button',{name:/Cliente sintético/}));
+ fireEvent.change(screen.getByLabelText('Cantidad de Artículo adicional'),{target:{value:'1'}});
+ fireEvent.click(screen.getByRole('button',{name:'Revisar y confirmar'}));await screen.findByRole('region',{name:'Desglose de la venta'});
+ fireEvent.change(screen.getByLabelText('Descuento de la nota'),{target:{value:'2'}});
+ expect(screen.queryByRole('region',{name:'Desglose de la venta'})).toBeNull();expect(screen.queryByRole('button',{name:'Confirmar venta'})).toBeNull();
+ fireEvent.click(screen.getByRole('button',{name:'Revisar y confirmar'}));await screen.findByRole('region',{name:'Desglose de la venta'});
+ expect(bodies[1]).toMatchObject({lines:[{productId:'offer-A',quantity:1,discount:2}]});
+ fireEvent.change(screen.getByLabelText('Cantidad de Artículo adicional'),{target:{value:'2'}});
+ expect(screen.queryByRole('region',{name:'Desglose de la venta'})).toBeNull();
+});
+it('recupera notas históricas con descuentos distintos sin normalizar cuerpo ni UUID',async()=>{
+ const id='11111111-1111-4111-8111-111111111111';
+ const payload=JSON.stringify({operationId:id,createdAt:'2026-11-30T12:00:00Z',customerId:'partner:1',lines:[{productId:'offer-A',quantity:1,discount:2},{productId:'offer-B',quantity:1,discount:7}],expectedTotalCents:19100,invoiceRequested:false,catalogRevision:'a'.repeat(64)});
+ savePending(scope,payload);const bodies:string[]=[];
+ vi.stubGlobal('fetch',vi.fn(async(url:string,init?:RequestInit)=>{if(url==='/portal/seller/sales'){bodies.push(String(init?.body));return ok({result:{code:'ok',status:'confirmed',operationId:id,orderNames:['HISTORICA']},sales:[]});}return ok(miniWorkspace());}));
+ render(view());fireEvent.click(screen.getByRole('button',{name:'Reintentar misma venta'}));await screen.findByRole('button',{name:'Descargar comprobante'});
+ expect(bodies).toEqual([payload]);expect(localStorage.length).toBe(0);
+});
+it('un cliente sin descuentos conserva cero como único porcentaje',async()=>{
+ let body:Record<string,unknown>|undefined;
+ vi.stubGlobal('fetch',vi.fn(async(url:string,init?:RequestInit)=>{if(url==='/portal/seller/sales'){body=JSON.parse(String(init?.body));throw Error('timeout');}return ok(workspace({customers:[customer('partner:1','Sin descuentos',{discountsAllowed:false})]}));}));
+ render(view());fireEvent.click(await screen.findByRole('button',{name:/Sin descuentos/}));
+ fireEvent.change(screen.getByLabelText('Cantidad de Pasta clutch VFC'),{target:{value:'1'}});
+ const select=screen.getByLabelText('Descuento de la nota') as HTMLSelectElement;expect(select.disabled).toBe(true);expect(select.value).toBe('0');
+ fireEvent.click(screen.getByRole('button',{name:'Revisar y confirmar'}));fireEvent.click(screen.getByRole('button',{name:'Confirmar venta'}));await screen.findByRole('alert');
+ expect(body).toMatchObject({lines:[{productId:'p1',quantity:1,discount:0}]});
+});
+it('máximos 19/7 limitan toda la nota a 7 y envían el mismo porcentaje',async()=>{
+ let posted='';const data=miniWorkspace({products:[{id:'offer-A',sku:'A',name:'Producto A',loaded:10,available:10,uom:{id:'1',name:'Pieza',rounding:1,step:1},sellable:true,blockedReason:null},{id:'offer-B',sku:'B',name:'Producto B',loaded:10,available:10,uom:{id:'1',name:'Pieza',rounding:1,step:1},sellable:true,blockedReason:null}],customers:[customer('partner:1','Cliente sintético',{prices:[{productId:'offer-A',unitPrice:100,minimumGross:'81',maxDiscount:19},{productId:'offer-B',unitPrice:100,minimumGross:'93',maxDiscount:7}]})]});
+ vi.stubGlobal('fetch',vi.fn(async(url:string,init?:RequestInit)=>{if(url==='/portal/seller/sales'){posted=String(init?.body);throw Error('timeout');}return ok(data);}));render(view());
+ fireEvent.click(await screen.findByRole('button',{name:/Cliente sintético/}));fireEvent.change(screen.getByLabelText('Cantidad de Producto A'),{target:{value:'1'}});
+ const select=screen.getByLabelText('Descuento de la nota') as HTMLSelectElement;fireEvent.change(select,{target:{value:'8'}});fireEvent.change(screen.getByLabelText('Cantidad de Producto B'),{target:{value:'2'}});
+ expect(screen.queryByText(/Descuento hasta 19%/)).toBeNull();expect(select.value).toBe('8');expect(screen.getByRole('alert').textContent).toContain('7%');expect((screen.getByRole('button',{name:'Revisar y confirmar'}) as HTMLButtonElement).disabled).toBe(true);
+ fireEvent.change(select,{target:{value:'7'}});fireEvent.click(screen.getByRole('button',{name:'Revisar y confirmar'}));fireEvent.click(screen.getByRole('button',{name:'Confirmar venta'}));await screen.findByRole('alert');
+ expect(JSON.parse(posted).lines).toEqual([{productId:'offer-A',quantity:1,discount:7},{productId:'offer-B',quantity:2,discount:7}]);
 });

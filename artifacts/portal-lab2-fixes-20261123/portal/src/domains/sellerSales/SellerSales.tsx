@@ -16,7 +16,7 @@ const DAYS=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'
 const dayLabel=(date:string|null)=>date?`${DAYS[new Date(date+'T12:00:00').getDay()]} ${date.slice(8,10)}/${date.slice(5,7)}`:'Sin día';
 const subscribe=(cb:()=>void)=>{window.addEventListener('hashchange',cb);return()=>window.removeEventListener('hashchange',cb);};
 const readView=()=>window.location.hash==='#ventas'?'sales':'sell';
-type Cart=Record<string,{quantity:number;discount:number}>;
+type Cart=Record<string,{quantity:number}>;
 
 export function SellerSales(){
  const scope=useContext(PortalScopeContext);
@@ -79,6 +79,7 @@ function CustomerPicker({customers,onPick,mini=false}:{customers:Customer[];onPi
 
 function SaleForm({data,customer,onBack,onSold,onReload}:{data:Workspace;customer:Customer;onBack:()=>void;onSold:(sales:Sale[])=>void;onReload:()=>void}){
  const scope=useContext(PortalScopeContext)!;
+ const [discount,setDiscount]=useState(0);
  const [cart,setCart]=useState<Cart>({}),[query,setQuery]=useState(''),[confirming,setConfirming]=useState(false),[invoice,setInvoice]=useState(customer.invoiceDefault);
  const [stale,setStale]=useState(false);
  const mini=data.contract==='seller-mini/2';
@@ -93,12 +94,14 @@ function SaleForm({data,customer,onBack,onSold,onReload}:{data:Workspace;custome
  useEffect(()=>{markPending?.(busy||!!pending);return()=>markPending?.(false);},[markPending,busy,pending]);
  const prices=new Map(customer.prices.map(p=>[p.productId,p]));
  const products=data.products.filter(p=>p.available>0&&(mini||prices.has(p.id))&&(!query.trim()||p.name.toLowerCase().includes(query.trim().toLowerCase())||p.sku.toLowerCase().includes(query.trim().toLowerCase())));
- const lines=Object.entries(cart).filter(([,l])=>l.quantity>0).map(([id,l])=>({id,...l,price:prices.get(id)!.unitPrice,name:data.products.find(p=>p.id===id)!.name,cents:lineCents(prices.get(id)!.unitPrice,l.discount,l.quantity)}));
+ const lines=Object.entries(cart).filter(([,l])=>l.quantity>0).map(([id,l])=>({id,...l,discount,price:prices.get(id)!.unitPrice,name:data.products.find(p=>p.id===id)!.name,cents:lineCents(prices.get(id)!.unitPrice,discount,l.quantity)}));
+ const discountMaximum=customer.discountsAllowed&&lines.length?Math.min(...lines.map(l=>allowedDiscount(prices.get(l.id)!,mini))):0;
+ const discountInvalid=discount>discountMaximum||!Number.isInteger(discount)||discount<0;
  const total=priced?(quote?.totalCents??0):lines.reduce((a,l)=>a+l.cents,0);
  const quoteExpired=!!quote&&expiredQuote===quote.quoteId;
- const set=(id:string,patch:Partial<{quantity:number;discount:number}>)=>{if(busy||quoting||pending||receipt||stale)return;setQuote(null);setCart(c=>({...c,[id]:{...(c[id]??{quantity:0,discount:0}),...patch}}));setConfirming(false);setError('');};
+ const set=(id:string,patch:Partial<{quantity:number}>)=>{if(busy||quoting||pending||receipt||stale)return;setQuote(null);setCart(c=>({...c,[id]:{...(c[id]??{quantity:0}),...patch}}));setConfirming(false);setError('');};
  async function review(){
-  if(busy||quoting||pending||stale||!lines.length)return;
+  if(busy||quoting||pending||stale||!lines.length||discountInvalid)return;
   if(!priced){setConfirming(true);return;}
   const controller=new AbortController();quoteRequest.current=controller;setQuoting(true);setError('');setQuote(null);setConfirming(false);
   try{const next=await requestInvoiceQuote(scope,{customerId:customer.id,catalogRevision:data.catalogRevision!,invoiceRequested:invoice,lines:lines.map(l=>({productId:l.id,quantity:l.quantity,discount:l.discount}))},controller.signal);
@@ -107,7 +110,7 @@ function SaleForm({data,customer,onBack,onSold,onReload}:{data:Workspace;custome
   finally{if(!controller.signal.aborted){quoteRequest.current=null;setQuoting(false);}}
  }
  async function submit(){
-  if(busy||stale||!lines.length)return;
+  if(busy||stale||!lines.length||(!pending&&discountInvalid))return;
   // Event-handler deadline check also covers throttled background-tab timers.
   // eslint-disable-next-line react-hooks/purity
   if(priced&&!pending&&(!quote||quoteExpired||Date.parse(quote.expiresAt)<=Date.now())){if(quote)setExpiredQuote(quote.quoteId);return;}
@@ -137,12 +140,10 @@ function SaleForm({data,customer,onBack,onSold,onReload}:{data:Workspace;custome
   {receiptOperation&&<SaleReceipt operationId={receiptOperation}/>}
   <p className={s.hint}>La mercancía quedó reservada para esta venta. Cóbrala y entrégala con firma del cliente en <a href="#ventas">Ventas de la carga</a>.</p>
   <div className={s.actions}><button type="button" onClick={()=>{onReload();onBack();}}>Vender a otro cliente</button></div></div>;
- // The real best discount for this customer (owner 2026-11-29: no generic 19 % when no product allows it).
- const bestDiscount=customer.discountsAllowed?Math.max(0,...data.products.filter(p=>p.available>0&&priceReady(prices.get(p.id),mini)&&(!mini||p.sellable)).map(p=>allowedDiscount(prices.get(p.id)!,mini))):0;
  return <div className={s.sale}>
   <div className={s.products}>
    <button type="button" className={s.link} onClick={onBack} disabled={busy||quoting||!!pending}>← Cambiar cliente</button>
-   <p className={s.hint}>{customer.address} · {listLabel(customer.priceList)} · {!customer.discountsAllowed?'Sin descuento':bestDiscount>0?`Descuento hasta ${bestDiscount}%, sin bajar del precio mínimo de cada producto`:'Sin descuento: los productos ya están en su precio mínimo'}</p>
+   <p className={s.hint}>{customer.address} · {listLabel(customer.priceList)} · {!customer.discountsAllowed?'Sin descuento':'Descuento uniforme, sujeto al precio mínimo de cada producto'}</p>
    {mini&&!customer.cashAllowed&&<p role="status" className={s.blocked}>Sólo consulta: {OFFER_REASONS[customer.cashReason]??REASONS[customer.cashReason]??'Este cliente no tiene venta autorizada.'}</p>}
    <label className={s.search}>Buscar producto<input value={query} maxLength={100} placeholder="Nombre o clave" onChange={e=>setQuery(e.target.value)}/></label>
    <ul className={s.items}>{products.map(p=>{const line=cart[p.id];const price=prices.get(p.id);const ready=customer.cashAllowed&&priceReady(price,mini)&&(!mini||p.sellable);const reason=!customer.cashAllowed?customer.cashReason:!p.sellable&&p.blockedReason?p.blockedReason:!price?'price_unavailable':!priceReady(price,mini)?'minimum_configuration_invalid':null;return <li key={p.id}>
@@ -151,22 +152,27 @@ function SaleForm({data,customer,onBack,onSold,onReload}:{data:Workspace;custome
     <label className={s.qty}><span className={s.sr}>Cantidad de {p.name}</span>
      <input type="number" inputMode="numeric" min={0} max={p.available} value={line?.quantity??0} disabled={!ready||!p.available||busy||quoting||!!pending||stale}
       onChange={e=>set(p.id,{quantity:Math.max(0,Math.min(p.available,Math.floor(Number(e.target.value)||0)))})}/></label>
-    {customer.discountsAllowed&&ready&&price&&<label className={s.discount}><span className={s.sr}>Descuento de {p.name}</span>
-     <select value={line?.discount??0} disabled={busy||quoting||!!pending||stale} onChange={e=>set(p.id,{discount:Number(e.target.value)})}>{Array.from({length:allowedDiscount(price,mini)+1},(_,i)=><option key={i} value={i}>{i}%</option>)}</select></label>}
     {customer.discountsAllowed&&ready&&price&&allowedDiscount(price,mini)<19&&<small>Máx. {allowedDiscount(price,mini)}% por precio mínimo</small>}
    </li>;})}</ul>
    {!products.length&&<p>{query.trim()?'No hay productos disponibles que coincidan con la búsqueda.':'No hay productos con existencias disponibles en tu minialmacén.'}</p>}
   </div>
   <aside className={s.cart} aria-label="Resumen de la venta"><h2>Venta de contado</h2>
+   <label className={s.discount}>Descuento de la nota<select value={discount} disabled={!lines.length||!customer.discountsAllowed||busy||quoting||!!pending||stale} onChange={e=>{if(busy||quoting||pending||receipt||stale)return;const value=Number(e.target.value);if(!Number.isInteger(value)||value<0||value>discountMaximum)return;setDiscount(value);setQuote(null);setConfirming(false);setError('');}}>
+    {Array.from({length:discountMaximum+1},(_,i)=><option key={i} value={i}>{i}%</option>)}
+    {discount>discountMaximum&&<option value={discount} disabled>{discount}% · requiere revisión</option>}
+   </select></label>
+   {!!lines.length&&<p className={s.hint}>Mismo porcentaje en todas las partidas. Máximo permitido para esta nota: {discountMaximum}%.</p>}
+   {discountInvalid&&<p role="alert" className={s.error}>El descuento elegido supera el máximo de {discountMaximum}% permitido por los productos seleccionados. Elige un descuento válido para continuar.</p>}
+
    {!lines.length?<p className={s.hint}>Agrega cantidades para armar la venta.</p>:<ul>{lines.map(l=><li key={l.id}><span>{l.quantity} × {l.name}{l.discount?` (−${l.discount}%)`:''}</span>{!priced&&<strong>{money(l.cents)}</strong>}</li>)}</ul>}
    {priced?(quote?<InvoiceQuoteSummary quote={quote} productNames={Object.fromEntries(data.products.map(p=>[p.id,p.name]))}/>:<p className={s.hint}>Revisa la venta para consultar el importe comercial, el IVA adicional por factura y el total.</p>):<p className={s.total}><span>Total</span><strong>{money(total)}</strong></p>}
    <label className={s.invoice}><input type="checkbox" checked={invoice} disabled={busy||quoting||!!pending||stale} onChange={e=>{setInvoice(e.target.checked);setQuote(null);setConfirming(false);}}/> Con factura{customer.invoiceDefault?' (el cliente pide factura)':''}</label>
    {error&&<p role="alert" className={s.error}>{error}{error.startsWith('Los precios')&&<button type="button" className={s.link} onClick={onReload}>Actualizar</button>}</p>}
    {priced&&quoteExpired&&!pending&&<p role="status">La cotización venció. Revisa nuevamente el importe antes de confirmar.</p>}
-   {(!confirming||quoteExpired)&&!pending?<button type="button" disabled={!lines.length||busy||quoting||stale} onClick={()=>void review()}>{quoting?'Cotizando…':'Revisar y confirmar'}</button>:
+   {(!confirming||quoteExpired)&&!pending?<button type="button" disabled={!lines.length||busy||quoting||stale||discountInvalid} onClick={()=>void review()}>{quoting?'Cotizando…':'Revisar y confirmar'}</button>:
     <div className={s.confirm}><p>¿Confirmas la venta de contado a <strong>{customer.name}</strong> por <strong>{money(total)}</strong>, <strong>{(priced?quote?.invoiceEffective:invoice)?'con factura':'sin factura'}</strong>?</p>
      <div className={s.actions}><button type="button" className={s.secondary} disabled={busy||!!pending} onClick={()=>{setConfirming(false);setPending(null);setError('');}}>Volver</button>
-      <button type="button" disabled={busy||stale} onClick={()=>void submit()}>{busy?'Registrando…':pending?'Reintentar misma venta':'Confirmar venta'}</button></div></div>}
+      <button type="button" disabled={busy||stale||(!pending&&discountInvalid)} onClick={()=>void submit()}>{busy?'Registrando…':pending?'Reintentar misma venta':'Confirmar venta'}</button></div></div>}
   </aside>
  </div>;
 }

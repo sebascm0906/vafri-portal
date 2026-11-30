@@ -1,0 +1,63 @@
+{
+  "contract": "billing-draft-read/1",
+  "scope": {
+    "identityId": "61",
+    "accessId": "grant:77",
+    "companyId": "122"
+  },
+  "invoice": {
+    "id": 83,
+    "label": "Borrador",
+    "state": "draft",
+    "date": null,
+    "issuer": {
+      "id": "122",
+      "name": "Fricciones Demo - Emisor B",
+      "logoAvailable": true
+    },
+    "customer": {
+      "name": "Cliente sint\u00e9tico de revisi\u00f3n"
+    },
+    "currency": {
+      "code": "MXN",
+      "decimalPlaces": 2,
+      "symbol": "$"
+    },
+    "lines": [
+      {
+        "id": "186",
+        "displayType": "product",
+        "sku": "",
+        "name": "Synthetic product b3b69e6b91",
+        "quantity": "2",
+        "uom": "Units",
+        "unitPrice": "116",
+        "discountPercent": "10",
+        "subtotal": "180.00",
+        "total": "208.80",
+        "taxLabels": [
+          "IVA 16% incluido"
+        ]
+      }
+    ],
+    "totals": {
+      "subtotal": "180.00",
+      "tax": "28.80",
+      "total": "208.80",
+      "roundingAdjustment": "0.00",
+      "taxGroups": [
+        {
+          "name": "IVA FV",
+          "base": "180.00",
+          "amount": "28.80"
+        }
+      ]
+    },
+    "sellerDiscount": {
+      "kind": "unavailable",
+      "percent": null
+    },
+    "sellerDiscountEvidence": "unavailable",
+    "revision": "d2e88795d420d7eb335adfa7b71e861049d33fe33e16c6305013dcd71413dab5"
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "contract": "billing-draft-read/1",
+  "scope": {
+    "identityId": "1",
+    "accessId": "grant:1",
+    "companyId": "1"
+  },
+  "invoice": {
+    "id": 100,
+    "label": "Borrador",
+    "state": "draft",
+    "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "date": null,
+    "issuer": {
+      "id": "1",
+      "name": "Emisor sint\u00e9tico",
+      "logoAvailable": true
+    },
+    "customer": {
+      "name": "Cliente sint\u00e9tico"
+    },
+    "currency": {
+      "code": "MXN",
+      "decimalPlaces": 2,
+      "symbol": "$"
+    },
+    "lines": [
+      {
+        "id": "1",
+        "displayType": "product",
+        "sku": "DEMO",
+        "name": "Producto sint\u00e9tico",
+        "quantity": "2",
+        "uom": "Piezas",
+        "unitPrice": "100",
+        "discountPercent": "10",
+        "subtotal": "180.00",
+        "total": "208.80",
+        "taxLabels": [
+          "IVA 16%"
+        ]
+      }
+    ],
+    "totals": {
+      "subtotal": "180.00",
+      "tax": "28.80",
+      "total": "208.80",
+      "roundingAdjustment": "0.00",
+      "taxGroups": [
+        {
+          "name": "IVA",
+          "base": "180.00",
+          "amount": "28.80"
+        }
+      ]
+    },
+    "sellerDiscount": {
+      "kind": "unavailable",
+      "percent": null
+    },
+    "sellerDiscountEvidence": "unavailable"
+  }
+}
