@@ -5,7 +5,7 @@
 .hint{margin:0;color:var(--muted);font-size:14px;max-width:520px}
 .search{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-bottom:16px}
 .search label{display:grid;gap:6px;flex:1 1 280px;font-weight:600;font-size:14px}
-/*scoped*/.page input,.page textarea{font:inherit;min-height:44px;padding:8px 12px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:#fff;color:var(--ink);box-sizing:border-box;width:100%}
+/*scoped*/.page input,.page textarea,.page select{font:inherit;min-height:44px;padding:8px 12px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:#fff;color:var(--ink);box-sizing:border-box;width:100%}
 .page textarea{min-height:88px;resize:vertical}
 .page button{font:inherit;min-height:44px;padding:0 18px;border-radius:var(--radius-sm);border:1px solid var(--primary);background:var(--primary);color:#fff;font-weight:700;cursor:pointer}
 .page button:disabled{opacity:.55;cursor:not-allowed}

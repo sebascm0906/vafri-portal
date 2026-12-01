@@ -3,25 +3,42 @@ const key=(scope:PortalScope)=>'vafri.seller.pending:'+JSON.stringify([scope.ide
 export function readPending(scope:PortalScope):string|null{
  if(typeof window==='undefined')return null;
  const payload=localStorage.getItem(key(scope));
- if(payload!==null)validatePayload(payload);
+ if(payload!==null){validatePayload(payload);validateScope(payload,scope);}
  return payload;
 }
 /** Persist before sending; unavailable storage must prevent a mutation. No tokens are stored. */
 export function savePending(scope:PortalScope,payload:string){
- validatePayload(payload);
+ validatePayload(payload);validateScope(payload,scope);
  const previous=readPending(scope);if(previous&&previous!==payload)throw new Error('pending_sale');
  localStorage.setItem(key(scope),payload);
  if(readPending(scope)!==payload)throw new Error('pending_storage');
 }
 export function clearPending(scope:PortalScope,payload:string){if(readPending(scope)===payload)localStorage.removeItem(key(scope));}
 const REJECTED=new Set(['version_conflict','stock_insufficient','mixed_request_classes','classification_pending','rif_product_forbidden','product_unavailable','minimum_configuration_invalid','empty_request']);
-export const matchesPending=(payload:string,result:{operationId?:unknown}|undefined)=>{const request=JSON.parse(payload);return (!request.catalogRevision&&!request.quoteId)||result?.operationId===request.operationId;};
+function pendingFields(payload:string){const parsed=JSON.parse(payload);return parsed&&Object.hasOwn(parsed,'protocol')?JSON.parse(pendingBody(payload)):parsed;}
+export const matchesPending=(payload:string,result:{operationId?:unknown}|undefined)=>{const request=pendingFields(payload);return (!request.catalogRevision&&!request.quoteId)||result?.operationId===request.operationId;};
 const PRICING_REJECTED=new Set(['pricing_quote_expired','pricing_routing_incomplete','pricing_tax_unsupported','pricing_rounding_unsupported']);
-export const knownRejection=(result:{code?:string;status?:string;operationId?:unknown}|undefined,payload:string)=>matchesPending(payload,result)&&!!result&&['requires_review','rejected'].includes(result.status??'')&&(REJECTED.has(result.code??'')||(typeof JSON.parse(payload).quoteId==='string'&&PRICING_REJECTED.has(result.code??'')));
+export function knownRejection(result:{code?:string;status?:string;operationId?:unknown}|undefined,payload:string,httpStatus?:number):boolean{
+ if(pendingKind(payload)==='quotation'||!result||!matchesPending(payload,result)||!['requires_review','rejected'].includes(result.status??''))return false;
+ if(REJECTED.has(result.code??''))return true;
+ if(typeof pendingFields(payload).quoteId!=='string')return false;
+ if(PRICING_REJECTED.has(result.code??''))return true;
+ // Exported HTTP receipts prove these transitions terminal only for quote commands.
+ return (httpStatus===undefined||httpStatus===200)&&result.status==='rejected'&&(result.code==='commercial_policy_required'||result.code==='quotation_only'&&JSON.parse(payload).protocol==='commercial/v1');
+}
 
 function validatePayload(payload:string){
  if(payload.length>65536)throw new Error('invalid_pending');
  const p=JSON.parse(payload);
+ if(p&&typeof p==='object'&&!Array.isArray(p)&&Object.hasOwn(p,'protocol')){
+  if(p.protocol!=='commercial/v1'||typeof p.bodyExacto!=='string')throw new Error('invalid_pending');
+  const allowed=p.kind==='quotation'?['protocol','bodyExacto','kind','quotationScope']:p.kind==='sale'?['protocol','bodyExacto','kind']:p.kind===undefined?['protocol','bodyExacto']:[];
+  if(Object.keys(p).length!==allowed.length||Object.keys(p).some(k=>!allowed.includes(k)))throw new Error('invalid_pending');
+  if(p.kind==='quotation')validateQuotationScope(p.quotationScope);
+  const body=JSON.parse(p.bodyExacto);
+  if(!body||typeof body!=='object'||Array.isArray(body)||Object.hasOwn(body,'protocol')||!Object.hasOwn(body,'quoteId'))throw new Error('invalid_pending');
+  validatePayload(p.bodyExacto);return;
+ }
  if(p&&typeof p==='object'&&!Array.isArray(p)&&Object.hasOwn(p,'quoteId')){
   const uuid=(v:unknown)=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
   const allowed=new Set(['operationId','createdAt','quoteId','expectedTotalCents']);
@@ -46,7 +63,25 @@ export async function withSaleLock<T>(scope:PortalScope,run:()=>Promise<T>):Prom
 }
 
 /** Route only a validated durable payload; never fall back after a v2 rejection. */
-export function saleEndpoint(payload:string):'/portal/seller/pricing/v2/sales'|'/portal/seller/sales'{
+export function saleEndpoint(payload:string):'/portal/seller/commercial/v1/quotations'|'/portal/seller/commercial/v1/sales'|'/portal/seller/pricing/v2/sales'|'/portal/seller/sales'{
  validatePayload(payload);
+ if(JSON.parse(payload).protocol==='commercial/v1')return pendingKind(payload)==='quotation'?'/portal/seller/commercial/v1/quotations':'/portal/seller/commercial/v1/sales';
  return Object.hasOwn(JSON.parse(payload),'quoteId')?'/portal/seller/pricing/v2/sales':'/portal/seller/sales';
 }
+
+/** New protocol metadata stays outside the exact server command. Legacy raw strings remain untouched. */
+export function commercialPending(bodyExacto:string,kind:'sale'|'quotation'='sale',quotationScope?:PendingQuotationScope):string{
+ const body=JSON.parse(bodyExacto);if(!body||typeof body!=='object'||Array.isArray(body)||Object.hasOwn(body,'protocol')||!Object.hasOwn(body,'quoteId'))throw new Error('invalid_pending');
+ const payload=JSON.stringify({protocol:'commercial/v1',bodyExacto,kind,...(kind==='quotation'?{quotationScope}:{})});validatePayload(payload);return payload;
+}
+export function pendingBody(payload:string):string{validatePayload(payload);const p=JSON.parse(payload);return p.protocol==='commercial/v1'?p.bodyExacto:payload;}
+
+export type PendingQuotationScope={identityId:string;journeyId:string;companyIds:string[]};
+function validateQuotationScope(v:unknown):asserts v is PendingQuotationScope{
+ if(!v||typeof v!=='object'||Array.isArray(v))throw new Error('invalid_pending');
+ const q=v as Record<string,unknown>;
+ if(Object.keys(q).sort().join(',')!=='companyIds,identityId,journeyId'||typeof q.identityId!=='string'||!q.identityId||typeof q.journeyId!=='string'||!q.journeyId||!Array.isArray(q.companyIds)||!q.companyIds.length||q.companyIds.some(id=>typeof id!=='string'||!id)||new Set(q.companyIds).size!==q.companyIds.length)throw new Error('invalid_pending');
+}
+export function pendingKind(payload:string):'sale'|'quotation'{const p=JSON.parse(payload);return p?.protocol==='commercial/v1'&&p.kind==='quotation'?'quotation':'sale';}
+export function pendingQuotationScope(payload:string):PendingQuotationScope|undefined{validatePayload(payload);return pendingKind(payload)==='quotation'?JSON.parse(payload).quotationScope:undefined;}
+function validateScope(payload:string,scope:PortalScope){const q=pendingQuotationScope(payload);if(q&&(q.identityId!==scope.identityId||!q.companyIds.includes(scope.companyId)))throw new Error('invalid_pending_scope');}

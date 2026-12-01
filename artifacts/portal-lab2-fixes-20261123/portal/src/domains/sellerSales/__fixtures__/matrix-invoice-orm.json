@@ -1,0 +1,459 @@
+{
+  "workspace": {
+    "identityId": "659",
+    "accessId": "seller:652",
+    "companyId": "1",
+    "companyName": "My Company",
+    "sellerName": "MEF Synthetic Seller",
+    "contract": "seller-mini/2",
+    "state": "ready",
+    "load": {
+      "id": "f3fa4097-a234-43b6-94b4-9c74c9a2d389",
+      "routeKey": "explicit",
+      "routeDate": "2026-12-01",
+      "state": "departed",
+      "version": "1",
+      "revision": 1
+    },
+    "products": [
+      {
+        "id": "mini:02587e12415bb48931f67b5c1acbf533ffd1469eb198b818dead5a8e1845056d",
+        "sku": "",
+        "name": "Synthetic supply article",
+        "loaded": 3,
+        "available": 3,
+        "physicalAvailable": 3.0,
+        "uom": {
+          "id": "1",
+          "name": "Units",
+          "rounding": 0.01,
+          "step": 1
+        },
+        "sellable": true,
+        "blockedReason": null,
+        "commercialLine": "clutch_paste"
+      },
+      {
+        "id": "mini:66d2918508eedf0c47e852391c3624d2856854a7a27a05783ae3743950cc7521",
+        "sku": "MINI-EXTRA",
+        "name": "Mini additional product",
+        "loaded": 7,
+        "available": 7,
+        "physicalAvailable": 7.0,
+        "uom": {
+          "id": "1",
+          "name": "Units",
+          "rounding": 0.01,
+          "step": 1
+        },
+        "sellable": true,
+        "blockedReason": null,
+        "commercialLine": "miscellaneous"
+      }
+    ],
+    "customers": [
+      {
+        "id": "partner:2273",
+        "name": "V2 synthetic customer",
+        "address": "Synthetic street",
+        "scheduledDate": "2026-12-05",
+        "sequence": 1,
+        "kind": "scheduled",
+        "priceList": "Listas comerciales por producto",
+        "accountState": "Al corriente",
+        "agingState": "green",
+        "cashAllowed": true,
+        "cashReason": "authorized",
+        "discountsAllowed": true,
+        "invoiceDefault": false,
+        "prices": [
+          {
+            "productId": "mini:02587e12415bb48931f67b5c1acbf533ffd1469eb198b818dead5a8e1845056d",
+            "unitPrice": 57.3,
+            "minimumGross": "41.25",
+            "maxDiscount": 27.1,
+            "priceListCode": "A",
+            "policyRevision": "e6d218473c7a7cfbfb546fe84465703f993fd26b032368373b8257ad91b0db2f",
+            "commercialPolicyContract": "commercial-policy/1",
+            "documentOptions": {
+              "withCustomerInvoice": {
+                "allowed": true,
+                "kind": "invoice",
+                "invoiceEffective": true,
+                "reason": null,
+                "issuerPartnerId": "1",
+                "issuerName": "My Company",
+                "companyId": "1",
+                "issuerType": "company"
+              },
+              "withoutCustomerInvoice": {
+                "allowed": false,
+                "kind": "blocked",
+                "invoiceEffective": false,
+                "reason": "commercial_configuration_invalid",
+                "issuerPartnerId": null,
+                "issuerName": null,
+                "companyId": null,
+                "issuerType": null
+              }
+            }
+          }
+        ],
+        "blockedOffers": [
+          {
+            "productId": "mini:66d2918508eedf0c47e852391c3624d2856854a7a27a05783ae3743950cc7521",
+            "code": "price_unavailable"
+          }
+        ]
+      }
+    ],
+    "sales": [],
+    "catalogRevision": "a8dc715d03c2d7d80f940dec139b26903e25888fd90d843f72de9356fc1dcb22",
+    "commercialPolicyContract": "commercial-policy/1",
+    "commercialPolicyRequired": true,
+    "pricingContract": "seller-commercial-price/1",
+    "pricingRequired": true,
+    "commercialQuotations": "commercial-quotation/1",
+    "quotationScope": {
+      "identityId": "659",
+      "journeyId": "278",
+      "companyIds": [
+        "1"
+      ]
+    }
+  },
+  "quote": {
+    "contract": "seller-commercial-price/1",
+    "quoteId": "9f33d47e-d93d-459c-be84-e0e44da1bb98",
+    "expiresAt": "2026-12-01T17:51:01.000Z",
+    "customerId": "partner:2273",
+    "catalogRevision": "a8dc715d03c2d7d80f940dec139b26903e25888fd90d843f72de9356fc1dcb22",
+    "currency": "MXN",
+    "invoiceRequested": true,
+    "invoiceEffective": true,
+    "lines": [
+      {
+        "productId": "mini:02587e12415bb48931f67b5c1acbf533ffd1469eb198b818dead5a8e1845056d",
+        "quantity": 1,
+        "discount": 27.1,
+        "commercialUnitPrice": "57.3",
+        "minimumCommercial": "41.25",
+        "baseCents": 4177,
+        "taxCents": 668,
+        "totalCents": 4846,
+        "invoiceEffective": true,
+        "taxes": [
+          {
+            "id": "289",
+            "rate": "16.0"
+          }
+        ],
+        "customerDocument": {
+          "allowed": true,
+          "kind": "invoice",
+          "invoiceEffective": true,
+          "reason": null,
+          "issuerPartnerId": "1",
+          "issuerName": "My Company",
+          "companyId": "1",
+          "issuerType": "company"
+        },
+        "commercialPolicyContract": "commercial-policy/1",
+        "policyRevision": "e6d218473c7a7cfbfb546fe84465703f993fd26b032368373b8257ad91b0db2f",
+        "priceListCode": "A",
+        "minimumRevision": "6874670f-6e48-46ee-9f87-1738685c3e17",
+        "unitPriceDecimal": "66.468",
+        "nativeSaleLineTotalCents": 4845,
+        "nativeSaleLineSubtotalCents": 4177,
+        "fiscalBaseCents": 4178,
+        "fiscalTaxCents": 668,
+        "roundingAdjustmentCents": 1
+      }
+    ],
+    "baseCents": 4177,
+    "taxCents": 668,
+    "totalCents": 4846,
+    "commercialPolicyContract": "commercial-policy/1",
+    "documentClass": "invoice",
+    "input": {
+      "customerId": "partner:2273",
+      "catalogRevision": "a8dc715d03c2d7d80f940dec139b26903e25888fd90d843f72de9356fc1dcb22",
+      "invoiceRequested": true,
+      "lines": [
+        {
+          "productId": "mini:02587e12415bb48931f67b5c1acbf533ffd1469eb198b818dead5a8e1845056d",
+          "quantity": 1,
+          "discount": 27.1
+        }
+      ]
+    },
+    "moneyAlgorithm": "odoo-order-tax-allocation/1",
+    "roundingAdjustmentCents": 1
+  },
+  "command": {
+    "operationId": "5675b568-3985-4245-bf56-3a40a4a5c7ea",
+    "createdAt": "2026-12-01T17:41:01.000Z",
+    "quoteId": "9f33d47e-d93d-459c-be84-e0e44da1bb98",
+    "expectedTotalCents": 4846
+  },
+  "reply": {
+    "result": {
+      "operationId": "5675b568-3985-4245-bf56-3a40a4a5c7ea",
+      "status": "confirmed",
+      "code": "ok",
+      "orderIds": [
+        "160"
+      ],
+      "orderNames": [
+        "S00160"
+      ],
+      "children": [
+        {
+          "batchOperationId": "5675b568-3985-4245-bf56-3a40a4a5c7ea",
+          "saleOperationId": "250c9519-4df2-48e9-9dff-05a80853c783",
+          "orderId": "160",
+          "orderName": "S00160",
+          "pickingId": "769",
+          "customerId": "partner:2273",
+          "companyId": "1",
+          "deviceId": "316025c6-0d44-4085-83e0-263219825074",
+          "employeeId": "SUPPLYTEST",
+          "routeId": "explicit",
+          "loadId": "f3fa4097-a234-43b6-94b4-9c74c9a2d389",
+          "totalCents": 4846,
+          "currency": "MXN",
+          "lines": [
+            {
+              "productId": "MINIPRODUCT",
+              "sku": "",
+              "name": "Synthetic supply article",
+              "quantity": 1,
+              "unitPrice": 66.468,
+              "discount": 27.1,
+              "totalCents": 4846,
+              "uomId": "1"
+            }
+          ],
+          "settlementProtocol": "legacy-signed-collection-first/1"
+        }
+      ],
+      "inventoryEffect": "reserved_mobile",
+      "deliveryState": "pending_signed_delivery",
+      "pricing": {
+        "input": {
+          "lines": [
+            {
+              "discount": 27.1,
+              "quantity": 1,
+              "productId": "mini:02587e12415bb48931f67b5c1acbf533ffd1469eb198b818dead5a8e1845056d"
+            }
+          ],
+          "customerId": "partner:2273",
+          "catalogRevision": "a8dc715d03c2d7d80f940dec139b26903e25888fd90d843f72de9356fc1dcb22",
+          "invoiceRequested": true
+        },
+        "lines": [
+          {
+            "taxes": [
+              {
+                "id": "289",
+                "rate": "16.0"
+              }
+            ],
+            "discount": 27.1,
+            "quantity": 1,
+            "taxCents": 668,
+            "baseCents": 4177,
+            "productId": "mini:02587e12415bb48931f67b5c1acbf533ffd1469eb198b818dead5a8e1845056d",
+            "totalCents": 4846,
+            "priceListCode": "A",
+            "fiscalTaxCents": 668,
+            "policyRevision": "e6d218473c7a7cfbfb546fe84465703f993fd26b032368373b8257ad91b0db2f",
+            "fiscalBaseCents": 4178,
+            "minimumRevision": "6874670f-6e48-46ee-9f87-1738685c3e17",
+            "customerDocument": {
+              "kind": "invoice",
+              "reason": null,
+              "allowed": true,
+              "companyId": "1",
+              "issuerName": "My Company",
+              "issuerType": "company",
+              "issuerPartnerId": "1",
+              "invoiceEffective": true
+            },
+            "invoiceEffective": true,
+            "unitPriceDecimal": "66.468",
+            "minimumCommercial": "41.25",
+            "commercialUnitPrice": "57.3",
+            "roundingAdjustmentCents": 1,
+            "commercialPolicyContract": "commercial-policy/1",
+            "nativeSaleLineTotalCents": 4845,
+            "nativeSaleLineSubtotalCents": 4177
+          }
+        ],
+        "quoteId": "9f33d47e-d93d-459c-be84-e0e44da1bb98",
+        "contract": "seller-commercial-price/1",
+        "currency": "MXN",
+        "taxCents": 668,
+        "baseCents": 4177,
+        "expiresAt": "2026-12-01T17:51:01.000Z",
+        "customerId": "partner:2273",
+        "totalCents": 4846,
+        "documentClass": "invoice",
+        "moneyAlgorithm": "odoo-order-tax-allocation/1",
+        "catalogRevision": "a8dc715d03c2d7d80f940dec139b26903e25888fd90d843f72de9356fc1dcb22",
+        "invoiceEffective": true,
+        "invoiceRequested": true,
+        "roundingAdjustmentCents": 1,
+        "commercialPolicyContract": "commercial-policy/1"
+      }
+    },
+    "sales": [
+      {
+        "id": "160",
+        "name": "S00160",
+        "customer": "V2 synthetic customer",
+        "total": 48.46,
+        "state": "sale",
+        "createdAt": "2026-12-01 17:40:32",
+        "lines": [
+          {
+            "product": "Synthetic supply article",
+            "quantity": 1.0,
+            "total": 48.45
+          }
+        ],
+        "operationId": "250c9519-4df2-48e9-9dff-05a80853c783",
+        "totalCents": 4846,
+        "collection": null,
+        "returnedCollections": 0,
+        "delivered": false,
+        "document": {
+          "kind": "fv_invoice",
+          "label": "Factura de Fricciones",
+          "invoiceRequested": true,
+          "issuer": "My Company",
+          "pendingCode": null,
+          "invoiceDraft": {
+            "id": "119",
+            "state": "draft",
+            "total": 48.46
+          }
+        }
+      }
+    ]
+  },
+  "lookup": {
+    "result": {
+      "operationId": "5675b568-3985-4245-bf56-3a40a4a5c7ea",
+      "status": "confirmed",
+      "code": "ok",
+      "orderIds": [
+        "160"
+      ],
+      "orderNames": [
+        "S00160"
+      ],
+      "children": [
+        {
+          "batchOperationId": "5675b568-3985-4245-bf56-3a40a4a5c7ea",
+          "saleOperationId": "250c9519-4df2-48e9-9dff-05a80853c783",
+          "orderId": "160",
+          "orderName": "S00160",
+          "pickingId": "769",
+          "customerId": "partner:2273",
+          "companyId": "1",
+          "deviceId": "316025c6-0d44-4085-83e0-263219825074",
+          "employeeId": "SUPPLYTEST",
+          "routeId": "explicit",
+          "loadId": "f3fa4097-a234-43b6-94b4-9c74c9a2d389",
+          "totalCents": 4846,
+          "currency": "MXN",
+          "lines": [
+            {
+              "productId": "MINIPRODUCT",
+              "sku": "",
+              "name": "Synthetic supply article",
+              "quantity": 1,
+              "unitPrice": 66.468,
+              "discount": 27.1,
+              "totalCents": 4846,
+              "uomId": "1"
+            }
+          ],
+          "settlementProtocol": "legacy-signed-collection-first/1"
+        }
+      ],
+      "inventoryEffect": "reserved_mobile",
+      "deliveryState": "pending_signed_delivery",
+      "pricing": {
+        "input": {
+          "lines": [
+            {
+              "discount": 27.1,
+              "quantity": 1,
+              "productId": "mini:02587e12415bb48931f67b5c1acbf533ffd1469eb198b818dead5a8e1845056d"
+            }
+          ],
+          "customerId": "partner:2273",
+          "catalogRevision": "a8dc715d03c2d7d80f940dec139b26903e25888fd90d843f72de9356fc1dcb22",
+          "invoiceRequested": true
+        },
+        "lines": [
+          {
+            "taxes": [
+              {
+                "id": "289",
+                "rate": "16.0"
+              }
+            ],
+            "discount": 27.1,
+            "quantity": 1,
+            "taxCents": 668,
+            "baseCents": 4177,
+            "productId": "mini:02587e12415bb48931f67b5c1acbf533ffd1469eb198b818dead5a8e1845056d",
+            "totalCents": 4846,
+            "priceListCode": "A",
+            "fiscalTaxCents": 668,
+            "policyRevision": "e6d218473c7a7cfbfb546fe84465703f993fd26b032368373b8257ad91b0db2f",
+            "fiscalBaseCents": 4178,
+            "minimumRevision": "6874670f-6e48-46ee-9f87-1738685c3e17",
+            "customerDocument": {
+              "kind": "invoice",
+              "reason": null,
+              "allowed": true,
+              "companyId": "1",
+              "issuerName": "My Company",
+              "issuerType": "company",
+              "issuerPartnerId": "1",
+              "invoiceEffective": true
+            },
+            "invoiceEffective": true,
+            "unitPriceDecimal": "66.468",
+            "minimumCommercial": "41.25",
+            "commercialUnitPrice": "57.3",
+            "roundingAdjustmentCents": 1,
+            "commercialPolicyContract": "commercial-policy/1",
+            "nativeSaleLineTotalCents": 4845,
+            "nativeSaleLineSubtotalCents": 4177
+          }
+        ],
+        "quoteId": "9f33d47e-d93d-459c-be84-e0e44da1bb98",
+        "contract": "seller-commercial-price/1",
+        "currency": "MXN",
+        "taxCents": 668,
+        "baseCents": 4177,
+        "expiresAt": "2026-12-01T17:51:01.000Z",
+        "customerId": "partner:2273",
+        "totalCents": 4846,
+        "documentClass": "invoice",
+        "moneyAlgorithm": "odoo-order-tax-allocation/1",
+        "catalogRevision": "a8dc715d03c2d7d80f940dec139b26903e25888fd90d843f72de9356fc1dcb22",
+        "invoiceEffective": true,
+        "invoiceRequested": true,
+        "roundingAdjustmentCents": 1,
+        "commercialPolicyContract": "commercial-policy/1"
+      }
+    }
+  }
+}

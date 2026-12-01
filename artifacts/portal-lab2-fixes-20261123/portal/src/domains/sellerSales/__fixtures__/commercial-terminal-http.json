@@ -1,0 +1,94 @@
+{
+  "legacy": {
+    "command": {
+      "operationId": "cef5730b-d85a-4577-a64e-a15e3678e467",
+      "createdAt": "2026-12-01T16:57:59.000Z",
+      "quoteId": "62420c53-d54b-4fd5-9bc9-9afabfc102bd",
+      "expectedTotalCents": 23200
+    },
+    "post": {
+      "status": 200,
+      "body": {
+        "result": {
+          "operationId": "cef5730b-d85a-4577-a64e-a15e3678e467",
+          "status": "rejected",
+          "code": "commercial_policy_required"
+        },
+        "sales": null
+      }
+    },
+    "lookup": {
+      "status": 200,
+      "body": {
+        "result": {
+          "code": "commercial_policy_required",
+          "status": "rejected",
+          "operationId": "cef5730b-d85a-4577-a64e-a15e3678e467"
+        }
+      }
+    },
+    "replay": {
+      "status": 200,
+      "body": {
+        "result": {
+          "code": "commercial_policy_required",
+          "status": "rejected",
+          "operationId": "cef5730b-d85a-4577-a64e-a15e3678e467"
+        },
+        "sales": null
+      }
+    }
+  },
+  "quotation": {
+    "command": {
+      "operationId": "2eed5b9c-3639-446f-932f-aeb79067f45d",
+      "createdAt": "2026-12-01T16:58:00.000Z",
+      "quoteId": "8de05bcb-3138-4a5f-9f92-2a82b5ba46f7",
+      "expectedTotalCents": 10000
+    },
+    "post": {
+      "status": 200,
+      "body": {
+        "result": {
+          "operationId": "2eed5b9c-3639-446f-932f-aeb79067f45d",
+          "status": "rejected",
+          "code": "quotation_only"
+        },
+        "sales": null
+      }
+    },
+    "lookup": {
+      "status": 200,
+      "body": {
+        "result": {
+          "code": "quotation_only",
+          "status": "rejected",
+          "operationId": "2eed5b9c-3639-446f-932f-aeb79067f45d"
+        }
+      }
+    },
+    "replay": {
+      "status": 200,
+      "body": {
+        "result": {
+          "code": "quotation_only",
+          "status": "rejected",
+          "operationId": "2eed5b9c-3639-446f-932f-aeb79067f45d"
+        },
+        "sales": null
+      }
+    }
+  },
+  "businessBefore": {
+    "sale.order": 0,
+    "stock.move": 2,
+    "account.move": 0,
+    "account.payment": 0
+  },
+  "businessAfter": {
+    "sale.order": 0,
+    "stock.move": 2,
+    "account.move": 0,
+    "account.payment": 0
+  }
+}

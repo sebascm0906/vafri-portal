@@ -4,6 +4,7 @@ import {PortalScopeContext} from '@/auth/PortalGuard';
 import {PortalApi} from '@/auth/portal-api';
 import {ERRORS,ROLE_LABEL,parseDetail,parseList,type CustomerDetail,type CustomerList,type FieldGroup} from './contract';
 import styles from './CustomerWorkspace.module.css';
+import {CommercialPolicyPanel} from './CommercialPolicyPanel';
 
 const GROUP_LABEL={operational:'Datos operativos',fiscal:'Datos fiscales'} as const;
 type Group=keyof typeof GROUP_LABEL;
@@ -28,7 +29,7 @@ export function CustomerWorkspace(){
  return <section className={styles.page} aria-label="Clientes">
   <header className={styles.heading}><div><p className={styles.eyebrow}>CLIENTES AUTORIZADOS</p><h2>Clientes{data?` · ${data.companyName}`:''}</h2></div>
    {data&&<p className={styles.hint}>{data.canEditFiscal?'Puedes editar datos operativos y fiscales.':'Puedes editar datos operativos. Los fiscales los edita Facturación, Gerencia o Subgerencia.'} Cada cambio queda en el historial.</p>}</header>
-  {selected?<CustomerFile id={selected} onBack={()=>{setSelected(null);setRevision(v=>v+1);}}/>:<>
+  {selected?<CustomerFile key={JSON.stringify([scope,selected])} id={selected} onBack={()=>{setSelected(null);setRevision(v=>v+1);}}/>:<>
    <form className={styles.search} onSubmit={e=>{e.preventDefault();setOffset(0);setPages([]);setQuery(draft.trim());}}>
     <label>Buscar cliente<input value={draft} maxLength={100} placeholder="Nombre, razón social, RFC o teléfono" onChange={e=>setDraft(e.target.value)}/></label><button>Buscar</button>
    </form>
@@ -65,6 +66,7 @@ function CustomerFile({id,onBack}:{id:string;onBack:()=>void}){
   {!detail&&!error&&<p role="status">Abriendo ficha…</p>}
   {detail&&<>
    <h3>{detail.name}</h3>
+   <CommercialPolicyPanel scope={scope} customerId={id}/>
    {detail.authorizedCompanies.length>1&&<p className={styles.shared} role="note">Este cliente está autorizado en {detail.authorizedCompanies.map(c=>c.name).join(', ')}. Es un solo registro: los cambios aplican en todas esas empresas.</p>}
    {notice&&<p role="status" className={styles.ok}>{notice}</p>}
    {(['operational','fiscal'] as Group[]).map(g=><section key={g} className={styles.group} aria-label={GROUP_LABEL[g]}>

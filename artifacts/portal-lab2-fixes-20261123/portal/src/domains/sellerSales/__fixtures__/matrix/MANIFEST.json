@@ -1,0 +1,49 @@
+{
+  "source": "SOURCE-MATRIX-CANDIDATE.json",
+  "odooTests": 54,
+  "container": "vafri-commercial-policy-20261201-tests-115837206247",
+  "syntheticOnly": true,
+  "secretScan": "passed; no auth/signature payloads",
+  "files": {
+    "commercial-policy-http.json": {
+      "sha256": "a8baf75153540ed63adba414a316edfbc70415bc9fa9ac8547c793bcef9b168d",
+      "bytes": 16834
+    },
+    "commercial-policy-orm.json": {
+      "sha256": "050a12d10a907a76503727e4cd632f2f172808324c7ab211476bd8b06a86f6ee",
+      "bytes": 15826
+    },
+    "commercial-terminal-http.json": {
+      "sha256": "571145373765b36aaeaaba47d9d658bfc8f08c13a8a53e173f297f36640168ca",
+      "bytes": 2224
+    },
+    "commercial-policy-config-http.json": {
+      "sha256": "f892c9b48a70c9ac7e6966b5f039adbead9f5d9da11150dfb8e46ea57e3cfc16",
+      "bytes": 1716
+    },
+    "commercial-mobile.json": {
+      "sha256": "7cc0ed2bc3042765853466c9b748ba7084275f19bb7ff69f266ba651ba548483",
+      "bytes": 32835
+    },
+    "commercial-mobile-quotation.json": {
+      "sha256": "19b5c95566606524b71fc54f7f441250a5d43411a40b43d0b043701d4c588a53",
+      "bytes": 31377
+    },
+    "commercial-mobile-http.json": {
+      "sha256": "28bcf8f441ee13f61af288eb49c083538ae9f6833a75f34fcced1bf9e82e51f8",
+      "bytes": 51260
+    },
+    "commercial-quotation-http.json": {
+      "sha256": "1c2cbdde9945d4cfbac68a71169a42a6b1a7ef3119e044b442feab2aa3165044",
+      "bytes": 22918
+    },
+    "commercial-transfer-matrix.json": {
+      "sha256": "748b242de357199c0d47b6b33b679118f45c6308e18e3eab9219da26d6027260",
+      "bytes": 4092
+    },
+    "commercial-quotation-http.pdf": {
+      "sha256": "cd43646c98f2baaff0799d086086a6b27705b22261077a05738ec32b696baad4",
+      "bytes": 57836
+    }
+  }
+}

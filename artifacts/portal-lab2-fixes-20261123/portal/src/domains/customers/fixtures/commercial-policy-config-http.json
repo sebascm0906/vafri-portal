@@ -1,0 +1,60 @@
+{
+  "detail": {
+    "contract": "commercial-policy/1",
+    "scope": {
+      "identityId": "851",
+      "accessId": "grant:115",
+      "companyId": "1"
+    },
+    "customerId": "2893",
+    "canEdit": true,
+    "pastePriceListCode": null,
+    "customerMaxDiscount": null,
+    "revision": "8aa213429a4def083da409018c6b7126ef22b18487dd6c912494261aee41f1b0",
+    "configured": false
+  },
+  "command": {
+    "operationId": "7d8cb2dc-ab33-4c28-99d5-fa532fec1c87",
+    "expectedRevision": "8aa213429a4def083da409018c6b7126ef22b18487dd6c912494261aee41f1b0",
+    "pastePriceListCode": "A",
+    "customerMaxDiscount": "27.1",
+    "reason": "Synthetic authorized change"
+  },
+  "confirmed": {
+    "contract": "commercial-policy/1",
+    "scope": {
+      "identityId": "851",
+      "accessId": "grant:115",
+      "companyId": "1"
+    },
+    "operationId": "7d8cb2dc-ab33-4c28-99d5-fa532fec1c87",
+    "status": "confirmed",
+    "code": "ok",
+    "customerId": "2893",
+    "before": {
+      "pastePriceListCode": null,
+      "customerMaxDiscount": null,
+      "revision": "8aa213429a4def083da409018c6b7126ef22b18487dd6c912494261aee41f1b0",
+      "configured": false
+    },
+    "policy": {
+      "pastePriceListCode": "A",
+      "customerMaxDiscount": "27.1",
+      "revision": "ed1345195ba7b0aa1278ec86cda4b2b399860bf5cd1b63748893ab8c73c835ad",
+      "configured": true
+    },
+    "reason": "Synthetic authorized change"
+  },
+  "rejected": {
+    "contract": "commercial-policy/1",
+    "scope": {
+      "identityId": "851",
+      "accessId": "grant:115",
+      "companyId": "1"
+    },
+    "operationId": "d1629131-f79e-4bc5-a381-6b54e7e3f7bd",
+    "status": "rejected",
+    "code": "revision_conflict",
+    "customerId": "2893"
+  }
+}

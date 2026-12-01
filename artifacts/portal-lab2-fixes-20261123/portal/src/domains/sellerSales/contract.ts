@@ -1,13 +1,16 @@
 import type {PortalScope} from '@/auth/portal-api';
 import {parseSettlement,type SaleSettlement} from './settlement';
+import {parseDocumentOptions,type DocumentOptions} from './document-routing';
 
-export type Price={productId:string;unitPrice:number;minimumGross:string;maxDiscount?:number};
+export type Price={productId:string;unitPrice:number;minimumGross:string;maxDiscount?:number;priceListCode?:'A'|'B'|'C';policyRevision?:string;documentOptions?:DocumentOptions};
 export type Customer={id:string;name:string;address:string;scheduledDate:string|null;sequence:number|null;kind:string;priceList:string;
- accountState:string;agingState:string;cashAllowed:boolean;cashReason:string;discountsAllowed:boolean;prices:Price[];invoiceDefault:boolean};
-export type Product={id:string;sku:string;name:string;loaded:number;available:number;uom?:{id:string;name:string;rounding:number;step:number};sellable?:boolean;blockedReason?:string|null};
-export type SaleDocument={kind:'fv_invoice'|'rif_note'|'fv_quote'|'pending';label:string;invoiceRequested:boolean;issuer:string;pendingCode:string};
+ accountState:string;agingState:string;cashAllowed:boolean;cashReason:string;discountsAllowed:boolean;prices:Price[];invoiceDefault:boolean;blockedOffers?:{productId:string;code:string}[]};
+export type Product={id:string;sku:string;name:string;loaded:number;available:number;uom?:{id:string;name:string;rounding:number;step:number};sellable?:boolean;blockedReason?:string|null;commercialLine?:'clutch_paste'|'pasta_tacon'|'tacon'|'miscellaneous'|null};
+/** invoiceDraft: undefined = not reported (legacy wire); null = draft not created yet, never an issued invoice. */
+export type InvoiceDraft={id:string;state:string;total:number};
+export type SaleDocument={kind:'fv_invoice'|'rif_note'|'fv_quote'|'pending';label:string;invoiceRequested:boolean;issuer:string;pendingCode:string;invoiceDraft?:InvoiceDraft|null};
 export type Sale={id:string;name:string;customer:string;total:number;state:string;createdAt:string;lines:{product:string;quantity:number;total:number}[];settlement:SaleSettlement|null;document:SaleDocument|null};
-export type Workspace={pricingContract?:'seller-invoice-price/2';pricingRequired?:boolean;contract?:'seller-mini/2';catalogRevision?:string;state:'ready'|'no_load'|'multiple_loads'|'not_departed';companyName:string;sellerName:string;
+export type Workspace={commercialQuotations?:'commercial-quotation/1';quotationScope?:{identityId:string;journeyId:string;companyIds:string[]};commercialPolicyContract?:'commercial-policy/1';pricingContract?:'seller-invoice-price/2'|'seller-commercial-price/1';pricingRequired?:boolean;contract?:'seller-mini/2';catalogRevision?:string;state:'ready'|'no_load'|'multiple_loads'|'not_departed';companyName:string;sellerName:string;
  load:{id:string;routeKey:string;routeDate:string;state:string}|null;customers:Customer[];products:Product[];sales:Sale[]};
 
 const bad=()=>new Error('Respuesta de ventas no válida.');
@@ -19,26 +22,34 @@ const list=(v:unknown):unknown[]=>{if(!Array.isArray(v))throw bad();return v;};
 const bool=(v:unknown):boolean=>{if(typeof v!=='boolean')throw bad();return v;};
 const KINDS=['fv_invoice','rif_note','fv_quote','pending'];
 const parseDocument=(v:unknown):SaleDocument|null=>{if(v===undefined||v===null)return null;const d=obj(v);const kind=str(d.kind);if(!KINDS.includes(kind))throw bad();
- return {kind:kind as SaleDocument['kind'],label:str(d.label,false),invoiceRequested:bool(d.invoiceRequested),issuer:opt(d.issuer),pendingCode:opt(d.pendingCode)};};
+ return {kind:kind as SaleDocument['kind'],label:str(d.label,false),invoiceRequested:bool(d.invoiceRequested),issuer:opt(d.issuer),pendingCode:opt(d.pendingCode),...(Object.hasOwn(d,'invoiceDraft')?{invoiceDraft:invoiceDraft(d.invoiceDraft)}:{})};};
+/** Lenient on purpose: an unreadable draft reference degrades to pending, never to issued, and never breaks legacy sales. */
+function invoiceDraft(v:unknown):InvoiceDraft|null{
+ if(!v||typeof v!=='object'||Array.isArray(v))return null;const d=v as Record<string,unknown>;
+ return typeof d.id==='string'&&d.id&&typeof d.state==='string'&&d.state&&typeof d.total==='number'&&Number.isFinite(d.total)?{id:d.id,state:d.state,total:d.total}:null;
+}
 export function parseSales(v:unknown):Sale[]{return list(v).map(x=>{const s=obj(x);return {id:str(s.id,false),name:str(s.name,false),customer:str(s.customer),total:num(s.total),state:str(s.state),createdAt:str(s.createdAt),
  lines:list(s.lines).map(y=>{const l=obj(y);return {product:str(l.product),quantity:num(l.quantity),total:num(l.total)};}),settlement:parseSettlement(s),document:parseDocument(s.document)};});}
-export function parseWorkspace(v:unknown,scope:PortalScope):Workspace{
+export function parseWorkspace(v:unknown,scope:PortalScope):Workspace{return parseWorkspaceData(v,scope,false);}
+export function parseCommercialWorkspace(v:unknown,scope:PortalScope):Workspace{return parseWorkspaceData(v,scope,true);}
+function parseWorkspaceData(v:unknown,scope:PortalScope,commercial:boolean):Workspace{
  const b=obj(v);if(b.identityId!==scope.identityId||b.accessId!==scope.accessId||b.companyId!==scope.companyId)throw bad();
  const mini=b.contract==='seller-mini/2';
  if(b.contract!==undefined&&!mini)throw bad();
+ if(commercial&&(b.commercialPolicyContract!=='commercial-policy/1'||b.commercialPolicyRequired!==true||b.pricingRequired!==true))throw bad();
  const hasPricing=Object.hasOwn(b,'pricingContract')||Object.hasOwn(b,'pricingRequired');
- if(hasPricing&&(!mini||b.pricingContract!=='seller-invoice-price/2'||typeof b.pricingRequired!=='boolean'))throw bad();
+ if(hasPricing&&(!mini||b.pricingContract!==(commercial?'seller-commercial-price/1':'seller-invoice-price/2')||typeof b.pricingRequired!=='boolean'))throw bad();
  const catalogRevision=mini?str(b.catalogRevision,false):undefined;
  if(mini&&!/^[a-f0-9]{64}$/.test(catalogRevision!))throw bad();
  const state=str(b.state);if(!['ready','no_load','multiple_loads','not_departed'].includes(state))throw bad();
  const load=b.load===null||b.load===undefined?null:(()=>{const l=obj(b.load);return {id:str(l.id,false),routeKey:str(l.routeKey),routeDate:str(l.routeDate),state:str(l.state)};})();
- return {...(hasPricing?{pricingContract:'seller-invoice-price/2' as const,pricingRequired:bool(b.pricingRequired)}:{}),...(mini?{contract:'seller-mini/2' as const,catalogRevision}:{}),state:state as Workspace['state'],companyName:str(b.companyName,false),sellerName:opt(b.sellerName),load,
+ return {...(commercial?quotationCapability(b,scope):{}),...(commercial?{commercialPolicyContract:'commercial-policy/1' as const}:{}),...(hasPricing?{pricingContract:(commercial?'seller-commercial-price/1':'seller-invoice-price/2') as Workspace['pricingContract'],pricingRequired:bool(b.pricingRequired)}:{}),...(mini?{contract:'seller-mini/2' as const,catalogRevision}:{}),state:state as Workspace['state'],companyName:str(b.companyName,false),sellerName:opt(b.sellerName),load,
   customers:list(b.customers).map(x=>{const c=obj(x);return {id:str(c.id,false),name:str(c.name,false),address:opt(c.address),
    scheduledDate:c.scheduledDate===null||c.scheduledDate===undefined?null:str(c.scheduledDate),sequence:c.sequence===null||c.sequence===undefined?null:num(c.sequence),
    kind:opt(c.kind),priceList:opt(c.priceList),accountState:opt(c.accountState),agingState:opt(c.agingState),cashAllowed:bool(c.cashAllowed),cashReason:opt(c.cashReason),
-   discountsAllowed:bool(c.discountsAllowed),prices:list(c.prices).map(y=>{const p=obj(y);return {productId:str(p.productId,false),unitPrice:num(p.unitPrice),minimumGross:str(p.minimumGross),...(mini?{maxDiscount:discountLimit(p.maxDiscount)}:{})};}),
-   invoiceDefault:c.invoiceDefault===undefined?false:bool(c.invoiceDefault)};}),
-  products:parseProducts(b.products,mini),
+   discountsAllowed:bool(c.discountsAllowed),prices:list(c.prices).map(y=>{const p=obj(y);return {productId:str(p.productId,false),unitPrice:num(p.unitPrice),minimumGross:str(p.minimumGross),...(mini?{maxDiscount:commercial?commercialLimit(p.maxDiscount):discountLimit(p.maxDiscount),...(commercial?commercialPrice(p):{})}:{})};}),
+   invoiceDefault:c.invoiceDefault===undefined?false:bool(c.invoiceDefault),...(commercial?blockedOffers(c.blockedOffers):{})};}),
+  products:parseProducts(b.products,mini).map((p,i)=>commercial?{...p,...commercialProduct(obj(list(b.products)[i]))}:p),
   sales:parseSales(b.sales)};
 }
 /** Same rounding as the server: ceil(price × (1 − discount%) × quantity) in cents, per line. */
@@ -118,6 +129,8 @@ export const listLabel=(name:string)=>/^Lista [A-Z]\b/.exec(name)?.[0]??name;
 
 export const MINI_ERRORS:Record<string,string>={
  ...ERRORS,
+ commercial_policy_required:'La política comercial cambió. Actualiza y revisa de nuevo los importes.',
+ quotation_only:'Estos productos requieren cotización. Actualiza el catálogo antes de continuar.',
  stock_insufficient:'No hay suficiente mercancía disponible en tu minialmacén para esa cantidad.',
  version_conflict:'Los precios o las existencias cambiaron. Actualiza y revisa la venta antes de confirmar.',
  invalid_transition:'El origen de la mercancía todavía no está habilitado para venta.',
@@ -125,3 +138,39 @@ export const MINI_ERRORS:Record<string,string>={
  assignment_required:'No tienes un recorrido vigente autorizado para vender.',
  scope_mismatch:'La venta no corresponde a tu inventario o recorrido. Actualiza la pantalla.',
 };
+
+function commercialLimit(value:unknown):number{const n=num(value);if(n<0||n>27.1||!/^\d{1,2}(?:\.\d{1,4})?$/.test(String(n)))throw bad();return n;}
+function commercialPrice(p:Record<string,unknown>):Pick<Price,'priceListCode'|'policyRevision'|'documentOptions'>{
+ if(p.commercialPolicyContract!=='commercial-policy/1'||!['A','B','C'].includes(String(p.priceListCode))||typeof p.policyRevision!=='string'||!/^[a-f0-9]{64}$/.test(p.policyRevision))throw bad();
+ // Per-customer/offer document preview is server authority; a blocked option is data, not a workspace failure.
+ let documentOptions:DocumentOptions;try{documentOptions=parseDocumentOptions(p.documentOptions);}catch{throw bad();}
+ return {priceListCode:p.priceListCode as 'A'|'B'|'C',policyRevision:p.policyRevision,documentOptions};
+}
+function blockedOffers(v:unknown):Pick<Customer,'blockedOffers'>{
+ if(v===undefined)return {};
+ return {blockedOffers:list(v).map(x=>{const o=obj(x);return {productId:str(o.productId,false),code:str(o.code)||'price_unavailable'};})};
+}
+/** Final wire: product carries only its commercial line. Document/action come from customer options and the quote, never from category. */
+function commercialProduct(p:Record<string,unknown>):Pick<Product,'commercialLine'>{
+ const line=p.commercialLine;
+ if(line!==null&&!['clutch_paste','pasta_tacon','tacon','miscellaneous'].includes(String(line)))throw bad();
+ return {commercialLine:line as Product['commercialLine']};
+}
+
+function quotationCapability(b:Record<string,unknown>,scope:PortalScope):Pick<Workspace,'commercialQuotations'|'quotationScope'>{
+ if(b.commercialQuotations===undefined&&b.quotationScope===undefined)return {};
+ if(b.commercialQuotations!=='commercial-quotation/1')throw bad();
+ const q=obj(b.quotationScope),companyIds=list(q.companyIds).map(v=>str(v,false));
+ if(q.identityId!==scope.identityId||!companyIds.includes(scope.companyId)||new Set(companyIds).size!==companyIds.length)throw bad();
+ return {commercialQuotations:'commercial-quotation/1',quotationScope:{identityId:scope.identityId,journeyId:str(q.journeyId,false),companyIds}};
+}
+
+/** Seller-facing reasons for a blocked customer document option (server `reason`). */
+export const DOCUMENT_REASONS:Record<string,string>={
+ pricing_routing_incomplete:'La facturación de este producto para este cliente requiere revisión comercial.',
+ commercial_configuration_invalid:'Falta configuración comercial para emitir este documento (rol de empresa, factura obligatoria o RIF de la ruta).',
+ route_missing:'La venta no tiene ruta publicada.',several_documents:'Estos productos requieren documentos distintos.',
+};
+export const documentReason=(code:string|null|undefined)=>DOCUMENT_REASONS[code??'']??OFFER_REASONS[code??'']??'Documento pendiente de configuración comercial.';
+/** Labels for the server-resolved customer document; never derived from product category. */
+export const DOCUMENT_LABELS:Record<'invoice'|'note'|'quotation',string>={invoice:'Factura',note:'Nota de venta',quotation:'Cotización'};

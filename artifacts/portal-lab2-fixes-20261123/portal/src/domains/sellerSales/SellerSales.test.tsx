@@ -6,7 +6,7 @@ import {PortalScopeContext} from '@/auth/PortalGuard';
 import {PortalWorkspaceContext} from '@/auth/portal-workspace-context';
 import type {PortalSession} from '@/auth/portal-api';
 import {SellerSales} from './SellerSales';
-import {savePending} from './pending';
+import {savePending,readPending,commercialPending} from './pending';
 import {lineCents,maxDiscount} from './contract';
 
 vi.mock('@/auth/portal-api',()=>({PortalApi:class{async restore(){return{identityId:'e',csrfToken:'csrf',activeAccess:{id:'seller:9',companyId:'2',role:'seller'}};}}}));
@@ -400,3 +400,31 @@ it('muestra nombre sin prefijo SKU duplicado y mantiene búsqueda y código',asy
  fireEvent.change(screen.getByLabelText('Cantidad de Pasta clutch VFC'),{target:{value:'1'}});expect(screen.getByText('1 × Pasta clutch VFC')).toBeTruthy();
 });
 
+
+it.each([false,true])('recupera protocolo comercial fijo pese a discovery enabled=%s y remount tras timeout/auth',async enabled=>{
+ const id='11111111-1111-4111-8111-111111111111';
+ const exact='{ "operationId":"'+id+'", "createdAt":"2026-12-01T12:00:00Z", "quoteId":"22222222-2222-4222-8222-222222222222", "expectedTotalCents":4177 }';
+ const journal=commercialPending(exact);savePending(scope,journal);
+ let attempt=0;const posts:string[]=[];
+ const fetcher=vi.fn(async(url:string,init?:RequestInit)=>{
+  if(url.includes('/commercial/v1/operations/')){
+   attempt++;if(attempt===2)return {ok:false,status:401,json:async()=>({code:'unauthenticated'})};
+   return {ok:false,status:404,json:async()=>({operationId:id,code:'operation_not_found',executionUnknown:true})};
+  }
+  if(url==='/portal/seller/commercial/v1/sales'){
+   posts.push(String(init?.body));if(posts.length===1)throw Error('timeout');
+   return ok({result:{code:'ok',status:'confirmed',operationId:id,orderNames:['FOLIO']}});
+  }
+  if(url==='/portal/seller/workspace')return ok(workspace(enabled?{commercialPolicyContract:'commercial-policy/1',commercialPolicyRequired:true}:{}));
+  throw Error('Unexpected route '+url);
+ });
+ vi.stubGlobal('fetch',fetcher);let mounted=render(view());
+ await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Reintentar misma venta'}));});
+ expect(readPending(scope)).toBe(journal);mounted.unmount();
+ window.history.replaceState(null,'','/vendedor/ventas#ventas');mounted=render(view());
+ await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Reintentar misma venta'}));});
+ expect(readPending(scope)).toBe(journal);expect(posts).toEqual([exact]);mounted.unmount();
+ render(view());await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Reintentar misma venta'}));});
+ expect(await screen.findByText(/Venta registrada/)).toBeTruthy();expect(posts).toEqual([exact,exact]);expect(readPending(scope)).toBeNull();
+ expect(fetcher.mock.calls.some(([url])=>url.includes('/pricing/v2/'))).toBe(false);
+});
