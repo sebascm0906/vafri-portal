@@ -2,7 +2,7 @@
 import {useContext,useState} from 'react';
 import {PortalScopeContext} from '@/auth/PortalGuard';
 import {money,type Sale} from './contract';
-import {COLLECTION_LABEL,SETTLEMENT_ERRORS,SettlementError,collectionBody,deliveryBody,sendSettlement,settlementStep,stamp,type CollectionInput} from './settlement';
+import {COLLECTION_LABEL,SettlementError,settlementErrorText,collectionBody,deliveryBody,sendSettlement,settlementStep,stamp,type CollectionInput} from './settlement';
 import {SignaturePad} from './SignaturePad';
 import s from './SellerSales.module.css';
 
@@ -52,7 +52,7 @@ function SettlementForm({sale,kind,onCancel,onDone}:{sale:Sale;kind:'collect'|'d
   }catch(e){
    const err=e instanceof SettlementError?e:new SettlementError('service',true);
    if(!err.retryable)setPending(null);
-   setError((SETTLEMENT_ERRORS[err.code]??(kind==='collect'?'No se confirmó el cobro.':'No se confirmó la entrega.'))+(err.retryable?' Puedes reintentar: no se duplicará.':''));
+   setError(settlementErrorText(err,kind));
   }finally{setBusy(false);}
  }
  return <div className={s.settleForm} role="group" aria-label={kind==='collect'?`Cobro de ${sale.name}`:`Entrega de ${sale.name}`}>

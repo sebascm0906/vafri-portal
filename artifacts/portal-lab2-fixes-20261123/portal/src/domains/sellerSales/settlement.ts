@@ -66,4 +66,9 @@ export async function sendSettlement(path:'/portal/seller/collections'|'/portal/
  if(result?.code!=='ok')throw new SettlementError(result?.code||'service',result?.status==='retryable_error');
  return {sales:body.sales?parseSales(body.sales):null,retryable:false};
 }
+/** What the seller reads, with the server code at the end so a photo of the screen says exactly which rule refused it. */
+export function settlementErrorText(err:SettlementError,kind:'collect'|'deliver'):string{
+ const text=SETTLEMENT_ERRORS[err.code]??(kind==='collect'?'No se confirmó el cobro.':'No se confirmó la entrega.');
+ return `${text}${err.retryable?' Puedes reintentar: no se duplicará.':''} (código: ${err.code})`;
+}
 export class SettlementError extends Error{constructor(public code:string,public retryable:boolean){super(code);}}
