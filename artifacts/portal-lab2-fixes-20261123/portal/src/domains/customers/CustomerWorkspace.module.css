@@ -42,3 +42,13 @@
 .tabs button{font:inherit;min-height:44px;padding:0 18px;border-radius:var(--radius-sm);border:1px solid var(--primary);background:#fff;color:var(--primary);font-weight:700;cursor:pointer}
 .tabs button[aria-pressed=true]{background:var(--primary);color:#fff}
 .group header small{color:var(--muted)}
+.creditOk,.creditBlocked{margin:12px 0 0;padding:10px 14px;border-radius:var(--radius-sm);border-left:5px solid var(--primary);background:var(--primary-soft)}
+.creditBlocked{border-left-color:var(--danger);background:#fdecec}
+.aging{width:100%;margin-top:16px;border-collapse:collapse;font-size:14px}
+.aging caption{text-align:left;font-weight:700;padding-bottom:6px}
+.aging th,.aging td{padding:8px 10px;border-top:1px solid var(--line);text-align:left}
+.aging td{text-align:right;font-variant-numeric:tabular-nums}
+.aging thead th:not(:first-child){text-align:right}
+.agingBlocked{color:var(--danger);font-weight:700}
+.light_green,.light_yellow,.light_red,.light_unknown{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:middle}
+.light_green{background:#1f9d55}.light_yellow{background:#d69e2e}.light_red{background:#c53030}.light_unknown{background:#a0aec0}

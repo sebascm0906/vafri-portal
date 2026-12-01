@@ -5,12 +5,14 @@ import {PortalApi} from '@/auth/portal-api';
 import {ERRORS,ROLE_LABEL,parseDetail,parseList,type CustomerDetail,type CustomerList,type FieldGroup} from './contract';
 import styles from './CustomerWorkspace.module.css';
 import {CommercialPolicyPanel} from './CommercialPolicyPanel';
+import {CreditPanel} from './CreditPanel';
 
 /** Hidden until the owner activates the commercial policy (Vercel env NEXT_PUBLIC_COMMERCIAL_POLICY_PANEL=1 + redeploy). */
 const commercialPolicyPanel=()=>process.env.NEXT_PUBLIC_COMMERCIAL_POLICY_PANEL==='1';
 
 const GROUP_LABEL={operational:'Datos operativos',fiscal:'Datos fiscales'} as const;
 type Group=keyof typeof GROUP_LABEL;
+const HISTORY_LABEL:Record<string,string>={...GROUP_LABEL,credit:'Crédito'};
 
 export function CustomerWorkspace(){
  const scope=useContext(PortalScopeContext);
@@ -72,6 +74,7 @@ function CustomerFile({id,onBack}:{id:string;onBack:()=>void}){
    {commercialPolicyPanel()&&<CommercialPolicyPanel scope={scope} customerId={id}/>}
    {detail.authorizedCompanies.length>1&&<p className={styles.shared} role="note">Este cliente está autorizado en {detail.authorizedCompanies.map(c=>c.name).join(', ')}. Es un solo registro: los cambios aplican en todas esas empresas.</p>}
    {notice&&<p role="status" className={styles.ok}>{notice}</p>}
+   <CreditPanel scope={scope} customerId={id} onSaved={done}/>
    {(['operational','fiscal'] as Group[]).map(g=><section key={g} className={styles.group} aria-label={GROUP_LABEL[g]}>
     <header><h4>{GROUP_LABEL[g]}</h4>{detail.groups[g].editable&&editing!==g&&<button type="button" disabled={editing!==null} onClick={()=>{setNotice('');setEditing(g);}}>Editar</button>}</header>
     {editing===g?<EditForm id={id} group={g} data={detail.groups[g]} onCancel={()=>setEditing(null)} onDone={done}/>:
@@ -79,7 +82,7 @@ function CustomerFile({id,onBack}:{id:string;onBack:()=>void}){
    </section>)}
    <section className={styles.group} aria-label="Historial de cambios"><header><h4>Historial de cambios</h4></header>
     {!detail.history.length?<p>Sin cambios registrados desde el portal.</p>:<ol className={styles.history}>{detail.history.map(h=><li key={h.id}>
-     <p><strong>{new Date(h.createdAt.replace(' ','T')+'Z').toLocaleString('es-MX')}</strong> · {h.actorName} ({ROLE_LABEL[h.role]??h.role}{h.companyName?` · ${h.companyName}`:''}) · {GROUP_LABEL[h.group]}</p>
+     <p><strong>{new Date(h.createdAt.replace(' ','T')+'Z').toLocaleString('es-MX')}</strong> · {h.actorName} ({ROLE_LABEL[h.role]??h.role}{h.companyName?` · ${h.companyName}`:''}) · {HISTORY_LABEL[h.group]}</p>
      <ul>{h.changes.map(c=><li key={c.field}>{c.label}: <s>{c.before||'—'}</s> → {c.after||'—'}</li>)}</ul><p className={styles.reason}>Motivo: {h.reason}</p></li>)}</ol>}
    </section>
   </>}

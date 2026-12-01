@@ -5,7 +5,7 @@ export type CustomerList={canEditFiscal:boolean;companyName:string;customers:Cus
 export type FieldValue={key:string;label:string;maxLength:number;value:string};
 export type FieldGroup={revision:string;editable:boolean;fields:FieldValue[]};
 export type Change={field:string;label:string;before:string;after:string};
-export type HistoryEntry={id:string;group:'operational'|'fiscal';changes:Change[];reason:string;actorName:string;role:string;companyName:string;createdAt:string;appliesToCompanies:string[]};
+export type HistoryEntry={id:string;group:'operational'|'fiscal'|'credit';changes:Change[];reason:string;actorName:string;role:string;companyName:string;createdAt:string;appliesToCompanies:string[]};
 export type CustomerDetail=CustomerRow&{groups:{operational:FieldGroup;fiscal:FieldGroup};authorizedCompanies:{id:string;name:string}[];history:HistoryEntry[]};
 
 const invalid=()=>new Error('Respuesta de clientes no válida.');
@@ -18,7 +18,7 @@ function sameScope(body:Record<string,unknown>,scope:PortalScope){
 function row(value:unknown):CustomerRow{const r=object(value);return {id:text(r.id,false),name:text(r.name,false),fiscalName:text(r.fiscalName),rfc:text(r.rfc),phone:text(r.phone),mobile:text(r.mobile),city:text(r.city)};}
 function group(value:unknown):FieldGroup{const g=object(value);if(typeof g.editable!=='boolean')throw invalid();
  return {revision:text(g.revision,false),editable:g.editable,fields:list(g.fields).map(v=>{const f=object(v);if(typeof f.maxLength!=='number')throw invalid();return {key:text(f.key,false),label:text(f.label,false),maxLength:f.maxLength,value:text(f.value)};})};}
-export function parseHistory(value:unknown):HistoryEntry{const h=object(value);if(h.group!=='operational'&&h.group!=='fiscal')throw invalid();
+export function parseHistory(value:unknown):HistoryEntry{const h=object(value);if(h.group!=='operational'&&h.group!=='fiscal'&&h.group!=='credit')throw invalid();
  return {id:text(h.id,false),group:h.group,reason:text(h.reason,false),actorName:text(h.actorName,false),role:text(h.role,false),companyName:text(h.companyName),createdAt:text(h.createdAt,false),
   appliesToCompanies:list(h.appliesToCompanies).map(v=>text(v,false)),changes:list(h.changes).map(v=>{const c=object(v);return {field:text(c.field,false),label:text(c.label,false),before:text(c.before),after:text(c.after)};})};}
 export function parseList(value:unknown,scope:PortalScope):CustomerList{
