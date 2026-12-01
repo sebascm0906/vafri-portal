@@ -5,6 +5,7 @@ import {PortalScopeContext} from '@/auth/PortalGuard';
 import {parseWorkspace,money,routeLabel,type Workspace} from '../sellerSales/contract';
 import {parseApplications,type Application} from '../sellerOnboarding/contract';
 import {homeSummary,loadChip} from './summary';
+import {SellerReturn} from '../sellerReturn/SellerReturn';
 import s from './SellerHome.module.css';
 
 /** «Inicio» of the single «Vendedor» access: read only, no automatic refresh (only «Actualizar»). */
@@ -59,5 +60,6 @@ export function SellerHome(){
     <Link className={s.sell} href={`/vendedor/ventas?cliente=${encodeURIComponent(c.id)}#vender`} aria-label={`Vender a ${c.name}`}>Vender</Link></li>)}</ul>}
    {sum.agendaTotal>sum.agenda.length&&<p className={s.hint}>y {sum.agendaTotal-sum.agenda.length} más en tu agenda.</p>}
   </section>}
+  {w?.state==='ready'&&<SellerReturn scope={scope} revision={revision} onDone={()=>setRevision(n=>n+1)}/>}
  </section>;
 }
