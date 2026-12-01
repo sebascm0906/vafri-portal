@@ -6,6 +6,9 @@ import {ERRORS,ROLE_LABEL,parseDetail,parseList,type CustomerDetail,type Custome
 import styles from './CustomerWorkspace.module.css';
 import {CommercialPolicyPanel} from './CommercialPolicyPanel';
 
+/** Hidden until the owner activates the commercial policy (Vercel env NEXT_PUBLIC_COMMERCIAL_POLICY_PANEL=1 + redeploy). */
+const commercialPolicyPanel=()=>process.env.NEXT_PUBLIC_COMMERCIAL_POLICY_PANEL==='1';
+
 const GROUP_LABEL={operational:'Datos operativos',fiscal:'Datos fiscales'} as const;
 type Group=keyof typeof GROUP_LABEL;
 
@@ -66,7 +69,7 @@ function CustomerFile({id,onBack}:{id:string;onBack:()=>void}){
   {!detail&&!error&&<p role="status">Abriendo ficha…</p>}
   {detail&&<>
    <h3>{detail.name}</h3>
-   <CommercialPolicyPanel scope={scope} customerId={id}/>
+   {commercialPolicyPanel()&&<CommercialPolicyPanel scope={scope} customerId={id}/>}
    {detail.authorizedCompanies.length>1&&<p className={styles.shared} role="note">Este cliente está autorizado en {detail.authorizedCompanies.map(c=>c.name).join(', ')}. Es un solo registro: los cambios aplican en todas esas empresas.</p>}
    {notice&&<p role="status" className={styles.ok}>{notice}</p>}
    {(['operational','fiscal'] as Group[]).map(g=><section key={g} className={styles.group} aria-label={GROUP_LABEL[g]}>

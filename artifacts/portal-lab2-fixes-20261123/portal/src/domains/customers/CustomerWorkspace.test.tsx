@@ -88,3 +88,19 @@ it('muestra el historial con antes, después, quién y motivo',async()=>{
  expect(item.textContent).toContain('CER010101AB1');
  expect(item.textContent).toContain('Motivo: Constancia fiscal');
 });
+
+it('oculta el panel de política comercial mientras la bandera de activación está apagada',async()=>{
+ const seen:string[]=[];
+ await openFile(vi.fn(async(url:string)=>{seen.push(url);return url.startsWith('/portal/customers/7')?ok(detail()):ok(list());}));
+ expect(screen.queryByText(/Política comercial/)).toBeNull();
+ expect(seen.some(u=>u.includes('/commercial-policy'))).toBe(false);
+});
+
+it('muestra el panel de política comercial sólo con la bandera de activación encendida',async()=>{
+ vi.stubEnv('NEXT_PUBLIC_COMMERCIAL_POLICY_PANEL','1');
+ try{
+  const seen:string[]=[];
+  await openFile(vi.fn(async(url:string)=>{seen.push(url);if(url.includes('/commercial-policy'))return {ok:false,status:403,json:async()=>({code:'forbidden'})};return url.startsWith('/portal/customers/7')?ok(detail()):ok(list());}));
+  await waitFor(()=>expect(seen.some(u=>u.includes('/commercial-policy'))).toBe(true));
+ }finally{vi.unstubAllEnvs();}
+});
