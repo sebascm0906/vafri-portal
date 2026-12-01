@@ -81,3 +81,9 @@ it('con venta a crédito activa muestra ventas sin facturar y el aviso del porta
  expect(screen.getByText('$950.50')).toBeTruthy();
  expect(screen.getByText(/ya puede vender a crédito desde el portal/)).toBeTruthy();
 });
+
+it('avisa cuando el crédito se captura en una empresa que no factura la venta a crédito',async()=>{
+ vi.stubGlobal('fetch',vi.fn(async()=>ok(credit({salesCompany:{id:'5',name:'Fricciones Valladolid'},pendingCreditOrders:'0.00'}))));
+ render(<CreditPanel scope={scope} customerId="7" onSaved={()=>{}}/>);
+ expect((await screen.findByText(/Este crédito no se usa en ruta/)).parentElement!.textContent).toContain('Fricciones Valladolid');
+});

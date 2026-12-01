@@ -34,6 +34,7 @@ export function CreditPanel({scope,customerId,onSaved}:{scope:PortalScope;custom
   </p>
   {c.pendingCreditOrders===null?<p className={styles.hint}>Aviso: la app del vendedor todavía vende solo de contado. El crédito que autorices aquí queda registrado y se aplicará cuando salga la actualización de la app.</p>:
    <p className={styles.hint}>El vendedor ya puede vender a crédito desde el portal (siempre con factura). La app lo tendrá en su próxima versión.</p>}
+  {c.salesCompany&&c.salesCompany.id!==c.company.id&&<p className={styles.creditBlocked} role="note"><strong>Este crédito no se usa en ruta.</strong> La venta a crédito se factura por {c.salesCompany.name}: autoriza el crédito con esa empresa (cámbiala arriba).</p>}
   <dl className={styles.fields}>
    <div><dt>Condición de venta</dt><dd>{c.mode==='credit'?'Crédito':'Solo contado'}</dd></div>
    <div><dt>Límite de crédito</dt><dd>{c.creditLimit?pesos(c.creditLimit):'—'}</dd></div>
