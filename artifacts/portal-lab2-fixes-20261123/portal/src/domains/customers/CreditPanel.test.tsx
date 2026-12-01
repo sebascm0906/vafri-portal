@@ -73,3 +73,11 @@ it('rechaza respuestas de otra empresa o incoherentes',()=>{
  expect(()=>parseCredit(credit({scope:{...scope,accessId:'x'}}),scope,'7')).toThrow();
  expect(parseCredit(credit(),scope,'7').mode).toBe('cash');
 });
+
+it('con venta a crédito activa muestra ventas sin facturar y el aviso del portal',async()=>{
+ vi.stubGlobal('fetch',vi.fn(async()=>ok(credit({mode:'credit',creditLimit:'15000.00',available:'9000.00',pendingCreditOrders:'950.50'}))));
+ render(<CreditPanel scope={scope} customerId="7" onSaved={()=>{}}/>);
+ expect(await screen.findByText('Ventas a crédito sin facturar')).toBeTruthy();
+ expect(screen.getByText('$950.50')).toBeTruthy();
+ expect(screen.getByText(/ya puede vender a crédito desde el portal/)).toBeTruthy();
+});

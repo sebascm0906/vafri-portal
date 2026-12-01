@@ -3,7 +3,7 @@ import type {PortalScope} from '@/auth/portal-api';
 export type AgingBucket={key:'0_30'|'31_60'|'61_89'|'90_plus';label:string;amount:string;count:number};
 export type CustomerCredit={
  revision:string;customerId:string;canEdit:boolean;company:{id:string;name:string};
- mode:'credit'|'cash';creditLimit:string|null;available:string|null;balance:string;
+ mode:'credit'|'cash';creditLimit:string|null;available:string|null;balance:string;pendingCreditOrders:string|null;
  term:{label:string;blockDays:number;discountDays:number};
  aging:{oldestDays:number|null;state:'green'|'yellow'|'red'|'unknown';accountState:string;missingIssueDate:boolean;buckets:AgingBucket[]};
  sales:{cashAllowed:boolean;cashReason:string;creditAllowed:boolean;creditReason:string;discountsAllowed:boolean};
@@ -35,7 +35,7 @@ export function parseCredit(value:unknown,scope:PortalScope,customerId:string,ca
  const buckets=rawBuckets.map((v,i)=>{const x=object(v);if(x.key!==BUCKETS[i])throw invalid();return {key:BUCKETS[i],label:text(x.label),amount:money(x.amount),count:count(x.count)};});
  const creditLimit=maybeMoney(b.creditLimit);if((b.mode==='credit')!==(creditLimit!==null))throw invalid();
  return {revision:text(b.revision),customerId,canEdit:canEdit??bool(b.canEdit),company:{id:text(company.id),name:text(company.name)},
-  mode:b.mode,creditLimit,available:maybeMoney(b.available),balance:money(b.balance),
+  mode:b.mode,creditLimit,available:maybeMoney(b.available),balance:money(b.balance),pendingCreditOrders:b.pendingCreditOrders===undefined?null:money(b.pendingCreditOrders),
   term:{label:text(term.label),blockDays:count(term.blockDays),discountDays:count(term.discountDays)},
   aging:{oldestDays:oldest,state,accountState:text(aging.accountState),missingIssueDate:bool(aging.missingIssueDate),buckets},
   sales:{cashAllowed:bool(sales.cashAllowed),cashReason:text(sales.cashReason),creditAllowed:bool(sales.creditAllowed),creditReason:text(sales.creditReason),discountsAllowed:bool(sales.discountsAllowed)}};

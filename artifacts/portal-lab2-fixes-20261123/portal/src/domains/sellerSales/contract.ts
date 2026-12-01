@@ -4,12 +4,14 @@ import {parseDocumentOptions,type DocumentOptions} from './document-routing';
 
 export type Price={productId:string;unitPrice:number;minimumGross:string;maxDiscount?:number;priceListCode?:'A'|'B'|'C';policyRevision?:string;documentOptions?:DocumentOptions};
 export type Customer={id:string;name:string;address:string;scheduledDate:string|null;sequence:number|null;kind:string;priceList:string;
- accountState:string;agingState:string;cashAllowed:boolean;cashReason:string;discountsAllowed:boolean;prices:Price[];invoiceDefault:boolean;blockedOffers?:{productId:string;code:string}[]};
+ accountState:string;agingState:string;cashAllowed:boolean;cashReason:string;discountsAllowed:boolean;prices:Price[];invoiceDefault:boolean;blockedOffers?:{productId:string;code:string}[];credit?:CustomerCredit};
+/** Server credit decision (vafri_credit_sale). Absent on older servers: cash only. */
+export type CustomerCredit={allowed:boolean;reason:string;availableCents:number|null;limitCents:number|null;termDays:number;requiresInvoice:boolean};
 export type Product={id:string;sku:string;name:string;loaded:number;available:number;uom?:{id:string;name:string;rounding:number;step:number};sellable?:boolean;blockedReason?:string|null;commercialLine?:'clutch_paste'|'pasta_tacon'|'tacon'|'miscellaneous'|null};
 /** invoiceDraft: undefined = not reported (legacy wire); null = draft not created yet, never an issued invoice. */
 export type InvoiceDraft={id:string;state:string;total:number};
 export type SaleDocument={kind:'fv_invoice'|'rif_note'|'fv_quote'|'pending';label:string;invoiceRequested:boolean;issuer:string;pendingCode:string;invoiceDraft?:InvoiceDraft|null};
-export type Sale={id:string;name:string;customer:string;total:number;state:string;createdAt:string;lines:{product:string;quantity:number;total:number}[];settlement:SaleSettlement|null;document:SaleDocument|null};
+export type Sale={id:string;name:string;customer:string;total:number;state:string;createdAt:string;lines:{product:string;quantity:number;total:number}[];settlement:SaleSettlement|null;document:SaleDocument|null;paymentMode?:'cash'|'credit'};
 export type Workspace={commercialQuotations?:'commercial-quotation/1';quotationScope?:{identityId:string;journeyId:string;companyIds:string[]};commercialPolicyContract?:'commercial-policy/1';pricingContract?:'seller-invoice-price/2'|'seller-commercial-price/1';pricingRequired?:boolean;contract?:'seller-mini/2';catalogRevision?:string;state:'ready'|'no_load'|'multiple_loads'|'not_departed';companyName:string;sellerName:string;
  load:{id:string;routeKey:string;routeDate:string;state:string}|null;customers:Customer[];products:Product[];sales:Sale[]};
 
@@ -29,7 +31,7 @@ function invoiceDraft(v:unknown):InvoiceDraft|null{
  return typeof d.id==='string'&&d.id&&typeof d.state==='string'&&d.state&&typeof d.total==='number'&&Number.isFinite(d.total)?{id:d.id,state:d.state,total:d.total}:null;
 }
 export function parseSales(v:unknown):Sale[]{return list(v).map(x=>{const s=obj(x);return {id:str(s.id,false),name:str(s.name,false),customer:str(s.customer),total:num(s.total),state:str(s.state),createdAt:str(s.createdAt),
- lines:list(s.lines).map(y=>{const l=obj(y);return {product:str(l.product),quantity:num(l.quantity),total:num(l.total)};}),settlement:parseSettlement(s),document:parseDocument(s.document)};});}
+ lines:list(s.lines).map(y=>{const l=obj(y);return {product:str(l.product),quantity:num(l.quantity),total:num(l.total)};}),settlement:parseSettlement(s),document:parseDocument(s.document),paymentMode:s.paymentMode==='credit'?'credit':'cash'};});}
 export function parseWorkspace(v:unknown,scope:PortalScope):Workspace{return parseWorkspaceData(v,scope,false);}
 export function parseCommercialWorkspace(v:unknown,scope:PortalScope):Workspace{return parseWorkspaceData(v,scope,true);}
 function parseWorkspaceData(v:unknown,scope:PortalScope,commercial:boolean):Workspace{
@@ -48,9 +50,15 @@ function parseWorkspaceData(v:unknown,scope:PortalScope,commercial:boolean):Work
    scheduledDate:c.scheduledDate===null||c.scheduledDate===undefined?null:str(c.scheduledDate),sequence:c.sequence===null||c.sequence===undefined?null:num(c.sequence),
    kind:opt(c.kind),priceList:opt(c.priceList),accountState:opt(c.accountState),agingState:opt(c.agingState),cashAllowed:bool(c.cashAllowed),cashReason:opt(c.cashReason),
    discountsAllowed:bool(c.discountsAllowed),prices:list(c.prices).map(y=>{const p=obj(y);return {productId:str(p.productId,false),unitPrice:num(p.unitPrice),minimumGross:str(p.minimumGross),...(mini?{maxDiscount:commercial?commercialLimit(p.maxDiscount):discountLimit(p.maxDiscount),...(commercial?commercialPrice(p):{})}:{})};}),
-   invoiceDefault:c.invoiceDefault===undefined?false:bool(c.invoiceDefault),...(commercial?blockedOffers(c.blockedOffers):{})};}),
+   invoiceDefault:c.invoiceDefault===undefined?false:bool(c.invoiceDefault),...(c.credit&&typeof c.credit==='object'?{credit:parseCredit(c.credit)}:{}),...(commercial?blockedOffers(c.blockedOffers):{})};}),
   products:parseProducts(b.products,mini).map((p,i)=>commercial?{...p,...commercialProduct(obj(list(b.products)[i]))}:p),
   sales:parseSales(b.sales)};
+}
+/** Lenient: a malformed credit block degrades to «no credit», never breaks the cash workspace. */
+function parseCredit(v:unknown):CustomerCredit|undefined{
+ const c=v as Record<string,unknown>;const n=(x:unknown)=>typeof x==='number'&&Number.isSafeInteger(x)&&x>=0?x:null;
+ if(typeof c.allowed!=='boolean'||typeof c.reason!=='string')return undefined;
+ return {allowed:c.allowed,reason:c.reason,availableCents:n(c.availableCents),limitCents:n(c.limitCents),termDays:n(c.termDays)??90,requiresInvoice:c.requiresInvoice!==false};
 }
 /** Same rounding as the server: ceil(price × (1 − discount%) × quantity) in cents, per line. */
 export function lineCents(unitPrice:number,discount:number,quantity:number):number{
@@ -115,6 +123,8 @@ export const ERRORS:Record<string,string>={
  rif_product_forbidden:'RIF sólo admite pasta para clutch y pasta tacón; tacón y miscelánea requieren otro circuito.',
  product_unavailable:'Un producto ya no está en el catálogo autorizado. Actualiza la pantalla.',
  empty_request:'Agrega productos a la venta.',
+ credit_limit_exceeded:'La venta supera el crédito disponible del cliente. Reduce la venta o cóbrala de contado.',
+ credit_requires_invoice:'La venta a crédito requiere factura de Fricciones. Marca «Con factura» o véndela de contado.',
 };
 
 /** «week:MORELIA:2026-11-30» → «Ruta Morelia · semana del 30/11» (owner 2026-11-29: no internal codes for sellers). */

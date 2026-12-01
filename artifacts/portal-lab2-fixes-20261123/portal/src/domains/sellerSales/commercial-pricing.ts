@@ -33,7 +33,9 @@ export function validateCommercialQuoteRequest(value:unknown):InvoiceQuoteReques
  const lines=array(r.lines).map(value=>{const l=object(value),productId=text(l.productId),quantity=cents(l.quantity),discount=l.discount;
   if(seen.has(productId)||quantity===0||typeof discount!=='number'||!Number.isFinite(discount)||discount<0||discount>27.1||!/^\d+(?:\.\d{1,4})?$/.test(String(discount))||(uniform!==undefined&&uniform!==discount))invalid();
   seen.add(productId);uniform=discount as number;return {productId,quantity,discount:discount as number};
- });if(!lines.length||lines.length>1000)invalid();return {customerId,catalogRevision,invoiceRequested,lines};
+ });if(!lines.length||lines.length>1000)invalid();
+ if(r.paymentMode!==undefined&&r.paymentMode!=='cash'&&r.paymentMode!=='credit')invalid();
+ return {customerId,catalogRevision,invoiceRequested,lines,...(r.paymentMode?{paymentMode:r.paymentMode as 'cash'|'credit'}:{})};
 }
 /** Bind exact inputs and integer allocation invariants; taxes, prices and document class remain server authority. */
 export function parseCommercialQuote(value:unknown,request:InvoiceQuoteRequest,now=Date.now()):CommercialQuote {

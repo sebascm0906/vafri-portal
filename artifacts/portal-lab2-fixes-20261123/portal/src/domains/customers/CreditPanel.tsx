@@ -4,8 +4,6 @@ import {PortalApi,type PortalScope} from '@/auth/portal-api';
 import {CREDIT_ERRORS,LIGHT_LABEL,REASON_LABEL,parseCredit,pesos,validLimit,type CustomerCredit} from './customerCredit';
 import styles from './CustomerWorkspace.module.css';
 
-/** Until phase B ships (seller app credit sales), authorized credit is recorded but sales stay cash-only. */
-const CREDIT_SALES_LIVE=false;
 
 /** Management/Submanagement: credit and aging of the customer in the active company, and audited authorize/change/revoke. */
 export function CreditPanel({scope,customerId,onSaved}:{scope:PortalScope;customerId:string;onSaved:(message:string)=>void}){
@@ -34,12 +32,14 @@ export function CreditPanel({scope,customerId,onSaved}:{scope:PortalScope;custom
      {c.mode==='credit'&&!c.sales.creditAllowed?`${REASON_LABEL[c.sales.creditReason]??c.sales.creditReason}; puede comprar de contado.`:''}
      {!c.sales.discountsAllowed?' Sin descuentos (más de 60 días).':''}</>}
   </p>
-  {!CREDIT_SALES_LIVE&&<p className={styles.hint}>Aviso: la app del vendedor todavía vende solo de contado. El crédito que autorices aquí queda registrado y se aplicará cuando salga la actualización de la app.</p>}
+  {c.pendingCreditOrders===null?<p className={styles.hint}>Aviso: la app del vendedor todavía vende solo de contado. El crédito que autorices aquí queda registrado y se aplicará cuando salga la actualización de la app.</p>:
+   <p className={styles.hint}>El vendedor ya puede vender a crédito desde el portal (siempre con factura). La app lo tendrá en su próxima versión.</p>}
   <dl className={styles.fields}>
    <div><dt>Condición de venta</dt><dd>{c.mode==='credit'?'Crédito':'Solo contado'}</dd></div>
    <div><dt>Límite de crédito</dt><dd>{c.creditLimit?pesos(c.creditLimit):'—'}</dd></div>
    <div><dt>Disponible</dt><dd>{c.available?pesos(c.available):'—'}</dd></div>
    <div><dt>Saldo actual</dt><dd>{pesos(c.balance)}</dd></div>
+   {c.pendingCreditOrders!==null&&<div><dt>Ventas a crédito sin facturar</dt><dd>{pesos(c.pendingCreditOrders)}</dd></div>}
    <div><dt>Plazo</dt><dd>{c.term.label}</dd></div>
    <div><dt>Semáforo</dt><dd><span className={styles[`light_${c.aging.state}`]} aria-hidden="true"/> {LIGHT_LABEL[c.aging.state]} · Cuenta: {c.aging.accountState}</dd></div>
   </dl>

@@ -14,7 +14,7 @@ export function savePending(scope:PortalScope,payload:string){
  if(readPending(scope)!==payload)throw new Error('pending_storage');
 }
 export function clearPending(scope:PortalScope,payload:string){if(readPending(scope)===payload)localStorage.removeItem(key(scope));}
-const REJECTED=new Set(['version_conflict','stock_insufficient','mixed_request_classes','classification_pending','rif_product_forbidden','product_unavailable','minimum_configuration_invalid','empty_request']);
+const REJECTED=new Set(['version_conflict','stock_insufficient','mixed_request_classes','classification_pending','rif_product_forbidden','product_unavailable','minimum_configuration_invalid','empty_request','credit_limit_exceeded','credit_requires_invoice']);
 function pendingFields(payload:string){const parsed=JSON.parse(payload);return parsed&&Object.hasOwn(parsed,'protocol')?JSON.parse(pendingBody(payload)):parsed;}
 export const matchesPending=(payload:string,result:{operationId?:unknown}|undefined)=>{const request=pendingFields(payload);return (!request.catalogRevision&&!request.quoteId)||result?.operationId===request.operationId;};
 const PRICING_REJECTED=new Set(['pricing_quote_expired','pricing_routing_incomplete','pricing_tax_unsupported','pricing_rounding_unsupported']);
@@ -52,8 +52,8 @@ function validatePayload(payload:string){
  (p.catalogRevision!==undefined&&(typeof p.catalogRevision!=='string'||! /^[a-f0-9]{64}$/.test(p.catalogRevision))))throw new Error('invalid_pending');
  const ids=new Set<string>();
  for(const l of p.lines){if(!l||typeof l.productId!=='string'||!l.productId||ids.has(l.productId)||!Number.isSafeInteger(l.quantity)||l.quantity<=0||!Number.isInteger(l.discount)||l.discount<0||l.discount>19)throw new Error('invalid_pending');ids.add(l.productId);}
- const allowed=new Set(['operationId','createdAt','customerId','lines','expectedTotalCents','invoiceRequested','catalogRevision']);
- if(Object.keys(p).some(k=>!allowed.has(k)))throw new Error('invalid_pending');
+ const allowed=new Set(['operationId','createdAt','customerId','lines','expectedTotalCents','invoiceRequested','catalogRevision','paymentMode']);
+ if(Object.keys(p).some(k=>!allowed.has(k))||(p.paymentMode!==undefined&&p.paymentMode!=='credit'))throw new Error('invalid_pending');
 }
 
 /** Serialize read/save/send across tabs so a timeout's UUID cannot be overwritten. */

@@ -21,6 +21,8 @@ export function parseSettlement(raw:unknown):SaleSettlement|null{
 }
 export function settlementStep(sale:Sale):SettlementStep|null{
  const st=sale.settlement;if(!st||sale.state==='cancel')return null;
+ // Credit (owner 2026-12-01): signed delivery, nothing collected at settlement.
+ if(sale.paymentMode==='credit')return st.delivered?'done':'deliver';
  if(st.delivered)return st.collection?'done':'collect';
  return st.collection?'deliver':'collect';
 }
@@ -34,6 +36,7 @@ export const SETTLEMENT_ERRORS:Record<string,string>={
  requires_review:'La semana de esta carga ya está en cierre; ya no se pueden registrar cobros ni entregas.',
  scope_mismatch:'La venta no corresponde a tu carga o ruta. Actualiza la pantalla.',
  forbidden:'Esta venta no se puede cobrar desde aquí (sólo ventas de contado de tu carga).',
+ dependency_pending_credit:'Esta venta a crédito ya no está pendiente de entrega. Actualiza la pantalla.',
  idempotency_conflict:'Este registro ya se envió con otros datos. Actualiza la pantalla.',
  invalid_request:'Odoo no aceptó los datos o la firma. Revisa la firma y vuelve a intentar.',
  assignment_required:'No tienes una carga vigente en esta empresa.',
@@ -42,13 +45,14 @@ export const SETTLEMENT_ERRORS:Record<string,string>={
 export type Signature={signerName:string;imageData:string};
 export type CollectionInput={method:'cash'|'transfer';reference:string;proof:{mimeType:'image/png'|'image/jpeg';imageData:string}|null};
 
-export function collectionBody(sale:Sale,signature:Signature,input:CollectionInput,operationId:string,createdAt:string){
+/** Cash is only acknowledged as received (owner 2026-12-01): signature is sent only when given. */
+export function collectionBody(sale:Sale,signature:Signature|null,input:CollectionInput,operationId:string,createdAt:string){
  const st=sale.settlement!;
- return {operationId,createdAt,saleOperationId:st.operationId,method:input.method,expectedTotalCents:st.totalCents,signature,
+ return {operationId,createdAt,saleOperationId:st.operationId,method:input.method,expectedTotalCents:st.totalCents,...(signature?{signature}:{}),
   ...(input.method==='transfer'?{reference:input.reference.trim(),proof:input.proof}:{})};
 }
-export function deliveryBody(sale:Sale,signature:Signature,operationId:string,createdAt:string){
- return {operationId,createdAt,saleOperationId:sale.settlement!.operationId,signature};
+export function deliveryBody(sale:Sale,signature:Signature|null,operationId:string,createdAt:string){
+ return {operationId,createdAt,saleOperationId:sale.settlement!.operationId,...(signature?{signature}:{})};
 }
 export const stamp=()=>new Date().toISOString().replace(/\.\d{3}Z$/,'.000Z');
 

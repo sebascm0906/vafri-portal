@@ -29,7 +29,7 @@ function sign(group:HTMLElement,name='Juan Pérez'){
  fireEvent.pointerDown(pad,{clientX:5,clientY:5,pointerId:1});fireEvent.pointerMove(pad,{clientX:40,clientY:30,pointerId:1});fireEvent.pointerUp(pad,{pointerId:1});
 }
 
-it('cobra la venta del portal con firma y reintenta exactamente el mismo cobro',async()=>{
+it('cobra de contado sin firma (sólo se da de recibido) y reintenta exactamente el mismo cobro',async()=>{
  const posted:string[]=[];
  const fetcher=vi.fn(async(url:string,init?:RequestInit)=>{
   if(url==='/portal/seller/collections'){posted.push(String(init!.body));if(posted.length===1)throw new Error('network');
@@ -39,15 +39,16 @@ it('cobra la venta del portal con firma y reintenta exactamente el mismo cobro',
  expect(await screen.findByText('Pendiente de cobro y entrega')).toBeTruthy();
  fireEvent.click(screen.getByRole('button',{name:'Cobrar $486.00'}));
  const group=screen.getByRole('group',{name:'Cobro de S00005'});
- const confirm=within(group).getByRole('button',{name:'Confirmar cobro'}) as HTMLButtonElement;
- expect(confirm.disabled).toBe(true);
- sign(group);expect(confirm.disabled).toBe(false);
+ const confirm=within(group).getByRole('button',{name:'Dar de recibido el cobro'}) as HTMLButtonElement;
+ expect(within(group).queryByRole('img',{name:/Firma/})).toBeNull();
+ expect(confirm.disabled).toBe(false);
  await act(async()=>{fireEvent.click(confirm);});
  expect((await within(group).findByRole('alert')).textContent).toContain('no se duplicará');
  await act(async()=>{fireEvent.click(within(group).getByRole('button',{name:'Reintentar'}));});
  expect(posted).toHaveLength(2);expect(posted[1]).toBe(posted[0]);
  const body=JSON.parse(posted[0]);
- expect(body).toMatchObject({saleOperationId:SALE,method:'cash',expectedTotalCents:48600,signature:{signerName:'Juan Pérez',imageData:'iVBORw0KGgo='}});
+ expect(body).toMatchObject({saleOperationId:SALE,method:'cash',expectedTotalCents:48600});
+ expect(body).not.toHaveProperty('signature');
  expect(body.createdAt).toMatch(/\.000Z$/);
  expect(await screen.findByText('Cobrada (efectivo) · pendiente de entregar')).toBeTruthy();
  expect(screen.getByRole('button',{name:'Entregar mercancía'})).toBeTruthy();
@@ -59,8 +60,8 @@ it('la transferencia exige referencia y comprobante',async()=>{
  vi.stubGlobal('fetch',vi.fn(async()=>ok(workspace([sale()]))));render(view());
  fireEvent.click(await screen.findByRole('button',{name:'Cobrar $486.00'}));
  const group=screen.getByRole('group',{name:'Cobro de S00005'});
- fireEvent.click(within(group).getByLabelText('Transferencia'));sign(group);
- const confirm=within(group).getByRole('button',{name:'Confirmar cobro'}) as HTMLButtonElement;
+ fireEvent.click(within(group).getByLabelText('Transferencia'));
+ const confirm=within(group).getByRole('button',{name:'Dar de recibido el cobro'}) as HTMLButtonElement;
  expect(confirm.disabled).toBe(true);
  fireEvent.change(within(group).getByLabelText('Referencia de la transferencia'),{target:{value:'SPEI 1'}});
  expect(confirm.disabled).toBe(true);
@@ -79,9 +80,9 @@ it('entrega después del cobro y explica el cierre semanal',async()=>{
  fireEvent.click(await screen.findByRole('button',{name:'Entregar mercancía'}));
  const group=screen.getByRole('group',{name:'Entrega de S00005'});
  expect(within(group).getByText('2 × Balata delantera FRT-0057')).toBeTruthy();
- sign(group,'Encargado');
- await act(async()=>{fireEvent.click(within(group).getByRole('button',{name:'Confirmar entrega'}));});
- expect(JSON.parse(posted[0])).toMatchObject({saleOperationId:SALE,signature:{signerName:'Encargado'}});
+ await act(async()=>{fireEvent.click(within(group).getByRole('button',{name:'Dar de recibido la entrega'}));});
+ expect(JSON.parse(posted[0])).toMatchObject({saleOperationId:SALE});
+ expect(JSON.parse(posted[0])).not.toHaveProperty('signature');
  expect(JSON.parse(posted[0])).not.toHaveProperty('method');
  expect((await within(group).findByRole('alert')).textContent).toContain('ya está en cierre');
 });
@@ -92,4 +93,22 @@ it('sin datos de cobro (servidor anterior) no muestra acciones; entregada y apli
  render(view());
  expect(await screen.findByText('Entregada · cobro aplicado por Facturación')).toBeTruthy();
  expect(screen.queryByRole('button',{name:/Cobrar|Entregar/})).toBeNull();
+});
+
+it('venta a crédito: se entrega con firma del cliente sin cobro previo',async()=>{
+ const posted:string[]=[];
+ vi.stubGlobal('fetch',vi.fn(async(url:string,init?:RequestInit)=>{
+  if(url==='/portal/seller/deliveries'){posted.push(String(init!.body));return ok({result:{code:'ok'},sales:[sale({paymentMode:'credit',delivered:true})]});}
+  return ok(workspace([sale({paymentMode:'credit'})]));}));
+ render(view());
+ expect(await screen.findByText('Venta a crédito · pendiente de entregar con firma')).toBeTruthy();
+ expect(screen.queryByRole('button',{name:/Cobrar/})).toBeNull();
+ fireEvent.click(screen.getByRole('button',{name:'Entregar mercancía'}));
+ const group=screen.getByRole('group',{name:'Entrega de S00005'});
+ const confirm=within(group).getByRole('button',{name:'Confirmar entrega firmada'}) as HTMLButtonElement;
+ expect(confirm.disabled).toBe(true);
+ sign(group,'Encargado');expect(confirm.disabled).toBe(false);
+ await act(async()=>{fireEvent.click(confirm);});
+ expect(JSON.parse(posted[0])).toMatchObject({saleOperationId:SALE,signature:{signerName:'Encargado',imageData:'iVBORw0KGgo='}});
+ expect(await screen.findByText('Entregada a crédito · Facturación cobra la factura')).toBeTruthy();
 });

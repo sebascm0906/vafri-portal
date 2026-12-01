@@ -96,6 +96,8 @@ function SaleForm({data,customer,onBack,onSold,onReload}:{data:Workspace;custome
  const enteredDiscount=commercial?parseCommercialDiscount(discountText):legacyDiscount;
  const discount=enteredDiscount??0;
  const [cart,setCart]=useState<Cart>({}),[query,setQuery]=useState(''),[confirming,setConfirming]=useState(false),[invoice,setInvoice]=useState(customer.invoiceDefault);
+ const creditInfo=customer.credit;const canCredit=!!creditInfo?.allowed&&customer.cashAllowed;
+ const [credit,setCredit]=useState(false);
  const [stale,setStale]=useState(false);
  const mini=data.contract==='seller-mini/2';
  const priced=data.pricingContract==='seller-invoice-price/2'||commercial;
@@ -125,25 +127,26 @@ function SaleForm({data,customer,onBack,onSold,onReload}:{data:Workspace;custome
  const mandatoryInvoice=commercial&&!invoice&&documentClass==='invoice';
  const discountLimiters=commercial&&enteredDiscount!==null&&discount>discountMaximum?lines.filter(l=>!customer.discountsAllowed||(prices.get(l.id)!.maxDiscount??0)<discount).map(l=>l.name):[];
  const total=priced?(quote?.totalCents??0):lines.reduce((a,l)=>a+l.cents,0);
+ const overCredit=credit&&creditInfo?.availableCents!=null&&total>creditInfo.availableCents;
  const quoteExpired=!!quote&&expiredQuote===quote.quoteId;
  const set=(id:string,patch:Partial<{quantity:number}>)=>{if(busy||quoting||pending||receipt||stale)return;setQuote(null);setCart(c=>({...c,[id]:{...(c[id]??{quantity:0}),...patch}}));setConfirming(false);setError('');};
  async function review(){
   if(busy||quoting||pending||stale||!lines.length||discountInvalid||mixedDocuments||documentBlocked)return;
   if(!priced){setConfirming(true);return;}
   const controller=new AbortController();quoteRequest.current=controller;setQuoting(true);setError('');setQuote(null);setConfirming(false);
-  try{const next=await (commercial?requestCommercialQuote:requestInvoiceQuote)(scope,{customerId:customer.id,catalogRevision:data.catalogRevision!,invoiceRequested:invoice,lines:lines.map(l=>({productId:l.id,quantity:l.quantity,discount:l.discount}))},controller.signal);
+  try{const next=await (commercial?requestCommercialQuote:requestInvoiceQuote)(scope,{customerId:customer.id,catalogRevision:data.catalogRevision!,invoiceRequested:invoice,lines:lines.map(l=>({productId:l.id,quantity:l.quantity,discount:l.discount})),...(credit?{paymentMode:'credit' as const}:{})},controller.signal);
    if(!controller.signal.aborted){setQuote(next);setExpiredQuote(null);setConfirming(true);}
   }catch(e){if(!controller.signal.aborted)setError((commercial&&e instanceof PortalError?QUOTE_ERRORS[e.code]:undefined)??'No se pudo cotizar la venta. Revisa tu conexión y vuelve a calcular el importe.');}
   finally{if(!controller.signal.aborted){quoteRequest.current=null;setQuoting(false);}}
  }
  async function submit(){
-  if(busy||stale||!lines.length||mixedDocuments||documentBlocked||quotation||(commercialQuote&&commercialQuote.documentClass!=='invoice'&&commercialQuote.documentClass!=='note')||(!pending&&discountInvalid))return;
+  if(busy||stale||!lines.length||mixedDocuments||documentBlocked||quotation||(!pending&&overCredit)||(commercialQuote&&commercialQuote.documentClass!=='invoice'&&commercialQuote.documentClass!=='note')||(!pending&&discountInvalid))return;
   // Event-handler deadline check also covers throttled background-tab timers.
   // eslint-disable-next-line react-hooks/purity
   if(priced&&!pending&&(!quote||quoteExpired||Date.parse(quote.expiresAt)<=Date.now())){if(quote)setExpiredQuote(quote.quoteId);return;}
   setBusy(true);setError('');
   const rawPayload=pending?null:JSON.stringify(priced?{operationId:crypto.randomUUID(),createdAt:new Date().toISOString().replace(/\.\d{3}Z$/,'.000Z'),quoteId:quote!.quoteId,expectedTotalCents:quote!.totalCents}:{operationId:crypto.randomUUID(),createdAt:new Date().toISOString().replace(/\.\d{3}Z$/,'.000Z'),customerId:customer.id,
-   lines:lines.map(l=>({productId:l.id,quantity:l.quantity,discount:l.discount})),expectedTotalCents:total,invoiceRequested:invoice,...(mini?{catalogRevision:data.catalogRevision}:{})});
+   lines:lines.map(l=>({productId:l.id,quantity:l.quantity,discount:l.discount})),expectedTotalCents:total,invoiceRequested:invoice,...(mini?{catalogRevision:data.catalogRevision}:{}),...(credit?{paymentMode:'credit'}:{})});
   const payload=pending??(commercial?commercialPending(rawPayload!):rawPayload!);
   try{
    await withSaleLock(scope,async()=>{
@@ -167,9 +170,9 @@ function SaleForm({data,customer,onBack,onSold,onReload}:{data:Workspace;custome
   }catch(e){if(!active.current)return;const code=e instanceof Error?e.message:'';setError(code==='pending_storage'?'No se puede conservar la venta de forma segura en este navegador. No se envió una operación nueva.':code==='pending_sale'?'Hay una venta pendiente. Recarga para recuperar la misma operación.':({pricing_quote_expired:'La cotización venció. Revisa de nuevo la venta.',pricing_routing_incomplete:'La facturación de esta venta requiere revisión comercial.',pricing_tax_unsupported:'La configuración de impuestos requiere revisión.',pricing_rounding_unsupported:'No se pudo confirmar el redondeo del importe. Revisa la configuración.'} as Record<string,string>)[code]??(mini?MINI_ERRORS:ERRORS)[code]??'No se confirmó la venta. Puedes reintentar la misma venta sin duplicarla.');}
   finally{if(active.current)setBusy(false);}
  }
- if(receipt)return <div className={s.receipt} role="status"><h2>Venta registrada</h2><p>Pedido(s) <strong>{receipt}</strong> · {money(total)} de contado.</p>
+ if(receipt)return <div className={s.receipt} role="status"><h2>Venta registrada</h2><p>Pedido(s) <strong>{receipt}</strong> · {money(total)} {credit?'a crédito':'de contado'}.</p>
   {receiptOperation&&<SaleReceipt operationId={receiptOperation}/>}
-  <p className={s.hint}>La mercancía quedó reservada para esta venta. Cóbrala y entrégala con firma del cliente en <a href="#ventas">Ventas de la carga</a>.</p>
+  <p className={s.hint}>{credit?<>La mercancía quedó reservada. Entrégala con firma del cliente en <a href="#ventas">Ventas de la carga</a>; Facturación cobra la factura a crédito.</>:<>La mercancía quedó reservada para esta venta. Cóbrala y entrégala (sólo se da de recibido) en <a href="#ventas">Ventas de la carga</a>.</>}</p>
   <div className={s.actions}><button type="button" onClick={()=>{onReload();onBack();}}>Vender a otro cliente</button></div></div>;
  return <div className={s.sale}>
   <div className={s.products}>
@@ -187,7 +190,13 @@ function SaleForm({data,customer,onBack,onSold,onReload}:{data:Workspace;custome
    </li>;})}</ul>
    {!products.length&&<p>{query.trim()?'No hay productos disponibles que coincidan con la búsqueda.':'No hay productos con existencias disponibles en tu minialmacén.'}</p>}
   </div>
-  <aside className={s.cart} aria-label="Resumen de la venta"><h2>Venta de contado</h2>
+  <aside className={s.cart} aria-label="Resumen de la venta"><h2>{credit?'Venta a crédito':'Venta de contado'}</h2>
+   {canCredit&&<fieldset className={s.methods} disabled={busy||quoting||!!pending||stale}><legend>Forma de pago</legend>
+    <label><input type="radio" name="paymentMode" checked={!credit} onChange={()=>{setCredit(false);setQuote(null);setConfirming(false);setError('');}}/> Contado</label>
+    <label><input type="radio" name="paymentMode" checked={credit} onChange={()=>{setCredit(true);setInvoice(true);setQuote(null);setConfirming(false);setError('');}}/> Crédito{creditInfo?.availableCents!=null?` · disponible ${money(creditInfo.availableCents)}`:''}</label>
+   </fieldset>}
+   {credit&&<p className={s.hint}>A crédito: siempre con factura, plazo por semáforo (90 días o más bloquea).</p>}
+   {overCredit&&<p role="alert" className={s.error}>La venta supera el crédito disponible ({money(creditInfo!.availableCents!)}). Reduce la venta o cóbrala de contado.</p>}
    {commercial?<label className={s.discount}>Descuento de la operación<input type="text" inputMode="decimal" value={discountText} maxLength={7} disabled={!lines.length||!customer.discountsAllowed||busy||quoting||!!pending||stale} onChange={e=>{if(busy||quoting||pending||receipt||stale)return;setDiscountText(e.target.value);setQuote(null);setConfirming(false);setError('');}}/></label>:
 <label className={s.discount}>Descuento de la nota<select value={discount} disabled={!lines.length||!customer.discountsAllowed||busy||quoting||!!pending||stale} onChange={e=>{if(busy||quoting||pending||receipt||stale)return;const value=Number(e.target.value);if(!Number.isInteger(value)||value<0||value>discountMaximum)return;setDiscount(value);setQuote(null);setConfirming(false);setError('');}}>
     {Array.from({length:discountMaximum+1},(_,i)=><option key={i} value={i}>{i}%</option>)}
@@ -201,13 +210,13 @@ function SaleForm({data,customer,onBack,onSold,onReload}:{data:Workspace;custome
    {mandatoryInvoice&&<p role="status" className={s.blocked}>Este cliente requiere factura: la operación se emitirá con factura aunque no se haya solicitado.</p>}
    {!lines.length?<p className={s.hint}>Agrega cantidades para armar la venta.</p>:<ul>{lines.map(l=><li key={l.id}><span>{l.quantity} × {l.name}{l.discount?` (−${l.discount}%)`:''}</span>{!priced&&<strong>{money(l.cents)}</strong>}</li>)}</ul>}
    {priced?(quote?<InvoiceQuoteSummary quote={quote} productNames={Object.fromEntries(data.products.map(p=>[p.id,productDisplayName(p.name,p.sku)]))}/>:<p className={s.hint}>Revisa la venta para consultar el importe comercial, el IVA adicional por factura y el total.</p>):<p className={s.total}><span>Total</span><strong>{money(total)}</strong></p>}
-   <label className={s.invoice}><input type="checkbox" checked={invoice} disabled={busy||quoting||!!pending||stale} onChange={e=>{setInvoice(e.target.checked);setQuote(null);setConfirming(false);}}/> Con factura{customer.invoiceDefault?' (el cliente pide factura)':''}</label>
+   <label className={s.invoice}><input type="checkbox" checked={invoice} disabled={busy||quoting||!!pending||stale||credit} onChange={e=>{setInvoice(e.target.checked);setQuote(null);setConfirming(false);}}/> Con factura{customer.invoiceDefault?' (el cliente pide factura)':''}</label>
    {error&&<p role="alert" className={s.error}>{error}{(stale||error.startsWith('Los precios'))&&<button type="button" className={s.link} onClick={onReload}>Actualizar</button>}</p>}
    {priced&&quoteExpired&&!pending&&<p role="status">La cotización venció. Revisa nuevamente el importe antes de confirmar.</p>}
    {quotation&&quote&&!quoteExpired?<p role="status">Importe calculado. La cotización aún no está guardada ni reserva mercancía.</p>:(!confirming||quoteExpired)&&!pending?<button type="button" disabled={!lines.length||busy||quoting||stale||discountInvalid||mixedDocuments||documentBlocked} onClick={()=>void review()}>{quoting?'Cotizando…':quotation?'Calcular cotización':documentClass==='invoice'?'Revisar venta con factura':documentClass==='note'?'Revisar venta con nota':'Revisar y confirmar'}</button>:
-    <div className={s.confirm}><p>¿Confirmas la venta de contado a <strong>{customer.name}</strong> por <strong>{money(total)}</strong>, <strong>{commercialQuote?commercialQuote.documentClass==='invoice'?(commercialQuote.invoiceRequested?'con factura':'con factura obligatoria'):'sin factura, con nota de venta':(priced?quote?.invoiceEffective:invoice)?'con factura':'sin factura'}</strong>?</p>
+    <div className={s.confirm}><p>¿Confirmas la venta {credit?'a crédito':'de contado'} a <strong>{customer.name}</strong> por <strong>{money(total)}</strong>, <strong>{commercialQuote?commercialQuote.documentClass==='invoice'?(commercialQuote.invoiceRequested?'con factura':'con factura obligatoria'):'sin factura, con nota de venta':(priced?quote?.invoiceEffective:invoice)?'con factura':'sin factura'}</strong>?</p>
      <div className={s.actions}><button type="button" className={s.secondary} disabled={busy||!!pending} onClick={()=>{setConfirming(false);setPending(null);setError('');}}>Volver</button>
-      <button type="button" disabled={busy||stale||(!pending&&discountInvalid)} onClick={()=>void submit()}>{busy?'Registrando…':pending?'Reintentar misma venta':commercialQuote?.documentClass==='invoice'?'Confirmar venta con factura':commercialQuote?.documentClass==='note'?'Confirmar venta con nota':'Confirmar venta'}</button></div></div>}
+      <button type="button" disabled={busy||stale||(!pending&&(discountInvalid||overCredit))} onClick={()=>void submit()}>{busy?'Registrando…':pending?'Reintentar misma venta':commercialQuote?.documentClass==='invoice'?'Confirmar venta con factura':commercialQuote?.documentClass==='note'?'Confirmar venta con nota':'Confirmar venta'}</button></div></div>}
   </aside>
  </div>;
 }

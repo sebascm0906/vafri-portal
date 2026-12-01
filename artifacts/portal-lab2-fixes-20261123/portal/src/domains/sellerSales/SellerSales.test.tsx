@@ -428,3 +428,32 @@ it.each([false,true])('recupera protocolo comercial fijo pese a discovery enable
  expect(await screen.findByText(/Venta registrada/)).toBeTruthy();expect(posts).toEqual([exact,exact]);expect(readPending(scope)).toBeNull();
  expect(fetcher.mock.calls.some(([url])=>url.includes('/pricing/v2/'))).toBe(false);
 });
+
+it('venta a crédito: exige factura, respeta el disponible y envía paymentMode',async()=>{
+ let posted='';
+ const credit={allowed:true,reason:'authorized',availableCents:30000,limitCents:100000,termDays:90,requiresInvoice:true};
+ const fetcher=vi.fn(async(url:string,init?:RequestInit)=>{
+  if(url==='/portal/seller/sales'){posted=String(init!.body);return ok({result:{code:'ok',status:'confirmed',orderName:'S00050'},sales:[]});}
+  return ok(workspace({customers:[customer('partner:1','Refaccionaria Méndez',{credit})]}));});
+ vi.stubGlobal('fetch',fetcher);render(view());
+ fireEvent.click(await screen.findByRole('button',{name:/Refaccionaria Méndez/}));
+ const pay=screen.getByRole('group',{name:'Forma de pago'});
+ fireEvent.click(within(pay).getByLabelText(/Crédito/));
+ const invoice=screen.getByLabelText(/Con factura/) as HTMLInputElement;
+ expect(invoice.checked).toBe(true);expect(invoice.disabled).toBe(true);
+ fireEvent.change(screen.getByLabelText('Cantidad de Pasta clutch VFC'),{target:{value:'3'}});
+ expect(screen.getByRole('alert').textContent).toContain('supera el crédito disponible');
+ fireEvent.change(screen.getByLabelText('Cantidad de Pasta clutch VFC'),{target:{value:'2'}});
+ expect(screen.queryByRole('alert')).toBeNull();
+ fireEvent.click(screen.getByRole('button',{name:'Revisar y confirmar'}));
+ expect(screen.getByText(/Confirmas la venta a crédito/)).toBeTruthy();
+ await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Confirmar venta'}));});
+ expect((await screen.findByRole('status')).textContent).toContain('a crédito');
+ expect(JSON.parse(posted)).toMatchObject({customerId:'partner:1',paymentMode:'credit',invoiceRequested:true});
+});
+
+it('sin crédito del servidor no ofrece forma de pago',async()=>{
+ vi.stubGlobal('fetch',vi.fn(async()=>ok(workspace())));render(view());
+ fireEvent.click(await screen.findByRole('button',{name:/Refaccionaria Méndez/}));
+ expect(screen.queryByRole('group',{name:'Forma de pago'})).toBeNull();
+});

@@ -13,7 +13,8 @@ export function SaleSettlementActions({sale,onChanged}:{sale:Sale;onChanged:(sal
  const [open,setOpen]=useState<'collect'|'deliver'|null>(null);
  const step=settlementStep(sale);const st=sale.settlement;
  if(!step||!st)return null;
- const status=st.delivered&&st.collection?`Entregada · cobro ${COLLECTION_LABEL[st.collection.state]}`:
+ const status=sale.paymentMode==='credit'?(st.delivered?'Entregada a crédito · Facturación cobra la factura':'Venta a crédito · pendiente de entregar con firma'):
+  st.delivered&&st.collection?`Entregada · cobro ${COLLECTION_LABEL[st.collection.state]}`:
   st.collection?`Cobrada (${st.collection.method==='cash'?'efectivo':'transferencia'}) · pendiente de entregar`:
   st.delivered?'Entregada · Facturación devolvió el cobro; registra uno nuevo':'Pendiente de cobro y entrega';
  return <div className={s.settlement}>
@@ -34,7 +35,9 @@ function SettlementForm({sale,kind,onCancel,onDone}:{sale:Sale;kind:'collect'|'d
  const [png,setPng]=useState<string|null>(null);
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[pending,setPending]=useState<string|null>(null);
  const locked=busy||!!pending;
- const ready=!!png&&!!signer.trim()&&(kind==='deliver'||method==='cash'||(!!reference.trim()&&!!proof));
+ // Only a credit delivery is signed; cash is acknowledged as received (owner 2026-12-01).
+ const signed=kind==='deliver'&&sale.paymentMode==='credit';
+ const ready=(!signed||(!!png&&!!signer.trim()))&&(kind==='deliver'||method==='cash'||(!!reference.trim()&&!!proof));
  async function pickProof(file:File|undefined){
   setError('');setProof(null);if(!file)return;
   if(!['image/png','image/jpeg'].includes(file.type)||file.size>MAX_PROOF){setError('El comprobante debe ser una imagen PNG o JPG de máximo 2 MB.');return;}
@@ -43,7 +46,7 @@ function SettlementForm({sale,kind,onCancel,onDone}:{sale:Sale;kind:'collect'|'d
  }
  async function submit(){
   if(busy||(!pending&&!ready))return;setBusy(true);setError('');
-  const signature={signerName:signer.trim(),imageData:png!};
+  const signature=signed?{signerName:signer.trim(),imageData:png!}:null;
   const payload=pending??JSON.stringify(kind==='collect'?collectionBody(sale,signature,{method,reference,proof},crypto.randomUUID(),stamp()):deliveryBody(sale,signature,crypto.randomUUID(),stamp()));
   setPending(payload);
   try{
@@ -71,14 +74,14 @@ function SettlementForm({sale,kind,onCancel,onDone}:{sale:Sale;kind:'collect'|'d
   </>:<>
    <p><strong>Entrega completa de {sale.name}</strong></p>
    <ul className={s.deliverLines}>{sale.lines.map((l,i)=><li key={i}>{l.quantity} × {l.product}</li>)}</ul>
-   <p className={s.hint}>Al confirmar, la mercancía sale de tu carga hacia el cliente.</p>
+   <p className={s.hint}>{signed?'Venta a crédito: el cliente firma de recibido. Al confirmar, la mercancía sale de tu carga hacia el cliente.':'Al confirmar, la mercancía sale de tu carga hacia el cliente. No requiere firma: sólo se da de recibido.'}</p>
   </>}
-  <label className={s.field}>{kind==='collect'?'Nombre de quien paga':'Nombre de quien recibe'}<input value={signer} maxLength={200} disabled={locked} onChange={e=>setSigner(e.target.value)}/></label>
-  <SignaturePad label={kind==='collect'?'Firma de quien paga':'Firma de quien recibe'} disabled={locked} onChange={setPng}/>
+  {signed&&<><label className={s.field}>Nombre de quien recibe<input value={signer} maxLength={200} disabled={locked} onChange={e=>setSigner(e.target.value)}/></label>
+  <SignaturePad label="Firma de quien recibe" disabled={locked} onChange={setPng}/></>}
   {error&&<p role="alert" className={s.error}>{error}</p>}
   <div className={s.actions}>
    <button type="button" className={s.secondary} onClick={onCancel} disabled={busy||!!pending}>Cancelar</button>
-   <button type="button" onClick={()=>void submit()} disabled={busy||(!pending&&!ready)}>{busy?'Enviando…':pending?'Reintentar':kind==='collect'?'Confirmar cobro':'Confirmar entrega'}</button>
+   <button type="button" onClick={()=>void submit()} disabled={busy||(!pending&&!ready)}>{busy?'Enviando…':pending?'Reintentar':kind==='collect'?'Dar de recibido el cobro':signed?'Confirmar entrega firmada':'Dar de recibido la entrega'}</button>
   </div>
  </div>;
 }
