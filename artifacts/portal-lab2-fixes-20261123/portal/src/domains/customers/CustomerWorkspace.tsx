@@ -72,9 +72,9 @@ function CustomerFile({id,onBack}:{id:string;onBack:()=>void}){
   {detail&&<>
    <h3>{detail.name}</h3>
    {commercialPolicyPanel()&&<CommercialPolicyPanel scope={scope} customerId={id}/>}
-   {detail.authorizedCompanies.length>1&&<p className={styles.shared} role="note">Este cliente está autorizado en {detail.authorizedCompanies.map(c=>c.name).join(', ')}. Es un solo registro: los cambios aplican en todas esas empresas.</p>}
-   {notice&&<p role="status" className={styles.ok}>{notice}</p>}
    <CreditPanel scope={scope} customerId={id} onSaved={done}/>
+   {detail.authorizedCompanies.length>1&&<p className={styles.shared} role="note">Este cliente está autorizado en {detail.authorizedCompanies.map(c=>c.name).join(', ')}. Es un solo registro: los cambios de datos operativos y fiscales aplican en todas esas empresas. El crédito es de cada empresa.</p>}
+   {notice&&<p role="status" className={styles.ok}>{notice}</p>}
    {(['operational','fiscal'] as Group[]).map(g=><section key={g} className={styles.group} aria-label={GROUP_LABEL[g]}>
     <header><h4>{GROUP_LABEL[g]}</h4>{detail.groups[g].editable&&editing!==g&&<button type="button" disabled={editing!==null} onClick={()=>{setNotice('');setEditing(g);}}>Editar</button>}</header>
     {editing===g?<EditForm id={id} group={g} data={detail.groups[g]} onCancel={()=>setEditing(null)} onDone={done}/>:
