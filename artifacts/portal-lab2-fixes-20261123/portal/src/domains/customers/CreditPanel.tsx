@@ -4,6 +4,9 @@ import {PortalApi,type PortalScope} from '@/auth/portal-api';
 import {CREDIT_ERRORS,LIGHT_LABEL,REASON_LABEL,parseCredit,pesos,validLimit,type CustomerCredit} from './customerCredit';
 import styles from './CustomerWorkspace.module.css';
 
+/** Until phase B ships (seller app credit sales), authorized credit is recorded but sales stay cash-only. */
+const CREDIT_SALES_LIVE=false;
+
 /** Management/Submanagement: credit and aging of the customer in the active company, and audited authorize/change/revoke. */
 export function CreditPanel({scope,customerId,onSaved}:{scope:PortalScope;customerId:string;onSaved:(message:string)=>void}){
  const [credit,setCredit]=useState<CustomerCredit|null>(null),[state,setState]=useState<'loading'|'ready'|'hidden'|'error'>('loading');
@@ -31,6 +34,7 @@ export function CreditPanel({scope,customerId,onSaved}:{scope:PortalScope;custom
      {c.mode==='credit'&&!c.sales.creditAllowed?`${REASON_LABEL[c.sales.creditReason]??c.sales.creditReason}; puede comprar de contado.`:''}
      {!c.sales.discountsAllowed?' Sin descuentos (más de 60 días).':''}</>}
   </p>
+  {!CREDIT_SALES_LIVE&&<p className={styles.hint}>Aviso: la app del vendedor todavía vende solo de contado. El crédito que autorices aquí queda registrado y se aplicará cuando salga la actualización de la app.</p>}
   <dl className={styles.fields}>
    <div><dt>Condición de venta</dt><dd>{c.mode==='credit'?'Crédito':'Solo contado'}</dd></div>
    <div><dt>Límite de crédito</dt><dd>{c.creditLimit?pesos(c.creditLimit):'—'}</dd></div>

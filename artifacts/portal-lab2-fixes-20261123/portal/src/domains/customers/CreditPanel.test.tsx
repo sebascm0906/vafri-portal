@@ -26,6 +26,7 @@ it('muestra contado, saldo y antigüedad de la empresa activa',async()=>{
  expect(screen.getByText('Solo contado')).toBeTruthy();
  expect(screen.getByText('Verde · 0–30 días',{exact:false})).toBeTruthy();
  expect(screen.getByRole('table').textContent).toContain('90 días o más');
+ expect(screen.getByText(/todavía vende solo de contado/)).toBeTruthy();
 });
 
 it('muestra venta bloqueada a 90+ días',async()=>{
