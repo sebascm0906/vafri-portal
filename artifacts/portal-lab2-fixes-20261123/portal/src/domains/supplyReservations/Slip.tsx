@@ -1,5 +1,6 @@
 'use client';
 // The request reads like a warehouse pick slip: clave first, then the name, then the quantity.
+import {productDisplayName} from '@/lib/product-display';
 import {useState} from 'react';
 import type {Reservation,ReservationScope} from './contract';
 import {downloadRequestPdf} from './client';
@@ -7,11 +8,7 @@ import req from './Requests.module.css';
 
 /** Odoo display names repeat the clave as "[FRT-0057] Balata …": show it once, in its own column. */
 export function splitProduct(name:string,code?:string){
- const m=/^\[([^\]]+)\]\s*(.*)$/.exec(name);
- const clave=(code||m?.[1]||'').trim();
- let rest=m&&(!code||m[1]===code)?m[2]:name;
- if(clave&&rest.endsWith(' '+clave))rest=rest.slice(0,-clave.length-1);
- return {clave,name:rest.trim()||name};
+ return {clave:code?.trim()??'',name:productDisplayName(name,code)};
 }
 
 export function Clave({name,code}:{name:string;code?:string}){

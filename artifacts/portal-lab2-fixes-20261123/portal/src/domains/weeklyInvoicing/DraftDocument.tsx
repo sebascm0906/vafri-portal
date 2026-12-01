@@ -15,8 +15,8 @@ function Document({scope,invoiceId}:{scope:PortalScope;invoiceId:number}){
   if(active.current)return;const controller=new AbortController();active.current=controller;setBusy(true);setError('');
   try{
    if(action==='detail'){setDetail(null);const d=await readDraft(scope,invoiceId,controller.signal);if(!controller.signal.aborted)setDetail(d);}
-   else{const blob=await readDraftPdf(scope,invoiceId,controller.signal);controller.signal.throwIfAborted();const url=URL.createObjectURL(blob);urls.current.add(url);
-    if(action==='view'){closePdf();setPdf(url);}else{const a=document.createElement('a');a.href=url;a.download=`borrador-${invoiceId}.pdf`;document.body.appendChild(a);try{a.click();}finally{a.remove();setTimeout(()=>{URL.revokeObjectURL(url);urls.current.delete(url);},10000);}}
+   else{const {blob,filename}=await readDraftPdf(scope,invoiceId,controller.signal);controller.signal.throwIfAborted();const url=URL.createObjectURL(blob);urls.current.add(url);
+    if(action==='view'){closePdf();setPdf(url);}else{const a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);try{a.click();}finally{a.remove();setTimeout(()=>{URL.revokeObjectURL(url);urls.current.delete(url);},10000);}}
    }
   }catch(e){if(!controller.signal.aborted){setDetail(null);closePdf();setError(e instanceof Error&&e.message==='draft_unavailable'?'El borrador ya no está disponible dentro de tu acceso. Actualiza la lista.':'No se pudo consultar el documento. Revisa tu sesión e intenta nuevamente.');}}
   finally{if(active.current===controller){active.current=null;if(!controller.signal.aborted)setBusy(false);}}

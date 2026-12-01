@@ -15,7 +15,7 @@ it('requires server capability and does not expose legacy writing when disabled'
  await screen.findByText('Consulta anterior');expect(screen.queryByRole('button',{name:'Reservar solicitud completa'})).toBeNull();
 });
 it('seller chooses purpose, no acceptance action',async()=>{
- mock.mockImplementation(async(_s,path)=>path==='workspace'?{...response(),enabled:true,capabilities:['supply.reserve','supply.read','supply.cancel-own']}:{...response(),items:path==='requests'?[requestFixture]:[],nextCursor:null});
+ mock.mockImplementation(async(_s,path)=>path==='workspace'?{...response(),enabled:true,capabilities:['supply.reserve','supply.read','supply.cancel-own']}:{...response(),items:path.startsWith('requests?')?[requestFixture]:[],nextCursor:null});
  render(<ReservationWorkspace scope={sellerScope}/>);await screen.findByText('Reservar solicitud completa');
  expect(screen.queryByRole('button',{name:/aceptar/i})).toBeNull();expect(screen.getByRole('radiogroup',{name:'Tipo de solicitud'})).toBeTruthy();await userEvent.click(screen.getByRole('radio',{name:'Para un cliente'}));expect(screen.getByRole('radiogroup',{name:'Modalidad'})).toBeTruthy();expect(screen.getByRole('radio',{name:'En mi camioneta'})).toHaveProperty('checked',true);
 });
@@ -106,4 +106,20 @@ it('a renewed session expiry does not reload the product list while the seller t
  view.rerender(<ReservationWorkspace scope={{...sellerScope,expiresAt:sellerScope.expiresAt+120_000}}/>);
  await new Promise(r=>setTimeout(r,400));
  expect(mock.mock.calls.length).toBe(before);
+});
+it('solicita nuevas primero en todas las páginas, deduplica y reinicia al actualizar',async()=>{
+ const row=(n:number)=>({...requestFixture,requestId:`11111111-1111-4111-8111-${String(n).padStart(12,'0')}`,folio:`SOL${n}`});let fresh=0;
+ mock.mockImplementation(async(_s,path)=>{
+  if(path==='workspace')return {...response(),enabled:true,capabilities:['supply.read']};
+  if(path==='requests?order=newest'){fresh++;return {...response(),items:fresh===1?[row(30),row(20)]:[row(99),row(30)],nextCursor:20};}
+  if(path==='requests?order=newest&after=20&limit=50')return {...response(),items:[row(20),row(10)],nextCursor:10};
+  if(path==='requests?order=newest&after=10&limit=50')return {...response(),items:[row(5)],nextCursor:null};
+  return {...response(),items:[],nextCursor:null};
+ });
+ render(<ReservationWorkspace scope={sellerScope}/>);await screen.findByText('Folio SOL30');
+ await userEvent.click(screen.getByRole('button',{name:'Ver más solicitudes'}));await screen.findByText('Folio SOL10');
+ expect(screen.getAllByText(/^Folio SOL/).map(x=>x.textContent)).toEqual(['Folio SOL30','Folio SOL20','Folio SOL10']);
+ await userEvent.click(screen.getByRole('button',{name:'Ver más solicitudes'}));await screen.findByText('Folio SOL5');expect(screen.queryByRole('button',{name:'Ver más solicitudes'})).toBeNull();
+ await userEvent.click(screen.getByRole('button',{name:'Actualizar'}));await screen.findByText('Folio SOL99');expect(screen.queryByText('Folio SOL5')).toBeNull();
+ expect(mock.mock.calls.filter(([,p])=>p.startsWith('requests')).every(([,p])=>p.includes('order=newest'))).toBe(true);
 });

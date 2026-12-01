@@ -1,4 +1,5 @@
 'use client';
+import {productDisplayName} from '@/lib/product-display';
 import {useContext,useEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
 import {PortalScopeContext} from '@/auth/PortalGuard';
 import {PortalWorkspaceContext} from '@/auth/portal-workspace-context';
@@ -94,7 +95,7 @@ function SaleForm({data,customer,onBack,onSold,onReload}:{data:Workspace;custome
  useEffect(()=>{markPending?.(busy||!!pending);return()=>markPending?.(false);},[markPending,busy,pending]);
  const prices=new Map(customer.prices.map(p=>[p.productId,p]));
  const products=data.products.filter(p=>p.available>0&&(mini||prices.has(p.id))&&(!query.trim()||p.name.toLowerCase().includes(query.trim().toLowerCase())||p.sku.toLowerCase().includes(query.trim().toLowerCase())));
- const lines=Object.entries(cart).filter(([,l])=>l.quantity>0).map(([id,l])=>({id,...l,discount,price:prices.get(id)!.unitPrice,name:data.products.find(p=>p.id===id)!.name,cents:lineCents(prices.get(id)!.unitPrice,discount,l.quantity)}));
+ const lines=Object.entries(cart).filter(([,l])=>l.quantity>0).map(([id,l])=>({id,...l,discount,price:prices.get(id)!.unitPrice,name:productDisplayName(data.products.find(p=>p.id===id)!.name,data.products.find(p=>p.id===id)!.sku),cents:lineCents(prices.get(id)!.unitPrice,discount,l.quantity)}));
  const discountMaximum=customer.discountsAllowed&&lines.length?Math.min(...lines.map(l=>allowedDiscount(prices.get(l.id)!,mini))):0;
  const discountInvalid=discount>discountMaximum||!Number.isInteger(discount)||discount<0;
  const total=priced?(quote?.totalCents??0):lines.reduce((a,l)=>a+l.cents,0);
@@ -146,10 +147,10 @@ function SaleForm({data,customer,onBack,onSold,onReload}:{data:Workspace;custome
    <p className={s.hint}>{customer.address} · {listLabel(customer.priceList)} · {!customer.discountsAllowed?'Sin descuento':'Descuento uniforme, sujeto al precio mínimo de cada producto'}</p>
    {mini&&!customer.cashAllowed&&<p role="status" className={s.blocked}>Sólo consulta: {OFFER_REASONS[customer.cashReason]??REASONS[customer.cashReason]??'Este cliente no tiene venta autorizada.'}</p>}
    <label className={s.search}>Buscar producto<input value={query} maxLength={100} placeholder="Nombre o clave" onChange={e=>setQuery(e.target.value)}/></label>
-   <ul className={s.items}>{products.map(p=>{const line=cart[p.id];const price=prices.get(p.id);const ready=customer.cashAllowed&&priceReady(price,mini)&&(!mini||p.sellable);const reason=!customer.cashAllowed?customer.cashReason:!p.sellable&&p.blockedReason?p.blockedReason:!price?'price_unavailable':!priceReady(price,mini)?'minimum_configuration_invalid':null;return <li key={p.id}>
-    <div><strong>{p.name}</strong><small>Disponibles: {p.available}{p.uom?` ${p.uom.name}`:''}</small>{mini&&!ready&&<small className={s.blocked}>{OFFER_REASONS[reason??'']??REASONS[reason??'']??'Producto pendiente de autorización comercial.'}</small>}</div>
+   <ul className={s.items}>{products.map(p=>{const displayName=productDisplayName(p.name,p.sku);const line=cart[p.id];const price=prices.get(p.id);const ready=customer.cashAllowed&&priceReady(price,mini)&&(!mini||p.sellable);const reason=!customer.cashAllowed?customer.cashReason:!p.sellable&&p.blockedReason?p.blockedReason:!price?'price_unavailable':!priceReady(price,mini)?'minimum_configuration_invalid':null;return <li key={p.id}>
+    <div><strong>{displayName}</strong>{p.sku&&<small>{p.sku}</small>}<small>Disponibles: {p.available}{p.uom?` ${p.uom.name}`:''}</small>{mini&&!ready&&<small className={s.blocked}>{OFFER_REASONS[reason??'']??REASONS[reason??'']??'Producto pendiente de autorización comercial.'}</small>}</div>
     <span className={s.price}>{price?money(Math.round(price.unitPrice*100)):'Sin precio'}</span>
-    <label className={s.qty}><span className={s.sr}>Cantidad de {p.name}</span>
+    <label className={s.qty}><span className={s.sr}>Cantidad de {displayName}</span>
      <input type="number" inputMode="numeric" min={0} max={p.available} value={line?.quantity??0} disabled={!ready||!p.available||busy||quoting||!!pending||stale}
       onChange={e=>set(p.id,{quantity:Math.max(0,Math.min(p.available,Math.floor(Number(e.target.value)||0)))})}/></label>
     {customer.discountsAllowed&&ready&&price&&allowedDiscount(price,mini)<19&&<small>Máx. {allowedDiscount(price,mini)}% por precio mínimo</small>}
@@ -165,7 +166,7 @@ function SaleForm({data,customer,onBack,onSold,onReload}:{data:Workspace;custome
    {discountInvalid&&<p role="alert" className={s.error}>El descuento elegido supera el máximo de {discountMaximum}% permitido por los productos seleccionados. Elige un descuento válido para continuar.</p>}
 
    {!lines.length?<p className={s.hint}>Agrega cantidades para armar la venta.</p>:<ul>{lines.map(l=><li key={l.id}><span>{l.quantity} × {l.name}{l.discount?` (−${l.discount}%)`:''}</span>{!priced&&<strong>{money(l.cents)}</strong>}</li>)}</ul>}
-   {priced?(quote?<InvoiceQuoteSummary quote={quote} productNames={Object.fromEntries(data.products.map(p=>[p.id,p.name]))}/>:<p className={s.hint}>Revisa la venta para consultar el importe comercial, el IVA adicional por factura y el total.</p>):<p className={s.total}><span>Total</span><strong>{money(total)}</strong></p>}
+   {priced?(quote?<InvoiceQuoteSummary quote={quote} productNames={Object.fromEntries(data.products.map(p=>[p.id,productDisplayName(p.name,p.sku)]))}/>:<p className={s.hint}>Revisa la venta para consultar el importe comercial, el IVA adicional por factura y el total.</p>):<p className={s.total}><span>Total</span><strong>{money(total)}</strong></p>}
    <label className={s.invoice}><input type="checkbox" checked={invoice} disabled={busy||quoting||!!pending||stale} onChange={e=>{setInvoice(e.target.checked);setQuote(null);setConfirming(false);}}/> Con factura{customer.invoiceDefault?' (el cliente pide factura)':''}</label>
    {error&&<p role="alert" className={s.error}>{error}{error.startsWith('Los precios')&&<button type="button" className={s.link} onClick={onReload}>Actualizar</button>}</p>}
    {priced&&quoteExpired&&!pending&&<p role="status">La cotización venció. Revisa nuevamente el importe antes de confirmar.</p>}

@@ -24,7 +24,7 @@ it('ignora detalle tardío al cambiar el alcance',async()=>{
 });
 it('PDF se revoca al cerrar la vista o cambiar empresa',async()=>{
  const create=vi.fn(()=> 'blob:synthetic'),revoke=vi.fn();Object.defineProperty(URL,'createObjectURL',{configurable:true,value:create});Object.defineProperty(URL,'revokeObjectURL',{configurable:true,value:revoke});
- api.readDraftPdf.mockResolvedValue(new Blob(['%PDF-synthetic'],{type:'application/pdf'}));const v=render(<DraftDocument scope={fixture.scope} invoiceId={100}/>);
+ api.readDraftPdf.mockResolvedValue({blob:new Blob(['%PDF-synthetic'],{type:'application/pdf'}),filename:'borrador-REF-7.pdf'});const v=render(<DraftDocument scope={fixture.scope} invoiceId={100}/>);
  fireEvent.click(screen.getByRole('button',{name:'Ver PDF'}));await screen.findByTitle('PDF del borrador 100');expect(screen.getByRole('link',{name:'Abrir PDF en otra pestaña'}).getAttribute('href')).toBe('blob:synthetic');
  v.rerender(<DraftDocument scope={{...fixture.scope,companyId:'2'}} invoiceId={100}/>);expect(revoke).toHaveBeenCalledWith('blob:synthetic');expect(screen.queryByTitle('PDF del borrador 100')).toBeNull();
 });

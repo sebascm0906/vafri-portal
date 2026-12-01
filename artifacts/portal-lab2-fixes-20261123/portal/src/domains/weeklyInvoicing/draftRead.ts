@@ -1,3 +1,4 @@
+import {pdfFilename} from '@/lib/pdf-filename';
 import {PortalApi,type PortalScope} from '@/auth/portal-api';
 export type DraftLine={id:string;displayType:'product'|'section'|'note';sku:string;name:string;quantity:string|null;uom:string|null;unitPrice:string|null;discountPercent:string|null;subtotal:string|null;total:string|null;taxLabels:string[]};
 export type DraftDetail={id:number;label:string;state:'draft';revision:string;date:string|null;issuer:{id:string;name:string;logoAvailable:boolean};customer:{name:string};currency:{code:string;decimalPlaces:number;symbol:string};lines:DraftLine[];totals:{subtotal:string;tax:string;total:string;roundingAdjustment:string;taxGroups:{name:string;base:string;amount:string}[]};sellerDiscount:{kind:'uniform'|'per_line'|'unavailable';percent:string|null};sellerDiscountEvidence:'verified'|'unavailable'|'source_changed'};
@@ -23,5 +24,5 @@ async function request(scope:PortalScope,id:number,pdf:boolean,signal:AbortSigna
 export async function readDraft(scope:PortalScope,id:number,signal:AbortSignal){const r=await request(scope,id,false,signal);const x=await r.json();signal.throwIfAborted();return parseDraft(x,scope,id);}
 export async function readDraftPdf(scope:PortalScope,id:number,signal:AbortSignal){
  const r=await request(scope,id,true,signal);if(r.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase()!=='application/pdf')throw Error('invalid_pdf');
- const blob=await r.blob();signal.throwIfAborted();if(!blob.size)throw Error('empty_pdf');return blob;
+ const blob=await r.blob();signal.throwIfAborted();if(!blob.size||await blob.slice(0,5).text()!=='%PDF-')throw Error('invalid_pdf');signal.throwIfAborted();return {blob,filename:pdfFilename(r.headers.get('Content-Disposition'))??'borrador.pdf'};
 }

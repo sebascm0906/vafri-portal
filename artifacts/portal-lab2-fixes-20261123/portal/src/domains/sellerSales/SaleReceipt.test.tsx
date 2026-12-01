@@ -8,12 +8,13 @@ const scope={identityId:'e',accessId:'seller:9',companyId:'2'};
 vi.mock('@/auth/portal-api',()=>({PortalApi:class{async restore(){return{identityId:'e',activeAccess:{id:'seller:9',companyId:'2'}};}}}));
 afterEach(()=>{cleanup();vi.restoreAllMocks();vi.unstubAllGlobals();});
 it('downloads a private PDF with GET only and does not confirm delivery',async()=>{
- const fetcher=vi.fn(async()=>new Response('%PDF-1.4 synthetic',{headers:{'Content-Type':'application/pdf'}}));vi.stubGlobal('fetch',fetcher);
+ const fetcher=vi.fn(async()=>new Response('%PDF-1.4 synthetic',{headers:{'Content-Type':'application/pdf','Content-Disposition':'inline; filename=FV-0007.pdf'}}));vi.stubGlobal('fetch',fetcher);
  const create=vi.fn(()=> 'blob:synthetic');Object.defineProperty(URL,'createObjectURL',{configurable:true,value:create});Object.defineProperty(URL,'revokeObjectURL',{configurable:true,value:vi.fn()});
  const click=vi.spyOn(HTMLAnchorElement.prototype,'click').mockImplementation(()=>{});
  render(<PortalScopeContext.Provider value={scope}><SaleReceipt operationId={id}/></PortalScopeContext.Provider>);
  fireEvent.click(screen.getByRole('button',{name:'Descargar comprobante'}));
  await waitFor(()=>expect(click).toHaveBeenCalledOnce());
+ expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe('FV-0007.pdf');
  expect(fetcher).toHaveBeenCalledWith(`/portal/seller/sales/${id}/pdf`,expect.objectContaining({method:'GET',cache:'no-store',credentials:'same-origin'}));
  expect(screen.getByText(/no registra la entrega/i)).toBeTruthy();expect(create).toHaveBeenCalledOnce();
 });
@@ -47,4 +48,10 @@ it('does not fetch PDF when session no longer matches scope',async()=>{
  const fetcher=vi.fn();vi.stubGlobal('fetch',fetcher);
  render(<PortalScopeContext.Provider value={{...scope,identityId:'other'}}><SaleReceipt operationId={id}/></PortalScopeContext.Provider>);
  fireEvent.click(screen.getByRole('button',{name:'Descargar comprobante'}));await screen.findByRole('alert');expect(fetcher).not.toHaveBeenCalled();
+});
+it('rechaza bytes inválidos con MIME PDF sin descargar',async()=>{
+ vi.stubGlobal('fetch',vi.fn(async()=>new Response('not a PDF',{headers:{'Content-Type':'application/pdf'}})));
+ const click=vi.spyOn(HTMLAnchorElement.prototype,'click').mockImplementation(()=>{});
+ render(<PortalScopeContext.Provider value={scope}><SaleReceipt operationId={id}/></PortalScopeContext.Provider>);
+ fireEvent.click(screen.getByRole('button',{name:'Descargar comprobante'}));await screen.findByRole('alert');expect(click).not.toHaveBeenCalled();
 });

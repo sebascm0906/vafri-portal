@@ -392,3 +392,11 @@ it('máximos 19/7 limitan toda la nota a 7 y envían el mismo porcentaje',async(
  fireEvent.change(select,{target:{value:'7'}});fireEvent.click(screen.getByRole('button',{name:'Revisar y confirmar'}));fireEvent.click(screen.getByRole('button',{name:'Confirmar venta'}));await screen.findByRole('alert');
  expect(JSON.parse(posted).lines).toEqual([{productId:'offer-A',quantity:1,discount:7},{productId:'offer-B',quantity:2,discount:7}]);
 });
+it('muestra nombre sin prefijo SKU duplicado y mantiene búsqueda y código',async()=>{
+ vi.stubGlobal('fetch',vi.fn(async()=>ok(workspace({products:[{id:'p1',sku:'VFC-1',name:'[VFC-1] Pasta clutch VFC',loaded:10,available:3}]}))));render(view());
+ fireEvent.click(await screen.findByRole('button',{name:/Refaccionaria Méndez/}));
+ expect(screen.getByText('Pasta clutch VFC')).toBeTruthy();expect(screen.getByText('VFC-1')).toBeTruthy();expect(screen.queryByText('[VFC-1] Pasta clutch VFC')).toBeNull();
+ fireEvent.change(screen.getByPlaceholderText('Nombre o clave'),{target:{value:'VFC-1'}});expect(screen.getByText('Pasta clutch VFC')).toBeTruthy();
+ fireEvent.change(screen.getByLabelText('Cantidad de Pasta clutch VFC'),{target:{value:'1'}});expect(screen.getByText('1 × Pasta clutch VFC')).toBeTruthy();
+});
+

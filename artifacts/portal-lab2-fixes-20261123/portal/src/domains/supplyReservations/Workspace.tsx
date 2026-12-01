@@ -30,7 +30,7 @@ export function ReservationWorkspace({scope,legacy,onAccessDenied,companyTabs,wa
    setPending(readAttempt(localStorage,scope));
    const w=parseWorkspace(await reservationRequest(scope,prefix+'workspace',undefined,ticket.signal),scope);if(!ticket.current())return;setWorkspace(w);
    // Almacén loads each view (Recibidas, En preparación…) itself; the seller sees all of their requests.
-   if(w.enabled&&scope.role==='seller'){const result=parseRequests(await reservationRequest(scope,prefix+'requests',undefined,ticket.signal),scope);if(ticket.current()){setRows(result.items);setCursor(result.nextCursor);}}
+   if(w.enabled&&scope.role==='seller'){const result=parseRequests(await reservationRequest(scope,prefix+'requests?order=newest',undefined,ticket.signal),scope);if(ticket.current()){setRows(result.items);setCursor(result.nextCursor);}}
   }catch(e){if(ticket.current()){if(e instanceof ReservationAccessError){ticket.deny();setDenied(true);setWorkspace(null);setRows([]);}else setError(e instanceof Error?e.message:'No se pudo consultar.');}}
   finally{clearTimeout(timer);if(ticket.current())setBusy(false);}})();
   return()=>{active=false;clearTimeout(timer);flights.current.close();};
@@ -68,7 +68,7 @@ export function ReservationWorkspace({scope,legacy,onAccessDenied,companyTabs,wa
    const head=readAttempt(localStorage,scope);if(!head||head.id!==expected.id||head.status==='pending')throw Error('El intento guardado cambió. Actualiza la consulta.');
    const w=parseWorkspace(await reservationRequest(scope,prefix+'workspace',undefined,ticket.signal),scope);
    if(!w.enabled)throw Error('El flujo está deshabilitado. Conservamos el resultado; revisa tu acceso antes de continuar.');
-   const result=scope.role==='seller'?parseRequests(await reservationRequest(scope,'requests',undefined,ticket.signal),scope):null;
+   const result=scope.role==='seller'?parseRequests(await reservationRequest(scope,'requests?order=newest',undefined,ticket.signal),scope):null;
    if(!ticket.current()||!mounted.current)return;
    archiveResolved(localStorage,scope,head.id);
    setWorkspace(w);if(result){setRows(result.items);setCursor(result.nextCursor);}else refresh();setPending(null);
@@ -77,12 +77,13 @@ export function ReservationWorkspace({scope,legacy,onAccessDenied,companyTabs,wa
    else setError(e instanceof Error?e.message:'No se pudo consultar. Conservamos el resultado anterior.');
   }}finally{working.current=false;if(ticket.current()&&mounted.current)setBusy(false);}
  }
- async function more(){if(cursor===null||busy)return;const ticket=flights.current.begin(authority);setBusy(true);try{const p=parseRequests(await reservationRequest(scope,prefix+'requests?after='+cursor+'&limit=50',undefined,ticket.signal),scope);if(ticket.current()){if(p.nextCursor!==null&&p.nextCursor<=cursor)throw Error('Paginación inválida.');setRows(old=>[...old,...p.items.filter(x=>!old.some(y=>y.requestId===x.requestId))]);setCursor(p.nextCursor);}}catch(e){if(ticket.current()){if(e instanceof ReservationAccessError){ticket.deny();setDenied(true);setRows([]);}else setError('No se pudo consultar la siguiente página.');}}finally{if(ticket.current())setBusy(false);}}
+ async function more(){if(cursor===null||busy)return;const ticket=flights.current.begin(authority);setBusy(true);try{const p=parseRequests(await reservationRequest(scope,prefix+'requests?'+(scope.role==='seller'?'order=newest&':'')+'after='+cursor+'&limit=50',undefined,ticket.signal),scope);if(ticket.current()){if(p.nextCursor!==null&&(scope.role==='seller'?p.nextCursor>=cursor:p.nextCursor<=cursor))throw Error('Paginación inválida.');setRows(old=>[...old,...p.items.filter(x=>!old.some(y=>y.requestId===x.requestId))]);setCursor(p.nextCursor);}}catch(e){if(ticket.current()){if(e instanceof ReservationAccessError){ticket.deny();setDenied(true);setRows([]);}else setError('No se pudo consultar la siguiente página.');}}finally{if(ticket.current())setBusy(false);}}
  if(denied)return <main className={styles.page}><h1>Acceso por verificar</h1><p>Tu sesión o permiso cambió. Vuelve al acceso único.</p><Link href="/">Ir al acceso único</Link></main>;
  if(workspace&&!workspace.enabled)return <>{legacy??<p>Este flujo aún no está habilitado.</p>}</>;
  const Container=warehouseDetail?"div":"main";
  return <Container className={warehouseDetail?undefined:`${styles.page} ${req.page}`}>{scope.role==='seller'&&<header className={styles.header}><Link href="/">VAFRI · Cambiar acceso</Link><Link href="/vendedor/minialmacen">Mi minialmacén</Link></header>}
- {!warehouseDetail&& <div className={req.pageHead}><div><h1>{scope.role==='seller'?'Solicitar mercancía':'Solicitudes de mercancía'}</h1>{workspace?.routeName?<p>{workspace.routeName}</p>:scope.role==='warehouse'&&<p>{companyTabs?'Todas tus bodegas, por empresa':'Tus bodegas autorizadas'}</p>}</div><button type="button" className={req.refresh} disabled={busy} onClick={()=>{setError('');refresh();}}>{busy?'Actualizando…':'Actualizar'}</button></div>}
+ {!warehouseDetail&& <div className={req.pageHead}><div><h1>{scope.role==='seller'?'Solicitar mercancía':'Solicitudes de mercancía'}</h1>{workspace?.routeName?<p>{workspace.routeName}</p>:scope.role==='warehouse'&&<p>{companyTabs?'Todas tus bodegas, por empresa':'Tus bodegas autorizadas'}</p>}</div><button type="button" className={req.refresh} disabled={busy} onClick={()=>{setError('');refresh();}}>{busy?'Actualizando…':'Actualizar'}</button></div>
+}
  {companyTabs}
  {busy&&<p role="status" className={req.srOnly}>Consultando o guardando…</p>}
  {error&&<p role="alert" className={styles.notice}>{error}</p>}
