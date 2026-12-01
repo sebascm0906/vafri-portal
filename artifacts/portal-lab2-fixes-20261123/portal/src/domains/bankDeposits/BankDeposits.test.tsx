@@ -118,3 +118,33 @@ it('records a PPD payment against invoices of one customer',async()=>{
 it('parses amounts typed by the clerk',()=>{
  expect([toCents('$1,250.50'),toCents('125'),toCents('0'),toCents('1.234'),toCents('abc')]).toEqual([125050,12500,null,null,null]);
 });
+
+it('shows credit invoices collected on route and returns one with a reason',async()=>{
+ const posted:Record<string,unknown>[]=[];let returned=false;
+ const route={id:'31',invoiceId:77,invoiceName:'FV/2026/00077',customerName:'REFACCIONARIA EL VOLANTE',sellerName:'Luis',amountCents:50000,method:'cash',reference:'',date:'2026-12-01 18:00:00',proofAvailable:false,state:'pending',operationId:'x',reason:''};
+ const invoice={id:77,name:'FV/2026/00077',partner:'REFACCIONARIA EL VOLANTE',partnerId:9,date:'2026-11-20',total:500,residual:500};
+ vi.stubGlobal('fetch',vi.fn(async(url:string,init?:RequestInit)=>{
+  if(url==='/settlement/bank-deposits/workspace')return res(workspace({pending:[],openInvoices:[invoice],creditCollections:returned?[]:[route]}));
+  if(url==='/portal/session')return res(session);
+  if(url==='/settlement/bank-deposits/commands'){posted.push(JSON.parse(String(init?.body)));returned=true;return res({code:'ok',creditCollection:{...route,state:'returned'}});}
+  throw new Error(url);
+ }));
+ mount();
+ fireEvent.click(await screen.findByRole('tab',{name:/Pagos de facturas PPD/}));
+ expect(screen.getByRole('region',{name:'Cobros de crédito en ruta'}).textContent).toContain('REFACCIONARIA EL VOLANTE');
+ expect(screen.getByText(/cobrada en ruta por Luis/)).toBeTruthy();
+ fireEvent.click(screen.getByRole('button',{name:'Devolver'}));
+ const confirm=screen.getByRole('button',{name:'Confirmar devolución'}) as HTMLButtonElement;
+ expect(confirm.disabled).toBe(true);
+ fireEvent.change(screen.getByLabelText('Motivo de la devolución'),{target:{value:'No llegó el dinero'}});
+ fireEvent.click(confirm);
+ expect(await screen.findByText('Cobro de crédito devuelto al vendedor.')).toBeTruthy();
+ expect(posted[0]).toMatchObject({action:'return_credit_collection',collectionId:'31',reason:'No llegó el dinero',expectedScope:scope});
+});
+
+it('older servers without route credit collections still load',async()=>{
+ vi.stubGlobal('fetch',vi.fn(async()=>res(workspace())));
+ mount();
+ fireEvent.click(await screen.findByRole('tab',{name:/Pagos de facturas PPD/}));
+ expect(screen.queryByRole('region',{name:'Cobros de crédito en ruta'})).toBeNull();
+});

@@ -55,3 +55,8 @@
 .discount{display:grid;gap:6px;font-weight:600;font-size:14px}.discount input,.discount select{width:100%;min-width:0}
 
 .documentNav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}.documentNav a{display:flex;align-items:center;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--card);color:var(--primary);font-weight:600}
+.creditInvoices{margin:var(--space-3) 0;padding:var(--space-3);border:1px solid var(--line);border-radius:var(--radius-md);background:#fff}
+.creditInvoices h3{margin:0 0 var(--space-2);font-size:16px}
+.creditInvoices ul{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-3)}
+.creditInvoices li{display:grid;gap:var(--space-2)}
+.creditInvoices li>div{display:grid;gap:2px}

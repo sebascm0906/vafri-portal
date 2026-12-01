@@ -457,3 +457,24 @@ it('sin crédito del servidor no ofrece forma de pago',async()=>{
  fireEvent.click(await screen.findByRole('button',{name:/Refaccionaria Méndez/}));
  expect(screen.queryByRole('group',{name:'Forma de pago'})).toBeNull();
 });
+
+it('cobra en ruta una factura a crédito por el saldo completo, sin firma',async()=>{
+ let posted='';
+ const credit={allowed:false,reason:'overdue_balance',availableCents:null,limitCents:100000,termDays:90,requiresInvoice:true,
+  openInvoices:[{invoiceId:77,name:'FV/2026/00077',issueDate:'2026-08-20',ageDays:103,residualCents:50000,collectionPending:false}]};
+ vi.stubGlobal('fetch',vi.fn(async(url:string,init?:RequestInit)=>{
+  if(url==='/portal/seller/credit-collections'){posted=String(init!.body);return ok({result:{code:'ok',collection:{state:'pending'}}});}
+  return ok(workspace({customers:[customer('partner:2','Taller Moroso',{cashAllowed:false,cashReason:'overdue_balance',credit})]}));}));
+ render(view());
+ const blocked=await screen.findByRole('button',{name:/Taller Moroso/});
+ expect((blocked as HTMLButtonElement).disabled).toBe(false);
+ fireEvent.click(blocked);
+ const section=screen.getByRole('region',{name:'Facturas a crédito'});
+ expect(section.textContent).toContain('103 días desde emisión');
+ fireEvent.click(within(section).getByRole('button',{name:'Cobrar $500.00'}));
+ const group=screen.getByRole('group',{name:'Cobro de FV/2026/00077'});
+ expect(within(group).queryByRole('img',{name:/Firma/})).toBeNull();
+ await act(async()=>{fireEvent.click(within(group).getByRole('button',{name:'Dar de recibido el cobro'}));});
+ expect(JSON.parse(posted)).toMatchObject({invoiceId:77,expectedResidualCents:50000,method:'cash'});
+ expect(await screen.findByText(/Cobro registrado/)).toBeTruthy();
+});

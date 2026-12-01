@@ -6,7 +6,8 @@ export type Price={productId:string;unitPrice:number;minimumGross:string;maxDisc
 export type Customer={id:string;name:string;address:string;scheduledDate:string|null;sequence:number|null;kind:string;priceList:string;
  accountState:string;agingState:string;cashAllowed:boolean;cashReason:string;discountsAllowed:boolean;prices:Price[];invoiceDefault:boolean;blockedOffers?:{productId:string;code:string}[];credit?:CustomerCredit};
 /** Server credit decision (vafri_credit_sale). Absent on older servers: cash only. */
-export type CustomerCredit={allowed:boolean;reason:string;availableCents:number|null;limitCents:number|null;termDays:number;requiresInvoice:boolean};
+export type CreditInvoice={invoiceId:number;name:string;issueDate:string|null;ageDays:number|null;residualCents:number;collectionPending:boolean};
+export type CustomerCredit={allowed:boolean;reason:string;availableCents:number|null;limitCents:number|null;termDays:number;requiresInvoice:boolean;openInvoices:CreditInvoice[]};
 export type Product={id:string;sku:string;name:string;loaded:number;available:number;uom?:{id:string;name:string;rounding:number;step:number};sellable?:boolean;blockedReason?:string|null;commercialLine?:'clutch_paste'|'pasta_tacon'|'tacon'|'miscellaneous'|null};
 /** invoiceDraft: undefined = not reported (legacy wire); null = draft not created yet, never an issued invoice. */
 export type InvoiceDraft={id:string;state:string;total:number};
@@ -58,7 +59,9 @@ function parseWorkspaceData(v:unknown,scope:PortalScope,commercial:boolean):Work
 function parseCredit(v:unknown):CustomerCredit|undefined{
  const c=v as Record<string,unknown>;const n=(x:unknown)=>typeof x==='number'&&Number.isSafeInteger(x)&&x>=0?x:null;
  if(typeof c.allowed!=='boolean'||typeof c.reason!=='string')return undefined;
- return {allowed:c.allowed,reason:c.reason,availableCents:n(c.availableCents),limitCents:n(c.limitCents),termDays:n(c.termDays)??90,requiresInvoice:c.requiresInvoice!==false};
+ const invoices=Array.isArray(c.openInvoices)?c.openInvoices.flatMap(x=>{const i=x as Record<string,unknown>;const residual=n(i?.residualCents);
+  return i&&typeof i.invoiceId==='number'&&Number.isSafeInteger(i.invoiceId)&&typeof i.name==='string'&&residual?[{invoiceId:i.invoiceId,name:i.name,issueDate:typeof i.issueDate==='string'?i.issueDate:null,ageDays:n(i.ageDays),residualCents:residual,collectionPending:i.collectionPending===true}]:[];}):[];
+ return {allowed:c.allowed,reason:c.reason,availableCents:n(c.availableCents),limitCents:n(c.limitCents),termDays:n(c.termDays)??90,requiresInvoice:c.requiresInvoice!==false,openInvoices:invoices};
 }
 /** Same rounding as the server: ceil(price × (1 − discount%) × quantity) in cents, per line. */
 export function lineCents(unitPrice:number,discount:number,quantity:number):number{

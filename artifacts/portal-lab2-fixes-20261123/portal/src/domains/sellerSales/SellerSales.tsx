@@ -13,6 +13,7 @@ import {recoverSaleResponse} from './recovery';
 import {QuotationHistory} from './QuotationHistory';
 import {SaleReceipt} from './SaleReceipt';
 import {SaleSettlementActions} from './SaleSettlement';
+import {CreditInvoices} from './CreditInvoices';
 import {readPending,savePending,clearPending,knownRejection,matchesPending,withSaleLock,saleEndpoint,pendingBody,commercialPending} from './pending';
 import s from './SellerSales.module.css';
 
@@ -81,7 +82,7 @@ function CustomerPicker({customers,onPick,mini=false}:{customers:Customer[];onPi
  return <>
   <label className={s.search}>Buscar cliente<input value={query} maxLength={100} placeholder="Nombre o dirección" onChange={e=>setQuery(e.target.value)}/></label>
   {groups.map(([day,list])=><section key={day} className={s.day} aria-label={day}><h2>{day}</h2><ul className={s.customers}>{list.map(c=><li key={c.id}>
-   <button type="button" disabled={!c.cashAllowed&&!mini} onClick={()=>onPick(c.id)}>
+   <button type="button" disabled={!c.cashAllowed&&!mini&&!c.credit?.openInvoices.length} onClick={()=>onPick(c.id)}>
     <strong>{c.name}</strong><span>{c.address||'Sin dirección'}</span>
     <small className={c.cashAllowed?s.okText:s.blocked}>{c.cashAllowed?`${listLabel(c.priceList)} · ${c.accountState}`:OFFER_REASONS[c.cashReason]??REASONS[c.cashReason]??'No disponible para venta'}</small>
    </button></li>)}</ul></section>)}
@@ -178,6 +179,7 @@ function SaleForm({data,customer,onBack,onSold,onReload}:{data:Workspace;custome
   <div className={s.products}>
    <button type="button" className={s.link} onClick={onBack} disabled={busy||quoting||!!pending}>← Cambiar cliente</button>
    <p className={s.hint}>{customer.address} · {listLabel(customer.priceList)} · {!customer.discountsAllowed?'Sin descuento':'Descuento uniforme, sujeto al precio mínimo de cada producto'}</p>
+   {!!customer.credit?.openInvoices.length&&<CreditInvoices invoices={customer.credit.openInvoices} onCollected={()=>{}}/>}
    {mini&&!customer.cashAllowed&&<p role="status" className={s.blocked}>Sólo consulta: {OFFER_REASONS[customer.cashReason]??REASONS[customer.cashReason]??'Este cliente no tiene venta autorizada.'}</p>}
    <label className={s.search}>Buscar producto<input value={query} maxLength={100} placeholder="Nombre o clave" onChange={e=>setQuery(e.target.value)}/></label>
    <ul className={s.items}>{products.map(p=>{const displayName=productDisplayName(p.name,p.sku);const line=cart[p.id];const price=prices.get(p.id);const options=price?.documentOptions;const option=options?.[optionKey];const ready=customer.cashAllowed&&priceReady(price,mini)&&(!mini||p.sellable)&&(!commercial||!!options&&(options.withCustomerInvoice.allowed||options.withoutCustomerInvoice.allowed));const reason=!customer.cashAllowed?customer.cashReason:!p.sellable&&p.blockedReason?p.blockedReason:!price?(customer.blockedOffers?.find(b=>b.productId===p.id)?.code??'price_unavailable'):!priceReady(price,mini)?'minimum_configuration_invalid':null;return <li key={p.id}>

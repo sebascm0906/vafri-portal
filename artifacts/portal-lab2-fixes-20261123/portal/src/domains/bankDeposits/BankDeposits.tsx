@@ -53,6 +53,7 @@ export function BankDeposits(){
  const [chosen,setChosen]=useState<string[]>([]),[invoices,setInvoices]=useState<number[]>([]);
  const [journal,setJournal]=useState(''),[date,setDate]=useState(today),[amount,setAmount]=useState(''),[reference,setReference]=useState(''),[reason,setReason]=useState(''),[slip,setSlip]=useState<Slip|null>(null);
  const [cancel,setCancel]=useState<number|null>(null),[cancelReason,setCancelReason]=useState('');
+ const [returning,setReturning]=useState<string|null>(null),[returnReason,setReturnReason]=useState('');
  const [period,setPeriod]=useState(previousMonth),[preview,setPreview]=useState<GlobalPreview|null>(null);
  const load=useCallback(async()=>{if(!scope)return;setData(parseWorkspace(await call('/settlement/bank-deposits/workspace',scope),scope));},[scope]);
  useEffect(()=>{if(!scope)return;let live=true;setData(null);setError('');
@@ -124,9 +125,16 @@ export function BankDeposits(){
 
    {tab==='invoices'&&<>
     <p>Facturas a crédito (PPD), por ejemplo las internas a un RIF o a Fricciones. Elige las de un mismo cliente que cubre el pago; Odoo concilia el pago con ellas y timbra el complemento de pago.</p>
+    {data.creditCollections.length>0&&<section aria-label="Cobros de crédito en ruta"><h3>Cobros de crédito en ruta ({data.creditCollections.length})</h3>
+     <p>El vendedor cobró estas facturas a crédito. Cuando el dinero llegue al banco, registra el pago de la factura aquí abajo: el cobro queda conciliado solo. Si el dinero no llegó, devuélvelo con motivo.</p>
+     <ul className={s.lines}>{data.creditCollections.map(c=><li key={c.id}><div><strong>{c.invoiceName} · {c.customerName}</strong><span>{c.sellerName} · {c.method==='cash'?'Efectivo':`Transferencia${c.reference?` ${c.reference}`:''}`} · cobrado {day(c.date.slice(0,10))}</span></div>
+      <strong>{money(c.amountCents)}</strong>
+      {writer&&(returning===c.id?<div><label>Motivo de la devolución<input value={returnReason} maxLength={1000} onChange={e=>setReturnReason(e.target.value)}/></label>
+       <button type="button" className={s.cancel} disabled={!returnReason.trim()||busy||!!pending} onClick={()=>void run(async()=>{await send({operationId:crypto.randomUUID(),action:'return_credit_collection',collectionId:c.id,reason:returnReason.trim()},()=> 'Cobro de crédito devuelto al vendedor.');setReturning(null);setReturnReason('');})}>Confirmar devolución</button>
+       <button type="button" onClick={()=>setReturning(null)}>Conservar</button></div>:<button type="button" className={s.cancel} onClick={()=>{setReturning(c.id);setReturnReason('');}}>Devolver</button>)}</li>)}</ul></section>}
     {!data.openInvoices.length?<div className={s.empty}><h3>Sin pagos pendientes</h3><p>No hay facturas PPD con saldo.</p></div>:
-    <ul className={s.lines}>{data.openInvoices.map(i=><li key={i.id}><div><strong>{i.name} · {i.partner}</strong><span>{day(i.date)} · total {pesos(i.total)}</span></div><strong>Saldo {pesos(i.residual)}</strong>
-     {writer&&<label>Pagar<input type="checkbox" aria-label={`Pagar ${i.name}`} checked={invoices.includes(i.id)} disabled={picked.length>0&&picked[0].partnerId!==i.partnerId&&!invoices.includes(i.id)} onChange={e=>setInvoices(x=>e.target.checked?[...x,i.id]:x.filter(y=>y!==i.id))}/></label>}</li>)}</ul>}
+    <ul className={s.lines}>{data.openInvoices.map(i=>{const route=data.creditCollections.find(c=>c.invoiceId===i.id);return <li key={i.id}><div><strong>{i.name} · {i.partner}</strong><span>{day(i.date)} · total {pesos(i.total)}{route?` · cobrada en ruta por ${route.sellerName}`:''}</span></div><strong>Saldo {pesos(i.residual)}</strong>
+     {writer&&<label>Pagar<input type="checkbox" aria-label={`Pagar ${i.name}`} checked={invoices.includes(i.id)} disabled={picked.length>0&&picked[0].partnerId!==i.partnerId&&!invoices.includes(i.id)} onChange={e=>setInvoices(x=>e.target.checked?[...x,i.id]:x.filter(y=>y!==i.id))}/></label>}</li>;})}</ul>}
     {writer&&data.openInvoices.length>0&&<>
      {bankFields}
      <div className={s.summary}><strong>Saldo elegido: {money(residualCents)}</strong><span>{typed!==null&&typed>residualCents?'El monto supera el saldo de las facturas elegidas.':'Puede ser un pago parcial.'}</span>

@@ -7,8 +7,10 @@ export type OpenInvoice={id:number;name:string;partner:string;partnerId:number;d
 export type Deposit={id:number;kind:'collections'|'invoice_payment';state:'confirmed'|'cancelled';date:string;journal:Journal;amountCents:number;collectedCents:number;
  differenceCents:number;differenceReason:string|null;reference:string;proofAvailable:boolean;partner:string|null;invoices:{id:number;name:string;paymentState:string}[];
  collections:Collection[];actor:string;cancelReason:string|null;cfdiError:string|null};
+/** Credit invoice collected by the seller on route (vafri_credit_sale): reconciled when its invoice payment is recorded. */
+export type CreditCollection={id:string;invoiceId:number;invoiceName:string;customerName:string;sellerName:string;amountCents:number;method:'cash'|'transfer';reference:string;date:string;proofAvailable:boolean};
 export type Workspace={schemaVersion:1;scope:PortalScope;role:string;ready:{clearingJournal:boolean;differenceAccount:boolean;bankAccounts:boolean};
- journals:Journal[];pending:Collection[];openInvoices:OpenInvoice[];deposits:Deposit[]};
+ journals:Journal[];pending:Collection[];openInvoices:OpenInvoice[];deposits:Deposit[];creditCollections:CreditCollection[]};
 export type GlobalRecord={id:number;period:string;state:'posted'|'sent'|'error';error:string|null;actor:string;total:number;invoices:number;uuid:string|null};
 export type GlobalPreview={schemaVersion:1;scope:PortalScope;period:string;closed:boolean;record:GlobalRecord|null;
  candidates:{order:string;customer:string;total:number;method:string;collectedOn:string}[]};
@@ -28,7 +30,9 @@ export function parseWorkspace(v:unknown,scope:PortalScope):Workspace{
  if(!Array.isArray(v.pending)||!v.pending.every(collection))return fail();
  if(!Array.isArray(v.openInvoices)||!v.openInvoices.every(i=>obj(i)&&int(i.id)&&str(i.name)&&str(i.partner)&&int(i.partnerId)&&typeof i.total==='number'&&typeof i.residual==='number'))return fail();
  if(!Array.isArray(v.deposits)||!v.deposits.every(d=>obj(d)&&int(d.id)&&['collections','invoice_payment'].includes(String(d.kind))&&['confirmed','cancelled'].includes(String(d.state))&&journal(d.journal)&&cents(d.amountCents)&&Array.isArray(d.collections)&&d.collections.every(collection)))return fail();
- return v as unknown as Workspace;
+ // Older servers omit route credit collections: an empty list, never a failure.
+ const credit=Array.isArray(v.creditCollections)?v.creditCollections.filter(c=>obj(c)&&str(c.id)&&int(c.invoiceId)&&str(c.invoiceName)&&str(c.customerName)&&str(c.sellerName)&&cents(c.amountCents)&&['cash','transfer'].includes(String(c.method))):[];
+ return {...(v as unknown as Workspace),creditCollections:credit as CreditCollection[]};
 }
 
 export function parseGlobal(v:unknown,scope:PortalScope):GlobalPreview{
@@ -53,6 +57,7 @@ export const MESSAGES:Record<string,string>={
  scope_mismatch:'Cambió tu acceso o empresa. Ingresa nuevamente.',
  forbidden:'Tu acceso no permite esta operación.',unauthenticated:'Tu sesión venció. Ingresa nuevamente.',
  invalid_request:'Revisa los datos capturados (la ficha debe ser una foto PNG o JPG).',
+ reason_required:'Escribe el motivo de la devolución.',
 };
 
 export const money=(cents:number)=>(cents/100).toLocaleString('es-MX',{style:'currency',currency:'MXN'});
