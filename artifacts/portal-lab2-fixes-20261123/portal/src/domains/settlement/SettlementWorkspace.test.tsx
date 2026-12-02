@@ -30,3 +30,19 @@ it('muestra saldo y detalle de la nota sin conceder acciones contables a consult
  expect(within(list).getAllByText('Entregado').length).toBeGreaterThan(0);
  expect(screen.queryByRole('button',{name:'Validar cobro'})).toBeNull();
 });
+it('una venta a crédito no tumba Cobros: la nota va a factura con saldo 0 (bug 02/12)',async()=>{
+ // Odoo vafri_credit_sale: {totalCents:325280,appliedCents:0,balanceCents:0,paymentMode:'credit',creditCents:325280}.
+ const credit={id:'n2',orderName:'S010',customerName:'Cliente a crédito',totalCents:325280,appliedCents:0,balanceCents:0,deliveryState:'delivered_on_credit',paymentMode:'credit',creditCents:325280};
+ vi.stubGlobal('fetch',vi.fn(async()=>({ok:true,json:async()=>({...data,notes:[...data.notes,credit]})})));
+ render(<PortalScopeContext.Provider value={scope}><SettlementWorkspace role="accounting" view="notes"/></PortalScopeContext.Provider>);
+ const list=await screen.findByRole('list',{name:'Notas comerciales'});
+ await within(list).findByText('A crédito (factura)');
+ expect(within(list).getByText('Entregado · venta a crédito')).toBeTruthy();
+ expect(screen.queryByRole('alert')).toBeNull();
+});
+it('rechaza importes incoherentes aunque digan crédito',async()=>{
+ const bad={id:'n3',orderName:'S011',customerName:'X',totalCents:1000,appliedCents:0,balanceCents:0,deliveryState:'delivered',paymentMode:'credit',creditCents:900};
+ vi.stubGlobal('fetch',vi.fn(async()=>({ok:true,json:async()=>({...data,notes:[bad]})})));
+ render(<PortalScopeContext.Provider value={scope}><SettlementWorkspace role="accounting" view="notes"/></PortalScopeContext.Provider>);
+ expect((await screen.findByRole('alert')).textContent).toContain('No se pudo validar la empresa o los importes');
+});

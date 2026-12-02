@@ -8,20 +8,28 @@ import presentation from '../accounting/AccountingWorkspace.module.css';
 type Role='accounting'|'management'|'submanagement';
 type Action='validate'|'apply'|'return';
 type Collection={id:string;revision:number;saleOperationId:string;orderName:string;customerName:string;sellerName:string;amountCents:number;method:'cash'|'transfer';reference:string;state:'pending'|'validated'|'applied'|'returned';delivered:boolean;proofAvailable:boolean;validationEvidence:string;reason:string;events:{action:string;actor:string;at:string;reason:string}[]};
-type Workspace={scope:PortalScope;role:Role;companyName:string;collections:Collection[];notes:{id:string;orderName:string;customerName:string;totalCents:number;appliedCents:number;balanceCents:number;deliveryState:string}[];counts?:Record<string,{total:number;truncated:boolean;limit:number}>};
+type Workspace={scope:PortalScope;role:Role;companyName:string;collections:Collection[];notes:Note[];counts?:Record<string,{total:number;truncated:boolean;limit:number}>};
+// A credit sale is a receivable in accounting (Odoo «vafri_credit_sale»): no cash is expected at
+// settlement, so its balance is 0 and creditCents carries what goes to the invoice.
+type Note={id:string;orderName:string;customerName:string;totalCents:number;appliedCents:number;balanceCents:number;deliveryState:string;paymentMode?:'credit';creditCents?:number};
 type Pending={path:string;body:{operationId:string;expectedScope:PortalScope;expectedRevision:number;reason:string;validationEvidence?:string}};
 const states={pending:'Registrado · pendiente de validación',validated:'Validado · pendiente de aplicación',applied:'Aplicado',returned:'Devuelto'};
-const deliveryStates:Record<string,string>={pending_signed_delivery:'Entrega firmada pendiente',delivered:'Entregado',delivered_payment_exception:'Entregado · cobro devuelto: requiere corrección'};
+const deliveryStates:Record<string,string>={pending_signed_delivery:'Entrega firmada pendiente',delivered:'Entregado',delivered_on_credit:'Entregado · venta a crédito',delivered_payment_exception:'Entregado · cobro devuelto: requiere corrección'};
 const actions:Record<string,string>={validate:'Validación',apply:'Aplicación',return:'Devolución',record:'Registro',registered:'Registro'};
 const money=(cents:number)=>new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN'}).format(cents/100);
 const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const text=(v:unknown):v is string=>typeof v==='string';
 const cents=(v:unknown)=>Number.isSafeInteger(v)&&Number(v)>=0;
+function noteAmounts(n:Record<string,unknown>):boolean{
+ const open=Number(n.totalCents)-Number(n.appliedCents);
+ if(n.paymentMode===undefined&&n.creditCents===undefined)return open===n.balanceCents;
+ return n.paymentMode==='credit'&&n.balanceCents===0&&cents(n.creditCents)&&n.creditCents===open;
+}
 function valid(v:unknown):v is Workspace {
  if(!record(v)||!record(v.scope)||!['identityId','accessId','companyId'].every(k=>text((v.scope as Record<string,unknown>)[k]))||!text(v.companyName)||!['accounting','management','submanagement'].includes(String(v.role)))return false;
  if(v.counts!==undefined&&(!record(v.counts)||!Object.values(v.counts).every(c=>record(c)&&cents(c.total)&&typeof c.truncated==='boolean'&&cents(c.limit))))return false;
  if(!Array.isArray(v.collections)||!v.collections.every(c=>record(c)&&['id','saleOperationId','orderName','customerName','sellerName','reference','validationEvidence','reason'].every(k=>text(c[k]))&&cents(c.revision)&&Number(c.revision)>0&&cents(c.amountCents)&&Number(c.amountCents)>0&&['cash','transfer'].includes(String(c.method))&&Object.hasOwn(states,String(c.state))&&typeof c.delivered==='boolean'&&typeof c.proofAvailable==='boolean'&&Array.isArray(c.events)&&c.events.every(e=>record(e)&&['action','actor','at','reason'].every(k=>text(e[k])))))return false;
- return Array.isArray(v.notes)&&v.notes.every(n=>record(n)&&['id','orderName','customerName','deliveryState'].every(k=>text(n[k]))&&['totalCents','appliedCents','balanceCents'].every(k=>cents(n[k]))&&Number(n.totalCents)-Number(n.appliedCents)===n.balanceCents);
+ return Array.isArray(v.notes)&&v.notes.every(n=>record(n)&&['id','orderName','customerName','deliveryState'].every(k=>text(n[k]))&&['totalCents','appliedCents','balanceCents'].every(k=>cents(n[k]))&&noteAmounts(n));
 }
 const same=(a:PortalScope,b:PortalScope|undefined)=>!!b&&a.identityId===b.identityId&&a.accessId===b.accessId&&a.companyId===b.companyId;
 const messages:Record<string,string>={scope_mismatch:'Tu acceso cambió. Ingresa nuevamente.',forbidden:'Este acceso no permite la acción.',unauthenticated:'Tu sesión venció. Ingresa nuevamente.',invalid_request:'Revisa el motivo y la evidencia de validación.',not_found:'El cobro ya no está disponible en este acceso.',stale_revision:'El cobro cambió. Actualiza antes de continuar.',invalid_state:'La acción no corresponde al estado actual del cobro.',operation_conflict:'La operación ya se recibió con otros datos.'};
@@ -56,13 +64,13 @@ function CollectionRow({c,data,role,disabled,onAction}:{c:Collection;data:Worksp
   </div>}
  </li>;
 }
-function NoteRow({note:n}: {note:Workspace['notes'][number]}) {
+function NoteRow({note:n}: {note:Note}) {
  const [detail,setDetail]=useState(false);
  return <li className={styles.item}><div className={styles.noteRow}>
   <div className={styles.identity}><strong>{n.customerName}</strong><span>{n.orderName}</span><span>{deliveryStates[n.deliveryState]??n.deliveryState}</span></div>
   <div className={styles.amount}><small>Importe original</small><span>{money(n.totalCents)}</span></div>
   <div className={styles.amount}><small>Aplicado</small><span>{money(n.appliedCents)}</span></div>
-  <div className={styles.amount}><small>Saldo pendiente</small><strong>{money(n.balanceCents)}</strong></div>
+  {n.paymentMode==='credit'?<div className={styles.amount}><small>A crédito (factura)</small><strong>{money(n.creditCents??0)}</strong></div>:<div className={styles.amount}><small>Saldo pendiente</small><strong>{money(n.balanceCents)}</strong></div>}
   <div className={styles.actions}><button type="button" aria-expanded={detail} className={styles.secondary} onClick={()=>setDetail(!detail)}>{detail?'Ocultar detalle':'Ver detalle'}</button></div>
  </div>{detail&&<div className={styles.detail}><strong>{n.orderName}</strong><p>{deliveryStates[n.deliveryState]??n.deliveryState}</p></div>}</li>;
 }
