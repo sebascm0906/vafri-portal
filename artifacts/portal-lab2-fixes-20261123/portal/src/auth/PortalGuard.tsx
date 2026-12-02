@@ -10,7 +10,7 @@ import styles from "./PortalAccess.module.css";
 import { AppShell } from "@/ui/AppShell";
 import { portalNavigation } from "@/ui/navigation";
 import { SessionExpiryNotice, useSessionKeeper } from "./session-keeper";
-import { isShellUnified, selectCompany } from "./company-scope";
+import { isShellUnified, selectCompany, workspaceScope } from "./company-scope";
 import { isCombinedSeller, useSellerSwitch } from "./seller-access";
 import { CompanyTabs } from "@/domains/warehouseScope/CompanyTabs";
 import {OperationalInventoryContext, canOpenWarehouseLoads, useOperationalWarehouses} from "@/domains/physicalWarehouses/operational";
@@ -42,7 +42,7 @@ export function PortalGuard({
   const companies = session?.activeAccess?.companies;
   const companyKey = companies?.map((c) => `${c.id}:${c.name}`).join("|") ?? "";
   const scope = useMemo(
-    () => (identityId && accessId && companyId ? { identityId, accessId, companyId, ...(companies?.length ? { companies } : {}) } : undefined),
+    () => workspaceScope(identityId, accessId, companyId, companies),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [identityId, accessId, companyId, companyKey],
   );

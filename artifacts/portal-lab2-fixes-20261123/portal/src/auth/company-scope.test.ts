@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { installCompanyFetch, projectSession, selectCompany } from "./company-scope";
+import { installCompanyFetch, projectSession, selectCompany, workspaceScope } from "./company-scope";
 import type { PortalSession } from "./portal-api";
 
 const companies = [{ id: "1", name: "Vafri" }, { id: "3", name: "Fricciones Valladolid" }];
@@ -31,5 +31,15 @@ describe("single access per role", () => {
     expect(projectSession(session(unified))!.activeAccess!.companyId).toBe("1");
     const single = { ...unified, id: "grant:5", companies: undefined, companyIds: undefined };
     expect(projectSession(session(single))!.activeAccess).toEqual(single);
+  });
+
+  it("a shell-unified tab sends Odoo the exact three-field scope; only Almacén lists its companies", () => {
+    // Bug 02/12: Facturación/Gerencia actions on the second company tab failed with 403
+    // scope_mismatch and «Crear borrador de factura» with 422, because expectedScope listed companies.
+    for (const accessId of ["accounting:all", "management:all", "submanagement:all"])
+      expect(workspaceScope("9", accessId, "3", companies)).toEqual({ identityId: "9", accessId, companyId: "3" });
+    expect(workspaceScope("9", "warehouses:all", "1", companies)).toEqual({ identityId: "9", accessId: "warehouses:all", companyId: "1", companies });
+    expect(workspaceScope("9", "grant:5", "1")).toEqual({ identityId: "9", accessId: "grant:5", companyId: "1" });
+    expect(workspaceScope(undefined, "grant:5", "1")).toBeUndefined();
   });
 });

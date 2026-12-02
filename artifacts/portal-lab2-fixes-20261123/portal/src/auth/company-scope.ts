@@ -1,5 +1,5 @@
 "use client";
-import type { PortalAccess, PortalSession } from "./portal-api";
+import type { PortalAccess, PortalScope, PortalSession } from "./portal-api";
 
 /**
  * One access per role over every company the person already has (owner 2026-11-28).
@@ -37,6 +37,24 @@ export function selectCompany(accessId: string, companyId: string) {
   }
   memory = { ...memory, [accessId]: companyId };
   window.dispatchEvent(new Event(COMPANY_EVENT));
+}
+/**
+ * The scope every workspace sends back as `expectedScope`. Odoo compares it field by field
+ * with {identityId, accessId, companyId}, so only the in-page unified «Almacén»
+ * (`warehouses:all`, which reads several companies per screen) carries its company list.
+ * A shell-unified access acts in exactly one company per call: listing every company here
+ * made each action in its tabs fail with scope_mismatch (403) or invalid_request (422).
+ */
+export function workspaceScope(
+  identityId: string | null | undefined,
+  accessId: string | null | undefined,
+  companyId: string | null | undefined,
+  companies?: readonly { id: string; name: string }[],
+): PortalScope | undefined {
+  if (!identityId || !accessId || !companyId) return undefined;
+  return companies?.length && !SHELL_UNIFIED.has(accessId)
+    ? { identityId, accessId, companyId, companies }
+    : { identityId, accessId, companyId };
 }
 let memory: Record<string, string> = {};
 let headerCompany: string | null = null;
