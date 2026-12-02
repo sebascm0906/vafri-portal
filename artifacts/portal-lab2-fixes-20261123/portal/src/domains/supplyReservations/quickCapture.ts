@@ -67,7 +67,7 @@ export function resolveLine<T extends PickProduct>(line:ListLine,results:readonl
 }
 const exact=<T extends PickProduct>(list:readonly T[],key:string)=>list.filter(p=>normalizeKey(claveOf(p))===key||normalizeKey(p.code)===key);
 
-/** Run lookups a few at a time so 76 claves do not open 76 requests at once. */
+/** Run lookups with a bounded number in flight (the portal uses 1: see BulkPaste). */
 export async function inBatches<A,B>(items:readonly A[],size:number,work:(item:A)=>Promise<B>,signal?:AbortSignal):Promise<B[]>{
  const out:B[]=new Array(items.length);let next=0;
  async function worker(){while(next<items.length){if(signal?.aborted)throw new DOMException('Aborted','AbortError');const i=next++;out[i]=await work(items[i]);}}

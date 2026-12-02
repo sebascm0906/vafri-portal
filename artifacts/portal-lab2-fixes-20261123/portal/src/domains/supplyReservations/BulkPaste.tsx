@@ -19,7 +19,9 @@ export function BulkPaste({lookup,onAdd,disabled}:{lookup:(clave:string,signal:A
   abort.current?.abort();const ctl=new AbortController();abort.current=ctl;
   setBusy(true);setError('');setOutcome(null);setCopied(false);let done=0;setProgress(`Buscando 0 de ${lines.length}…`);
   try{
-   const results=await inBatches(lines,4,async line=>{
+   // One lookup at a time: each request renews the same portal session row, and parallel ones collide in Odoo
+   // (serialization retries of seconds). Sequential lookups take ~0.1 s each.
+   const results=await inBatches(lines,1,async line=>{
     const r=line.clave&&line.quantity!==null?resolveLine(line,await lookup(line.clave,ctl.signal)):resolveLine(line,[]);
     done++;setProgress(`Buscando ${done} de ${lines.length}…`);return r;
    },ctl.signal);
@@ -55,7 +57,7 @@ export function BulkPaste({lookup,onAdd,disabled}:{lookup:(clave:string,signal:A
   {error&&<p role="alert" className={req.error}>{error}</p>}
   {outcome&&outcome.review.length>0&&<section aria-label="Claves por elegir"><h4 className={req.bulkTitle}>Elige cuál es</h4><ul className={req.bulkList}>{outcome.review.map(r=><li key={r.line.row}>
    <p><strong>{r.line.raw}</strong> · {r.options.length} {r.options.length===1?'parecida':'posibles'}</p>
-   <div className={req.bulkOptions}>{r.options.map(p=><button key={p.id} type="button" className={req.secondary} disabled={disabled} onClick={()=>choose(r,p)}><span className={req.clave}>{claveOf(p)}</span> {restOf(p)} · {qty(r.line.quantity as number)}</button>)}
+   <div className={req.bulkOptions}>{r.options.map(p=><button key={p.id} type="button" className={req.secondary} disabled={disabled} onClick={()=>choose(r,p)}><span className={req.clave}>{claveOf(p)}</span> {restOf(p)} · {qty(r.line.quantity as number)}<small className={req.bulkCode}>{p.code}</small></button>)}
     <button type="button" className={req.quiet} onClick={()=>choose(r,null)}>Ninguna</button></div>
   </li>)}</ul></section>}
   {outcome&&outcome.missing.length>0&&<section aria-label="Claves no encontradas"><h4 className={req.bulkTitle}>No encontradas ({outcome.missing.length})</h4>
