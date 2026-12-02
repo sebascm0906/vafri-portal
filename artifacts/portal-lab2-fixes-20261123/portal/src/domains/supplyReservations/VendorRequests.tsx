@@ -4,15 +4,16 @@ import {CARRIERS,type Carrier,parseProducts,parseCustomers,ReservationAccessErro
 import {reservationRequest} from './client';
 import type {Command} from './Workspace';
 import {ProductPicker} from './ProductPicker';
+import {BulkPaste,type BulkLine} from './BulkPaste';
 import req from './Requests.module.css';
 import {Clave,FolioBar,Track,qty,when} from './Slip';
 export function VendorRequests({scope,capabilities,rows,command,disabled,onDenied}:{scope:ReservationScope;capabilities:string[];rows:Reservation[];command:Command;disabled:boolean;onDenied:()=>void}){
  const [purpose,setPurpose]=useState('resupply'),[customer,setCustomer]=useState(''),[mode,setMode]=useState('truck'),[carrier,setCarrier]=useState<Carrier|''>(''),[query,setQuery]=useState(''),[customerQuery,setCustomerQuery]=useState('');
- const [products,setProducts]=useState<Product[]>([]),[customers,setCustomers]=useState<Customer[]>([]),[selected,setSelected]=useState<Record<number,{product:Product;quantity:string}>>({}),[error,setError]=useState(''),[loading,setLoading]=useState(false),[cursor,setCursor]=useState<number|null>(null),[customerCursor,setCustomerCursor]=useState<number|null>(null);
+ const [products,setProducts]=useState<Product[]>([]),[customers,setCustomers]=useState<Customer[]>([]),[selected,setSelected]=useState<Record<number,{product:Product;quantity:string;seq:number}>>({}),[error,setError]=useState(''),[loading,setLoading]=useState(false),[cursor,setCursor]=useState<number|null>(null),[customerCursor,setCustomerCursor]=useState<number|null>(null);
  // The sliding session renews scope.expiresAt on every session check (owner 2026-11-28: «se sigue refrescando»):
  // lists depend on who/where only, and requests read the latest scope, so nothing reloads while typing.
  const live=useRef(scope);live.current=scope;const scopeKey=JSON.stringify({...scope,expiresAt:0});
- const paging=useRef(false),generation=useRef(0),customerGeneration=useRef(0),focusProduct=useRef<number|null>(null),quantityInputs=useRef(new Map<number,HTMLInputElement>());
+ const paging=useRef(false),generation=useRef(0),customerGeneration=useRef(0),focusProduct=useRef<number|null>(null),searchInput=useRef<HTMLInputElement|null>(null),seq=useRef(0),quantityInputs=useRef(new Map<number,HTMLInputElement>());
  const [pagingBusy,setPagingBusy]=useState(false);
  const [resultsQuery,setResultsQuery]=useState(''),[productError,setProductError]=useState('');
  useEffect(()=>{const id=focusProduct.current;if(id!==null){quantityInputs.current.get(id)?.focus();focusProduct.current=null;}},[selected]);
@@ -30,9 +31,13 @@ export function VendorRequests({scope,capabilities,rows,command,disabled,onDenie
   if(purpose==='customer'&&mode==='parcel'&&!carrier){setError('Elige la paquetería: Paquete Express o Tres Guerras.');return;}
   await command('requests',{purpose,lines,...(purpose==='customer'?{customerId:Number(customer),fulfillment:mode,...(mode==='parcel'?{carrier}:{})}:{})});
  }
- const items=Object.values(selected);
+ // Newest line first, right under the search: no scrolling down and back up between claves (owner 2026-12-02).
+ const items=Object.values(selected).sort((a,b)=>b.seq-a.seq);
+ const backToSearch=()=>{if(query!==''){generation.current++;setLoading(true);setQuery('');}searchInput.current?.focus();};
+ const addMany=(lines:BulkLine[])=>setSelected(old=>{const next={...old};for(const {product,quantity} of lines){const prev=Number(next[product.id]?.quantity)||0;next[product.id]={product,quantity:String(Math.round((prev+quantity)*1000)/1000),seq:++seq.current};}return next;});
+ const lookup=async(clave:string,signal:AbortSignal)=>parseProducts(await reservationRequest(live.current,'products?after=0&limit=100&q='+encodeURIComponent(clave),undefined,signal),live.current).items;
  const pieces=items.reduce((n,{quantity})=>n+(Number(quantity)||0),0);
- const step=(product:Product,quantity:string,dir:number)=>{const n=Number(quantity)||0;const next=Math.max(0,Math.round((n+dir*product.rounding)/product.rounding)*product.rounding);setSelected(old=>({...old,[product.id]:{product,quantity:next?String(next):''}}));};
+ const step=(product:Product,quantity:string,dir:number)=>{const n=Number(quantity)||0;const next=Math.max(0,Math.round((n+dir*product.rounding)/product.rounding)*product.rounding);setSelected(old=>({...old,[product.id]:{product,quantity:next?String(next):'',seq:old[product.id]?.seq??++seq.current}}));};
  const choosePurpose=(value:string)=>{setPurpose(value);setCustomer('');setCustomerQuery('');};
  const finalFor=(r:Reservation,productId:number)=>{const rows=r.fractions.flatMap(f=>f.finalLines??[]).filter(l=>l.productId===productId);return rows.length?rows.reduce((n,l)=>n+l.quantity,0):null;};
  return <div className={req.stack}>
@@ -52,13 +57,14 @@ export function VendorRequests({scope,capabilities,rows,command,disabled,onDenie
   {mode==='parcel'&&<><label className={req.field}>Paquetería<select value={carrier} onChange={e=>setCarrier(e.target.value as Carrier|'')}><option value="">Elige la paquetería</option>{(Object.keys(CARRIERS) as Carrier[]).map(k=><option key={k} value={k}>{CARRIERS[k]}</option>)}</select></label>
   <p className={req.note}>Paquetería registra la salida de almacén; no confirma la entrega al cliente.</p></>}
  </div>}
- <ProductPicker query={query} resultsQuery={resultsQuery} options={products} loading={loading} disabled={disabled} error={productError} onQueryChange={value=>{generation.current++;setLoading(true);setQuery(value);}} onSelect={product=>{focusProduct.current=product.id;setSelected(old=>old[product.id]?{...old}:{...old,[product.id]:{product,quantity:''}});}}/>
+ <ProductPicker inputRef={searchInput} query={query} resultsQuery={resultsQuery} options={products} loading={loading} disabled={disabled} error={productError} onQueryChange={value=>{generation.current++;setLoading(true);setQuery(value);}} onSelect={product=>{focusProduct.current=product.id;setSelected(old=>old[product.id]?{...old}:{...old,[product.id]:{product,quantity:'',seq:++seq.current}});}}/>
  {cursor!==null&&<button type="button" className={req.quiet} disabled={pagingBusy} onClick={()=>void more('products')}>Más productos</button>}
+ <BulkPaste lookup={lookup} onAdd={addMany} disabled={disabled}/>
  <div className={req.slip}>
-  <h3 className={req.slipTitle}>Tu solicitud</h3>
+  <h3 className={req.slipTitle}>Tu solicitud</h3>{items.length>0&&<p className={req.note}>Escribe la cantidad y oprime Enter para buscar la siguiente clave. La última pieza agregada queda arriba.</p>}
   {!items.length?<p className={req.empty}>Busca un producto por nombre o clave y agrégalo aquí.</p>:<ul className={req.slipLines}>{items.map(({product,quantity})=><li key={product.id} className={req.slipLine}>
    <div className={req.product}><Clave name={product.name} code={product.code}/><span className={req.uom}>{product.uom}</span></div>
-   <div className={req.stepper}><button type="button" aria-label={`Menos ${product.name}`} onClick={()=>step(product,quantity,-1)}>−</button><input ref={node=>{if(node)quantityInputs.current.set(product.id,node);else quantityInputs.current.delete(product.id);}} aria-label={`Cantidad de ${product.name}`} type="number" inputMode="decimal" placeholder="0" min={product.rounding} step={product.rounding} value={quantity} onChange={e=>setSelected(old=>({...old,[product.id]:{product,quantity:e.target.value}}))}/><button type="button" aria-label={`Más ${product.name}`} onClick={()=>step(product,quantity,1)}>+</button></div>
+   <div className={req.stepper}><button type="button" aria-label={`Menos ${product.name}`} onClick={()=>step(product,quantity,-1)}>−</button><input ref={node=>{if(node)quantityInputs.current.set(product.id,node);else quantityInputs.current.delete(product.id);}} aria-label={`Cantidad de ${product.name}`} type="number" inputMode="decimal" placeholder="0" min={product.rounding} step={product.rounding} value={quantity} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();backToSearch();}}} onChange={e=>setSelected(old=>({...old,[product.id]:{product,quantity:e.target.value,seq:old[product.id]?.seq??++seq.current}}))}/><button type="button" aria-label={`Más ${product.name}`} onClick={()=>step(product,quantity,1)}>+</button></div>
    <button type="button" className={req.remove} aria-label={`Quitar ${product.name}`} onClick={()=>setSelected(old=>{const next={...old};delete next[product.id];return next;})}>Quitar</button>
   </li>)}</ul>}
  </div>

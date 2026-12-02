@@ -123,3 +123,34 @@ it('solicita nuevas primero en todas las páginas, deduplica y reinicia al actua
  await userEvent.click(screen.getByRole('button',{name:'Actualizar'}));await screen.findByText('Folio SOL99');expect(screen.queryByText('Folio SOL5')).toBeNull();
  expect(mock.mock.calls.filter(([,p])=>p.startsWith('requests')).every(([,p])=>p.includes('order=newest'))).toBe(true);
 });
+
+it('quick capture: Enter after a quantity returns to an empty search and the newest line is on top',async()=>{
+ const items=[{id:81,name:'[A1] A1 · Disco',code:'A1',uom:'Unidades',rounding:1,companyId:1},{id:82,name:'[B2] B2 · Balata',code:'B2',uom:'Unidades',rounding:1,companyId:1}];
+ mock.mockImplementation(async(_s,path)=>path==='workspace'?{...response(),enabled:true,capabilities:['supply.reserve','supply.read']}:{...response(),items:path.startsWith('products')?items.filter(i=>!/q=B/.test(path)||i.code==='B2'):[],nextCursor:null});
+ render(<ReservationWorkspace scope={sellerScope}/>);const search=await screen.findByRole('combobox',{name:'Buscar por nombre o clave'});
+ await userEvent.click(search);await screen.findByRole('option',{name:/A1/});await userEvent.keyboard('{Enter}');
+ await userEvent.type(screen.getByLabelText('Cantidad de [A1] A1 · Disco'),'5{Enter}');
+ expect(document.activeElement).toBe(search);
+ await userEvent.type(search,'B');await screen.findByRole('option',{name:/B2/});await waitFor(()=>expect(screen.getAllByRole('option')).toHaveLength(1));await userEvent.keyboard('{Enter}');
+ await userEvent.type(screen.getByLabelText('Cantidad de [B2] B2 · Balata'),'3{Enter}');
+ expect(document.activeElement).toBe(search);expect((search as HTMLInputElement).value).toBe('');
+ expect(screen.getAllByRole('spinbutton').map(i=>i.getAttribute('aria-label'))).toEqual(['Cantidad de [B2] B2 · Balata','Cantidad de [A1] A1 · Disco']);
+ expect(mock.mock.calls.every(([, ,body])=>body===undefined)).toBe(true);
+});
+it('quick capture: a pasted list adds exact claves, asks about doubtful ones and lists what was not found',async()=>{
+ const catalog=[{id:81,name:'[CAT-1] 736V · NISSAN',code:'CAT-1',uom:'Unidades',rounding:1,companyId:1},{id:82,name:'[CAT-2] 750P · COMBI FR',code:'CAT-2',uom:'Unidades',rounding:1,companyId:1},{id:83,name:'[CAT-3] 750P · COMBI TL',code:'CAT-3',uom:'Unidades',rounding:1,companyId:1}];
+ mock.mockImplementation(async(_s,path)=>{if(path==='workspace')return {...response(),enabled:true,capabilities:['supply.reserve','supply.read']};
+  const q=decodeURIComponent(/q=([^&]*)/.exec(path)?.[1]??'').toUpperCase();return {...response(),items:path.startsWith('products')?catalog.filter(c=>c.name.toUpperCase().includes(q)):[],nextCursor:null};});
+ render(<ReservationWorkspace scope={sellerScope}/>);await screen.findByText('Reservar solicitud completa');
+ await userEvent.click(screen.getByText('Pegar o subir una lista de claves'));
+ const box=screen.getByLabelText('Lista de claves y cantidades');await userEvent.click(box);await userEvent.paste('736V\t20\n736v 5\n750P 12\n999X 4\n8048');
+ await userEvent.click(screen.getByText('Buscar y agregar'));
+ await screen.findByText(/Agregamos 1 pieza/);
+ expect((screen.getByLabelText('Cantidad de [CAT-1] 736V · NISSAN') as HTMLInputElement).value).toBe('25');
+ expect(screen.getByRole('region',{name:'Claves no encontradas'}).textContent).toContain('999X 4');
+ expect(screen.getByRole('region',{name:'Claves no encontradas'}).textContent).toContain('Falta la cantidad');
+ await userEvent.click(screen.getByRole('button',{name:/750P COMBI TL · 12/}));
+ expect((screen.getByLabelText('Cantidad de [CAT-3] 750P · COMBI TL') as HTMLInputElement).value).toBe('12');
+ expect((box as HTMLTextAreaElement).value).toBe('999X 4\n8048');
+ expect(mock.mock.calls.every(([, ,body])=>body===undefined)).toBe(true);
+});

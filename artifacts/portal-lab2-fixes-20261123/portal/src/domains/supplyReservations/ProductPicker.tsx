@@ -1,5 +1,5 @@
 'use client';
-import {useEffect, useId, useRef, useState} from 'react';
+import {useEffect, useId, useRef, useState, type Ref} from 'react';
 import styles from './ProductPicker.module.css';
 import {splitProduct} from './Slip';
 
@@ -15,9 +15,11 @@ export type ProductPickerProps<T extends PickerProduct> = {
  onQueryChange:(query:string)=>void;
  /** Select the product and focus the quantity field. Never submit here. */
  onSelect:(product:T)=>void;
+ /** Lets the screen bring the cursor back here after a quantity (Enter). */
+ inputRef?:Ref<HTMLInputElement>;
 };
 
-export function ProductPicker<T extends PickerProduct>({query,resultsQuery,options,loading=false,disabled=false,error,onQueryChange,onSelect}:ProductPickerProps<T>){
+export function ProductPicker<T extends PickerProduct>({query,resultsQuery,options,loading=false,disabled=false,error,onQueryChange,onSelect,inputRef}:ProductPickerProps<T>){
  const id=useId();
  const [open,setOpen]=useState(false);
  const [highlight,setHighlight]=useState<{query:string;id:number}|null>(null);
@@ -32,7 +34,7 @@ export function ProductPicker<T extends PickerProduct>({query,resultsQuery,optio
  function choose(product:T){setOpen(false);onSelect(product);}
  return <div className={styles.picker}>
   <label htmlFor={id}>Buscar por nombre o clave</label>
-  <input id={id} role="combobox" autoComplete="off" aria-autocomplete="list"
+  <input id={id} ref={inputRef} role="combobox" autoComplete="off" aria-autocomplete="list"
    aria-expanded={Boolean(visible&&options.length)} aria-controls={`${id}-list`}
    aria-activedescendant={selected?`${id}-option-${selected.id}`:undefined}
    aria-describedby={`${id}-help`} value={query} maxLength={100} disabled={disabled}
@@ -49,7 +51,7 @@ export function ProductPicker<T extends PickerProduct>({query,resultsQuery,optio
     }
     if(selected&&((e.key==='Tab'&&!e.shiftKey)||e.key==='Enter')){e.preventDefault();choose(selected);}
    }}/>
-  <small id={`${id}-help`}>Escribe para buscar. Usa las flechas y Tab para elegir y pasar a la cantidad.</small>
+  <small id={`${id}-help`}>Escribe para buscar. Usa las flechas y Enter o Tab para elegir y pasar a la cantidad.</small>
   <p role="status" className={styles.status}>{error|| (open&&(loading||query!==resultsQuery)?'Buscando productos…':visible&&!options.length?'Sin resultados para esta búsqueda.':'')}</p>
   <ul id={`${id}-list`} role="listbox" aria-label="Productos" hidden={!visible||!options.length} className={styles.list}>
    {visible&&options.map((product,i)=><li key={product.id} id={`${id}-option-${product.id}`} role="option" ref={index===i?activeOption:undefined} aria-selected={index===i}
