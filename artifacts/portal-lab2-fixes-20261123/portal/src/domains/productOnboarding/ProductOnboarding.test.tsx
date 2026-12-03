@@ -1,0 +1,132 @@
+import React from 'react';
+import {afterEach,beforeEach,expect,it,vi} from 'vitest';
+import {cleanup,fireEvent,render,screen,waitFor,within} from '@testing-library/react';
+import {PortalScopeContext} from '@/auth/PortalGuard';
+import {PortalApi,type PortalSession} from '@/auth/portal-api';
+import {portalNavigation} from '@/ui/navigation';
+import {ProductOnboarding} from './ProductOnboarding';
+import {EMPTY,companyForBrand,localErrors,productPayload,tiers} from './contract';
+
+const scope={identityId:'3',accessId:'management:all',companyId:'1'};
+const access={id:scope.accessId,role:'management' as const,companyId:'1',companyName:'VAFRI',label:'Gerencia',href:'/gerencia',available:true};
+const session:PortalSession={identityId:'3',name:'Gerente',identityKind:'employee',expiresAt:'2099-01-01T00:00:00Z',csrfToken:'synthetic-csrf',accesses:[access],activeAccess:access};
+const options={scope,role:'management',canCreate:true,aliasesEnabled:true,
+ companies:[{id:'1',name:'VAFRI',role:'vafri',allowed:true,listA:{id:'6',name:'Lista A Vafri'},links:[{id:'1',label:'Bodega B1 · Bodega 1',location:'WH/Stock'}],suggestedLinkId:'1'},
+  {id:'2',name:'Fricciones Valladolid',role:'fv',allowed:true,listA:{id:'9',name:'Lista A Fricciones'},links:[{id:'2',label:'Bodega B1 · Bodega 1',location:'FriccionesBC/Stock'},{id:'3',label:'Bodega B2 · Bodega 2',location:'B2FV/Stock'}],suggestedLinkId:'3'}],
+ brands:[{name:'VAFRI',companyRole:'vafri'},{name:'IATCO',companyRole:'fv'}],vafriBrands:['VAFRI','FR','TL','VALEO','FV'],fortroLines:['IATCO','TAMI','DETROIT','VANTECH'],
+ formulas:['VFC','VFB','VFR'],variantFormulas:['VFB','VFC','VFR'],types:['Pasta para Clutch'],subtypes:['Línea'],recent:[]};
+const plan={name:'736V · NISSAN PLATINA',code:'VAFRI-0073635',clave:'736V',brand:'VAFRI',formula:'VFR',template:{action:'extend',id:'40',name:'736V · NISSAN PLATINA',variant:true},
+ ownerCompany:{id:'1',name:'VAFRI',role:'vafri',suggestedRole:'vafri'},link:{id:'1',label:'Bodega B1 · Bodega 1',location:'WH/Stock'},
+ reference:{id:'5',code:'VAFRI-0073631',name:'[VAFRI-0073631] 736V · NISSAN PLATINA (VFC)',uom:'Unidades',category:'All'},
+ prices:{cost:'34.45',A:'87.60',B:'96.36',C:'106.00',minimum:'57.47'},lists:[{companyName:'VAFRI',listName:'Lista A Vafri'},{companyName:'Fricciones Valladolid',listName:'Lista A Fricciones'}],
+ taxes:[{companyName:'VAFRI',name:'IVA 16% incluido'},{companyName:'Fricciones Valladolid',name:'IVA 16% incluido'}],weightKg:'',initialQuantity:'12',uom:'Unidades',type:'',subtype:'',fmsi:'736V',
+ legacyKey:'0073635',barcode:'',aliases:[],similar:[],warnings:[]};
+const json=(value:unknown,status=200)=>new Response(JSON.stringify(value),{status});
+const view=()=><PortalScopeContext.Provider value={scope}><ProductOnboarding/></PortalScopeContext.Provider>;
+beforeEach(()=>{vi.spyOn(PortalApi.prototype,'restore').mockResolvedValue(session);});
+afterEach(()=>{cleanup();vi.unstubAllGlobals();vi.restoreAllMocks();});
+
+async function fill(){
+ fireEvent.change(await screen.findByLabelText(/^Clave \*/),{target:{value:'736V'}});
+ fireEvent.change(screen.getByLabelText(/^Marca \*/),{target:{value:'vafri'}});
+ fireEvent.change(screen.getByLabelText(/^Fórmula/),{target:{value:'VFR'}});
+ fireEvent.change(screen.getByLabelText(/^Clave del sistema anterior/),{target:{value:'0073635'}});
+ fireEvent.change(screen.getByLabelText(/^Descripción o aplicación/),{target:{value:'Nissan Platina'}});
+ fireEvent.change(screen.getByLabelText(/^Costo/),{target:{value:'34.45'}});
+ fireEvent.change(screen.getByLabelText(/^Precio Lista A/),{target:{value:'87.60'}});
+ fireEvent.change(screen.getByLabelText(/^Precio mínimo/),{target:{value:'57.47'}});
+ fireEvent.change(screen.getByLabelText(/^Existencia inicial/),{target:{value:'12'}});
+}
+
+it('is in the Gerencia and Subgerencia menus only',()=>{
+ for(const [role,href] of [['management','/gerencia/alta-productos'],['submanagement','/subgerencia/alta-productos']] as const)
+  expect(portalNavigation(role,{catalog:false}).flatMap(g=>g.items).find(i=>i.id==='product-onboarding')?.href).toBe(href);
+ for(const role of ['accounting','attention','seller','warehouse_view'] as const)
+  expect(portalNavigation(role,{catalog:false}).flatMap(g=>g.items).some(i=>i.id==='product-onboarding')).toBe(false);
+});
+
+it('suggests company and bodega from the brand rule',()=>{
+ expect(companyForBrand('vafri',options as never)?.id).toBe('1');
+ expect(companyForBrand(' TL ',options as never)?.id).toBe('1');
+ expect(companyForBrand('IATCO',options as never)?.id).toBe('2');
+ expect(companyForBrand('',options as never)).toBeUndefined();
+ expect(tiers('100')).toEqual({B:'110.00',C:'121.00'});
+ expect(productPayload({...EMPTY,aliases:'736E\n 0073631 ,'}).aliases).toEqual(['736E','0073631']);
+ const errors=localErrors({...EMPTY,brand:'Fortro',priceA:'10',minimum:'12',weightKg:'0.01'},options);
+ expect(errors.map(e=>e.field)).toEqual(expect.arrayContaining(['clave','brand','description','minimum','weightKg']));
+});
+
+it('reviews without saving, then confirms the same request and shows the checks',async()=>{
+ const posts:{mode:string;requestId:string;product:Record<string,unknown>}[]=[];
+ let created=false;
+ vi.stubGlobal('fetch',vi.fn(async(path:string,init?:RequestInit)=>{
+  if(path==='/portal/product-onboarding')return json(created?{...options,recent:[{createdAt:'2026-12-03 20:00:00',productId:'77',name:'[VAFRI-0073635] 736V · NISSAN PLATINA (VFR)',code:'VAFRI-0073635',brand:'VAFRI',formula:'VFR',ownerCompanyName:'VAFRI',bodega:'Bodega B1 · Bodega 1',priceA:'87.60',minimum:'57.47',initialQuantity:'12',actorName:'Gerente',role:'management'}]}:options);
+  if(path.startsWith('/portal/product-onboarding/check'))return json({scope,clave:'736V',brand:'VAFRI',formula:'VFR',suggestedCompanyRole:'vafri',duplicates:[],similar:[]});
+  const body=JSON.parse(String(init?.body));posts.push(body);
+  expect((init?.headers as Record<string,string>)['X-Vafri-CSRF']).toBe('synthetic-csrf');
+  if(body.mode==='preview')return json({ok:true,mode:'preview',scope,requestId:body.requestId,plan});
+  created=true;
+  return json({ok:true,mode:'create',scope,requestId:body.requestId,plan,product:{id:'77',templateId:'40',code:'VAFRI-0073635',displayName:'[VAFRI-0073635] 736V · NISSAN PLATINA (VFR)'},
+   checks:{supplyRequest:true,warehouse:true,priceVafri:true,priceFricciones:true,minimum:true,stock:true,taxes:true},
+   summary:{createdAt:'2026-12-03 20:00:00',productId:'77',name:'x',code:'VAFRI-0073635',brand:'VAFRI',formula:'VFR',ownerCompanyName:'VAFRI',bodega:'Bodega B1 · Bodega 1',priceA:'87.60',minimum:'57.47',initialQuantity:'12',actorName:'Gerente',role:'management'}});
+ }));
+ render(view());
+ await fill();
+ expect((screen.getByLabelText(/^Empresa \*/) as HTMLSelectElement).value).toBe('1');
+ expect((screen.getByLabelText(/^Bodega \*/) as HTMLSelectElement).value).toBe('1');
+ expect(screen.getByText(/Lista B \$96\.36/)).toBeTruthy();
+ fireEvent.click(screen.getByRole('button',{name:'Revisar alta'}));
+ const review=await screen.findByRole('region',{name:'Revisión del alta'});
+ expect(within(review).getByText(/Se agrega la fórmula VFR a «736V · NISSAN PLATINA»/)).toBeTruthy();
+ expect(posts[0].mode).toBe('preview');
+ expect(posts[0].product).toMatchObject({clave:'736V',brand:'vafri',formula:'VFR',ownerCompanyId:'1',linkId:'1',priceA:'87.60',minimum:'57.47',initialQuantity:'12',aliases:[]});
+ fireEvent.click(within(review).getByRole('button',{name:'Confirmar alta'}));
+ const done=await screen.findByRole('region',{name:'Alta registrada'});
+ expect(posts[1].mode).toBe('create');
+ expect(posts[1].requestId).toBe(posts[0].requestId);
+ expect(posts[1].product).toEqual(posts[0].product);
+ expect(within(done).getByText(/Aparece en «Solicitar mercancía»/)).toBeTruthy();
+ await waitFor(()=>expect(screen.getByRole('region',{name:'Tabla de altas recientes'})).toBeTruthy());
+});
+
+it('shows duplicates and server field errors next to the field',async()=>{
+ vi.stubGlobal('fetch',vi.fn(async(path:string,init?:RequestInit)=>{
+  if(path==='/portal/product-onboarding')return json(options);
+  if(path.startsWith('/portal/product-onboarding/check'))return json({scope,clave:'736V',brand:'VAFRI',formula:'VFR',suggestedCompanyRole:'vafri',
+   duplicates:[{id:'9',code:'VAFRI-0073635',name:'736V · NISSAN PLATINA',brand:'VAFRI',formula:'VFR',active:true,operational:true,bodega:'Bodega B1',reason:'Misma clave, marca y fórmula'}],similar:[]});
+  const body=JSON.parse(String(init?.body));
+  return json({ok:false,mode:body.mode,scope,requestId:body.requestId,errors:[{field:'clave',message:'Ya existe un producto con la misma clave, marca y fórmula.'}]});
+ }));
+ render(view());
+ await fill();
+ fireEvent.blur(screen.getByLabelText(/^Clave \*/));
+ expect((await screen.findByText(/Ya existe con la misma clave, marca y fórmula/))).toBeTruthy();
+ fireEvent.click(screen.getByRole('button',{name:'Revisar alta'}));
+ expect(await screen.findByText('Ya existe un producto con la misma clave, marca y fórmula.')).toBeTruthy();
+ expect(screen.queryByRole('region',{name:'Revisión del alta'})).toBeNull();
+});
+
+it('never shows options of another access, and keeps the same request after an unknown outcome',async()=>{
+ vi.stubGlobal('fetch',vi.fn(async()=>json({...options,scope:{...scope,companyId:'2'}})));
+ render(view());
+ expect((await screen.findByRole('alert')).textContent).toMatch(/alcance/);
+ cleanup();
+ const posts:{mode:string;requestId:string}[]=[];let fail=true;
+ vi.stubGlobal('fetch',vi.fn(async(path:string,init?:RequestInit)=>{
+  if(path==='/portal/product-onboarding')return json(options);
+  if(path.startsWith('/portal/product-onboarding/check'))return json({scope,clave:'',brand:'',formula:'',suggestedCompanyRole:null,duplicates:[],similar:[]});
+  const body=JSON.parse(String(init?.body));posts.push(body);
+  if(body.mode==='preview')return json({ok:true,mode:'preview',scope,requestId:body.requestId,plan});
+  if(fail){fail=false;throw new TypeError('network');}
+  return json({ok:true,mode:'create',scope,requestId:body.requestId,plan,replay:true,product:{id:'77',templateId:'40',code:'VAFRI-0073635',displayName:'736V'},
+   checks:{supplyRequest:true,warehouse:true,priceVafri:true,priceFricciones:true,minimum:true,stock:true},
+   summary:{createdAt:'2026-12-03 20:00:00',productId:'77',name:'x',code:'c',brand:'VAFRI',formula:'VFR',ownerCompanyName:'VAFRI',bodega:'B1',priceA:'1',minimum:'1',initialQuantity:'0',actorName:'G',role:'management'}});
+ }));
+ render(view());
+ await fill();
+ fireEvent.click(screen.getByRole('button',{name:'Revisar alta'}));
+ fireEvent.click(await screen.findByRole('button',{name:'Confirmar alta'}));
+ fireEvent.click(await screen.findByRole('button',{name:'Reintentar la misma alta'}));
+ expect(await screen.findByText('El alta ya estaba registrada')).toBeTruthy();
+ expect(posts.filter(p=>p.mode==='create').map(p=>p.requestId)).toEqual([posts[0].requestId,posts[0].requestId]);
+});
