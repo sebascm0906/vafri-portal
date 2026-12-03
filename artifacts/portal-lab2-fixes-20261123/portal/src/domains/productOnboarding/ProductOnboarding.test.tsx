@@ -5,7 +5,7 @@ import {PortalScopeContext} from '@/auth/PortalGuard';
 import {PortalApi,type PortalSession} from '@/auth/portal-api';
 import {portalNavigation} from '@/ui/navigation';
 import {ProductOnboarding} from './ProductOnboarding';
-import {EMPTY,companyForBrand,localErrors,productPayload,tiers} from './contract';
+import {EMPTY,companyForBrand,localErrors,productPayload,proposeMinimum,tiers} from './contract';
 
 const scope={identityId:'3',accessId:'management:all',companyId:'1'};
 const access={id:scope.accessId,role:'management' as const,companyId:'1',companyName:'VAFRI',label:'Gerencia',href:'/gerencia',available:true};
@@ -14,11 +14,16 @@ const options={scope,role:'management',canCreate:true,aliasesEnabled:true,
  companies:[{id:'1',name:'VAFRI',role:'vafri',allowed:true,listA:{id:'6',name:'Lista A Vafri'},links:[{id:'1',label:'Bodega B1 · Bodega 1',location:'WH/Stock'}],suggestedLinkId:'1'},
   {id:'2',name:'Fricciones Valladolid',role:'fv',allowed:true,listA:{id:'9',name:'Lista A Fricciones'},links:[{id:'2',label:'Bodega B1 · Bodega 1',location:'FriccionesBC/Stock'},{id:'3',label:'Bodega B2 · Bodega 2',location:'B2FV/Stock'}],suggestedLinkId:'3'}],
  brands:[{name:'VAFRI',companyRole:'vafri'},{name:'IATCO',companyRole:'fv'}],vafriBrands:['VAFRI','FR','TL','VALEO','FV'],fortroLines:['IATCO','TAMI','DETROIT','VANTECH'],
- formulas:['VFC','VFB','VFR'],variantFormulas:['VFB','VFC','VFR'],types:['Pasta para Clutch'],subtypes:['Línea'],recent:[]};
+ formulas:['VFC','VFB','VFR'],variantFormulas:['VFB','VFC','VFR'],types:['Pasta para Clutch'],subtypes:['Línea'],recent:[],
+ minimumRules:{VAFRI:{discountPct:19,promptPaymentPct:19},FORTRO:{discountPct:19,promptPaymentPct:19},INDUX:{discountPct:19,promptPaymentPct:19},
+  HEREMEX:{discountPct:19,promptPaymentPct:19},FV:{discountPct:19,promptPaymentPct:30},TL:{discountPct:30,promptPaymentPct:10},FR:{discountPct:30,promptPaymentPct:10},
+  VALEO:{discountPct:10,promptPaymentPct:10},MIBA:{discountPct:20,promptPaymentPct:0}},
+ brandSpelling:{HERMEX:'HEREMEX',SHAFFLER:'SCHAEFFLER',SCHAFFLER:'SCHAEFFLER'}};
 const plan={name:'736V · NISSAN PLATINA',code:'VAFRI-0073635',clave:'736V',brand:'VAFRI',formula:'VFR',template:{action:'extend',id:'40',name:'736V · NISSAN PLATINA',variant:true},
  ownerCompany:{id:'1',name:'VAFRI',role:'vafri',suggestedRole:'vafri'},link:{id:'1',label:'Bodega B1 · Bodega 1',location:'WH/Stock'},
  reference:{id:'5',code:'VAFRI-0073631',name:'[VAFRI-0073631] 736V · NISSAN PLATINA (VFC)',uom:'Unidades',category:'All'},
- prices:{cost:'34.45',A:'87.60',B:'96.36',C:'106.00',minimum:'57.47'},lists:[{companyName:'VAFRI',listName:'Lista A Vafri'},{companyName:'Fricciones Valladolid',listName:'Lista A Fricciones'}],
+ prices:{cost:'34.45',A:'87.60',B:'96.36',C:'106.00',minimum:'57.47'},
+ minimumProposal:{value:'57.47',source:'legacy',label:'sistema anterior',detail:'Costo mínimo de VAFRI 0073635 VFR en el sistema anterior (precio 87.60).'},lists:[{companyName:'VAFRI',listName:'Lista A Vafri'},{companyName:'Fricciones Valladolid',listName:'Lista A Fricciones'}],
  taxes:[{companyName:'VAFRI',name:'IVA 16% incluido'},{companyName:'Fricciones Valladolid',name:'IVA 16% incluido'}],weightKg:'',initialQuantity:'12',uom:'Unidades',type:'',subtype:'',fmsi:'736V',
  legacyKey:'0073635',barcode:'',aliases:[],similar:[],warnings:[]};
 const json=(value:unknown,status=200)=>new Response(JSON.stringify(value),{status});
@@ -61,7 +66,7 @@ it('reviews without saving, then confirms the same request and shows the checks'
  let created=false;
  vi.stubGlobal('fetch',vi.fn(async(path:string,init?:RequestInit)=>{
   if(path==='/portal/product-onboarding')return json(created?{...options,recent:[{createdAt:'2026-12-03 20:00:00',productId:'77',name:'[VAFRI-0073635] 736V · NISSAN PLATINA (VFR)',code:'VAFRI-0073635',brand:'VAFRI',formula:'VFR',ownerCompanyName:'VAFRI',bodega:'Bodega B1 · Bodega 1',priceA:'87.60',minimum:'57.47',initialQuantity:'12',actorName:'Gerente',role:'management'}]}:options);
-  if(path.startsWith('/portal/product-onboarding/check'))return json({scope,clave:'736V',brand:'VAFRI',formula:'VFR',suggestedCompanyRole:'vafri',duplicates:[],similar:[]});
+  if(path.startsWith('/portal/product-onboarding/check'))return json({scope,clave:'736V',brand:'VAFRI',formula:'VFR',suggestedCompanyRole:'vafri',duplicates:[],similar:[],legacyMinimum:null});
   const body=JSON.parse(String(init?.body));posts.push(body);
   expect((init?.headers as Record<string,string>)['X-Vafri-CSRF']).toBe('synthetic-csrf');
   if(body.mode==='preview')return json({ok:true,mode:'preview',scope,requestId:body.requestId,plan});
@@ -93,7 +98,7 @@ it('shows duplicates and server field errors next to the field',async()=>{
  vi.stubGlobal('fetch',vi.fn(async(path:string,init?:RequestInit)=>{
   if(path==='/portal/product-onboarding')return json(options);
   if(path.startsWith('/portal/product-onboarding/check'))return json({scope,clave:'736V',brand:'VAFRI',formula:'VFR',suggestedCompanyRole:'vafri',
-   duplicates:[{id:'9',code:'VAFRI-0073635',name:'736V · NISSAN PLATINA',brand:'VAFRI',formula:'VFR',active:true,operational:true,bodega:'Bodega B1',reason:'Misma clave, marca y fórmula'}],similar:[]});
+   duplicates:[{id:'9',code:'VAFRI-0073635',name:'736V · NISSAN PLATINA',brand:'VAFRI',formula:'VFR',active:true,operational:true,bodega:'Bodega B1',reason:'Misma clave, marca y fórmula'}],similar:[],legacyMinimum:null});
   const body=JSON.parse(String(init?.body));
   return json({ok:false,mode:body.mode,scope,requestId:body.requestId,errors:[{field:'clave',message:'Ya existe un producto con la misma clave, marca y fórmula.'}]});
  }));
@@ -114,7 +119,7 @@ it('never shows options of another access, and keeps the same request after an u
  const posts:{mode:string;requestId:string}[]=[];let fail=true;
  vi.stubGlobal('fetch',vi.fn(async(path:string,init?:RequestInit)=>{
   if(path==='/portal/product-onboarding')return json(options);
-  if(path.startsWith('/portal/product-onboarding/check'))return json({scope,clave:'',brand:'',formula:'',suggestedCompanyRole:null,duplicates:[],similar:[]});
+  if(path.startsWith('/portal/product-onboarding/check'))return json({scope,clave:'',brand:'',formula:'',suggestedCompanyRole:null,duplicates:[],similar:[],legacyMinimum:null});
   const body=JSON.parse(String(init?.body));posts.push(body);
   if(body.mode==='preview')return json({ok:true,mode:'preview',scope,requestId:body.requestId,plan});
   if(fail){fail=false;throw new TypeError('network');}
@@ -129,4 +134,72 @@ it('never shows options of another access, and keeps the same request after an u
  fireEvent.click(await screen.findByRole('button',{name:'Reintentar la misma alta'}));
  expect(await screen.findByText('El alta ya estaba registrada')).toBeTruthy();
  expect(posts.filter(p=>p.mode==='create').map(p=>p.requestId)).toEqual([posts[0].requestId,posts[0].requestId]);
+});
+
+it('proposes the minimum like Odoo: legacy, then brand discounts, then Lista A',()=>{
+ const legacy={value:'57.47',legacyId:'1802',clave:'0073635',fmsi:'736V',formula:'VFR',brand:'VAFRI',price:'87.60',count:1};
+ expect(proposeMinimum('VAFRI','',legacy,options)).toMatchObject({value:'57.47',source:'legacy',label:'sistema anterior'});
+ expect(proposeMinimum('vafri','87.60',null,options)).toMatchObject({value:'57.47',source:'brand',label:'calculado por marca'});
+ expect(proposeMinimum('FV','100',null,options)?.value).toBe('56.70');
+ expect(proposeMinimum('TL','100',null,options)?.value).toBe('63.00');
+ expect(proposeMinimum('Valeo','100',null,options)?.value).toBe('81.00');
+ expect(proposeMinimum('MIBA','100',null,options)?.value).toBe('80.00');
+ expect(proposeMinimum('IATCO','100',null,options)).toMatchObject({value:'65.61',detail:expect.stringMatching(/FORTRO/)});
+ expect(proposeMinimum('Hermex','2.50',null,options)?.value).toBe('1.64');
+ expect(proposeMinimum('PYRAMID','12.3',null,options)).toMatchObject({value:'12.30',source:'none',label:'sin descuento'});
+ expect(proposeMinimum('VAFRI','',null,options)).toBeNull();
+ expect(proposeMinimum('','10',null,options)).toBeNull();
+});
+
+it('fills the minimum by itself, follows Lista A and brand until edited, and shows where it comes from',async()=>{
+ const posts:{mode:string;product:Record<string,unknown>}[]=[];
+ vi.stubGlobal('fetch',vi.fn(async(path:string,init?:RequestInit)=>{
+  if(path==='/portal/product-onboarding')return json(options);
+  if(path.startsWith('/portal/product-onboarding/check')){
+   const q=new URLSearchParams(path.split('?')[1]);
+   const legacy=q.get('clave')==='736V'&&q.get('formula')==='VFR'?{value:'57.47',legacyId:'1802',clave:'0073635',fmsi:'736V',formula:'VFR',brand:'VAFRI',price:'87.60',count:1}:null;
+   return json({scope,clave:q.get('clave'),brand:'VAFRI',formula:q.get('formula'),suggestedCompanyRole:'vafri',duplicates:[],similar:[],legacyMinimum:legacy});
+  }
+  const body=JSON.parse(String(init?.body));posts.push(body);
+  return json({ok:true,mode:'preview',scope,requestId:body.requestId,plan:{...plan,prices:{...plan.prices,minimum:body.product.minimum}}});
+ }));
+ render(view());
+ const minimum=await screen.findByLabelText(/^Precio mínimo/) as HTMLInputElement;
+ const origin=()=>screen.getByRole('status',{name:'Origen del precio mínimo'}).textContent;
+ expect(minimum.value).toBe('');
+ fireEvent.change(screen.getByLabelText(/^Clave \*/),{target:{value:'NEW1'}});
+ fireEvent.change(screen.getByLabelText(/^Marca \*/),{target:{value:'FV'}});
+ fireEvent.change(screen.getByLabelText(/^Precio Lista A/),{target:{value:'100'}});
+ expect(minimum.value).toBe('56.70');
+ expect(origin()).toMatch(/calculado por marca/);
+ fireEvent.change(screen.getByLabelText(/^Precio Lista A/),{target:{value:'200'}});
+ expect(minimum.value).toBe('113.40');
+ fireEvent.change(screen.getByLabelText(/^Marca \*/),{target:{value:'Pyramid'}});
+ expect(minimum.value).toBe('200.00');
+ expect(origin()).toMatch(/sin descuento/);
+ // Legacy article of the same clave, marca and fórmula wins over the brand rule.
+ fireEvent.change(screen.getByLabelText(/^Clave \*/),{target:{value:'736V'}});
+ fireEvent.change(screen.getByLabelText(/^Marca \*/),{target:{value:'VAFRI'}});
+ fireEvent.change(screen.getByLabelText(/^Fórmula/),{target:{value:'VFR'}});
+ fireEvent.blur(screen.getByLabelText(/^Fórmula/));
+ await waitFor(()=>expect(origin()).toMatch(/sistema anterior/));
+ expect(minimum.value).toBe('57.47');
+ expect(origin()).toMatch(/0073635 VFR/);
+ // Edited by hand: Lista A no longer moves it; the proposal stays visible and can be taken back.
+ fireEvent.change(minimum,{target:{value:'60'}});
+ fireEvent.change(screen.getByLabelText(/^Precio Lista A/),{target:{value:'50'}});
+ expect(minimum.value).toBe('60');
+ expect(origin()).toMatch(/Lo editaste a mano/);
+ fireEvent.change(screen.getByLabelText(/^Descripción o aplicación/),{target:{value:'Nissan Platina'}});
+ fireEvent.change(screen.getByLabelText(/^Costo/),{target:{value:'34.45'}});
+ fireEvent.click(screen.getByRole('button',{name:'Revisar alta'}));
+ expect(await screen.findByText('El precio mínimo no puede ser mayor que el precio en Lista A.')).toBeTruthy();
+ expect(posts).toHaveLength(0);
+ fireEvent.click(screen.getByRole('button',{name:'Usar el propuesto'}));
+ expect(minimum.value).toBe('57.47');
+ fireEvent.change(screen.getByLabelText(/^Precio Lista A/),{target:{value:'87.60'}});
+ fireEvent.click(screen.getByRole('button',{name:'Revisar alta'}));
+ const review=await screen.findByRole('region',{name:'Revisión del alta'});
+ expect(posts[0].product.minimum).toBe('57.47');
+ expect(within(review).getByText(/origen: sistema anterior/)).toBeTruthy();
 });

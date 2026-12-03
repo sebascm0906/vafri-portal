@@ -3,7 +3,7 @@ import {useCallback,useContext,useEffect,useRef,useState} from 'react';
 import {PortalScopeContext} from '@/auth/PortalGuard';
 import {PortalApi,type PortalScope} from '@/auth/portal-api';
 import {PortalWorkspaceContext} from '@/auth/portal-workspace-context';
-import {EMPTY,MESSAGES,companyForBrand,localDateTime,localErrors,money,productPayload,tiers,validCheck,validOptions,validSubmit,
+import {EMPTY,MESSAGES,companyForBrand,localDateTime,localErrors,money,productPayload,proposeMinimum,tiers,validCheck,validOptions,validSubmit,
  type Check,type FieldError,type Form,type Options,type Submit} from './contract';
 import s from './ProductOnboarding.module.css';
 
@@ -26,6 +26,8 @@ function ScopedOnboarding({scope}:{scope:PortalScope}){
  const workspace=useContext(PortalWorkspaceContext);
  const [options,setOptions]=useState<Options|null>(null),[loadError,setLoadError]=useState(''),[reload,setReload]=useState(0);
  const [form,setForm]=useState<Form>(EMPTY),[companyTouched,setCompanyTouched]=useState(false);
+ // The minimum follows the proposal until the person types one; «Usar el propuesto» hands it back to the proposal.
+ const [minimumEdited,setMinimumEdited]=useState(false);
  const [errors,setErrors]=useState<FieldError[]>([]),[error,setError]=useState('');
  const [check,setCheck]=useState<Check|null>(null);
  const [busy,setBusy]=useState(false);
@@ -63,6 +65,7 @@ function ScopedOnboarding({scope}:{scope:PortalScope}){
   });
   setPreview(null);setErrors(es=>es.filter(e=>e.field!==key));setError('');
   if(['clave','brand','formula','legacyKey'].includes(key))setCheck(null);
+  if(key==='minimum')setMinimumEdited(true);
  },[companyTouched,options]);
 
  const blurCheck=()=>{void runCheck();};
@@ -93,12 +96,23 @@ function ScopedOnboarding({scope}:{scope:PortalScope}){
   return v;
  }
 
+ function minimumProposal(){
+  if(!options)return null;
+  // Only a check of the clave/marca/fórmula on screen may carry the legacy article (it is cleared when they change).
+  return proposeMinimum(form.brand,form.priceA,check?.legacyMinimum??null,options);
+ }
+ function effectiveForm():Form{
+  const proposal=minimumProposal();
+  return minimumEdited||!proposal?form:{...form,minimum:proposal.value};
+ }
+
  async function review(){
   if(!options||busy)return;
-  const local=localErrors(form,options);
+  const current=effectiveForm();
+  const local=localErrors(current,options);
   setErrors(local);setError('');setCreated(null);
   if(local.length)return;
-  const payload=JSON.stringify(productPayload(form)),requestId=crypto.randomUUID();
+  const payload=JSON.stringify(productPayload(current)),requestId=crypto.randomUUID();
   setBusy(true);
   try{
    const result=await send('preview',payload,requestId);
@@ -117,7 +131,7 @@ function ScopedOnboarding({scope}:{scope:PortalScope}){
    if(!mounted.current)return;
    setUnknown(false);
    if(!result.ok){setErrors(result.errors);setPreview(null);return;}
-   if(result.mode==='create'){setCreated(result);setPreview(null);setForm(EMPTY);setCompanyTouched(false);setCheck(null);setReload(n=>n+1);}
+   if(result.mode==='create'){setCreated(result);setPreview(null);setForm(EMPTY);setCompanyTouched(false);setMinimumEdited(false);setCheck(null);setReload(n=>n+1);}
   }catch(e){
    if(!mounted.current)return;
    if(e instanceof UnknownOutcome||(e instanceof Error&&!Object.values(MESSAGES).includes(e.message))){setUnknown(true);setError(MESSAGES.unknown);}
@@ -130,9 +144,10 @@ function ScopedOnboarding({scope}:{scope:PortalScope}){
  const owner=options.companies.find(c=>c.id===form.ownerCompanyId);
  const suggested=companyForBrand(form.brand,options);
  const prices=tiers(form.priceA);
+ const proposal=minimumProposal(),shown=effectiveForm();
  const editable=!busy&&!unknown;
  const field=(key:keyof Form,label:string,props:React.InputHTMLAttributes<HTMLInputElement>={},hint?:string,checks=false)=>
-  <Field label={label} value={form[key]} error={fieldError(key)} hint={hint} input={props} onBlur={checks?blurCheck:undefined} onChange={v=>update(key,v)}/>;
+  <Field label={label} value={shown[key]} error={fieldError(key)} hint={hint} input={props} onBlur={checks?blurCheck:undefined} onChange={v=>update(key,v)}/>;
  const plan=preview?.result.plan;
 
  return <main className={s.page}>
@@ -197,8 +212,14 @@ function ScopedOnboarding({scope}:{scope:PortalScope}){
     <div className={s.grid}>
      {field('cost','Costo *',{inputMode:'decimal',placeholder:'28.46'})}
      {field('priceA','Precio Lista A *',{inputMode:'decimal',placeholder:'73.00'},prices?`Lista B ${money(prices.B)} · Lista C ${money(prices.C)} (hoy inactivas).`:'Se registra en la Lista A de Vafri y de Fricciones.')}
-     {field('minimum','Precio mínimo *',{inputMode:'decimal',placeholder:'47.89'},'Ninguna venta baja de este precio. Lo defines tú.')}
+     {field('minimum','Precio mínimo *',{inputMode:'decimal',placeholder:'47.89'},'Ninguna venta baja de este precio. Se propone solo y lo puedes cambiar.')}
     </div>
+    <p className={s.hint} role="status" aria-label="Origen del precio mínimo">
+     {!proposal?'El mínimo se propone al capturar la marca y la Lista A.':<>
+      Mínimo propuesto: <strong>{money(proposal.value)}</strong> · origen: <strong className={s.origin}>{proposal.label}</strong>. {proposal.detail}
+      {minimumEdited&&<> <strong className={s.warn}>Lo editaste a mano.</strong>{' '}
+       <button type="button" className={s.link} onClick={()=>{setMinimumEdited(false);setErrors(es=>es.filter(e=>e.field!=='minimum'));setPreview(null);}}>Usar el propuesto</button></>}</>}
+    </p>
    </fieldset>
    <fieldset disabled={!editable||!options.canCreate||!!preview}>
     <legend>Inventario</legend>
@@ -227,7 +248,8 @@ function ScopedOnboarding({scope}:{scope:PortalScope}){
     <div><dt>Empresa y bodega</dt><dd>{plan.ownerCompany.name} · {plan.link.label} ({plan.link.location})</dd></div>
     <div><dt>Costo</dt><dd>{money(plan.prices.cost)}</dd></div>
     <div><dt>Lista A</dt><dd>{money(plan.prices.A)} <small>(B {money(plan.prices.B)} · C {money(plan.prices.C)})</small></dd></div>
-    <div><dt>Precio mínimo</dt><dd>{money(plan.prices.minimum)}</dd></div>
+    <div><dt>Precio mínimo</dt><dd>{money(plan.prices.minimum)} <small>{Number(plan.minimumProposal.value)===Number(plan.prices.minimum)
+     ?`(origen: ${plan.minimumProposal.label})`:`(editado a mano; propuesto ${money(plan.minimumProposal.value)}, ${plan.minimumProposal.label})`}</small></dd></div>
     <div><dt>Listas</dt><dd>{plan.lists.map(l=>`${l.listName}`).join(' · ')}</dd></div>
     <div><dt>Impuestos</dt><dd>{plan.taxes.map(t=>`${t.name} (${t.companyName})`).join(' · ')}</dd></div>
     <div><dt>Existencia inicial</dt><dd>{plan.initialQuantity} {plan.uom}</dd></div>
@@ -252,7 +274,7 @@ function ScopedOnboarding({scope}:{scope:PortalScope}){
     <div className={s.tableWrap} tabIndex={0} role="region" aria-label="Tabla de altas recientes"><table><caption>Últimas altas registradas desde el portal</caption>
      <thead><tr><th scope="col">Fecha</th><th scope="col">Producto</th><th scope="col">Marca</th><th scope="col">Empresa · bodega</th><th scope="col">Lista A</th><th scope="col">Mínimo</th><th scope="col">Registró</th></tr></thead>
      <tbody>{options.recent.map(r=><tr key={r.productId+r.createdAt}><td>{localDateTime(r.createdAt)}</td><td>{r.name}</td><td>{r.brand}{r.formula?` · ${r.formula}`:''}</td>
-      <td>{r.ownerCompanyName} · {r.bodega}</td><td className={s.num}>{money(r.priceA)}</td><td className={s.num}>{money(r.minimum)}</td><td>{r.actorName}</td></tr>)}</tbody></table></div>}
+      <td>{r.ownerCompanyName} · {r.bodega}</td><td className={s.num}>{money(r.priceA)}</td><td className={s.num}>{money(r.minimum)}{r.minimumSource&&<small className={s.source}>{r.minimumSource}</small>}</td><td>{r.actorName}</td></tr>)}</tbody></table></div>}
   </section>
  </main>;
 }
