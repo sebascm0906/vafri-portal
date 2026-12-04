@@ -23,6 +23,6 @@ export function prepareNext(store:Storage,s:PortalSession){const pending=readPen
 export async function serialized<T>(s:PortalSession,work:()=>Promise<T>):Promise<T>{if(!navigator.locks)throw Error('storage');return navigator.locks.request(key(s),work);}
 
 export class RejectedRequest extends Error {constructor(){super('rejected');}}
-export function validateQuantities(lines:Line[],products:Product[]){if(!lines.length)throw Error('quantity');for(const line of lines){const product=products.find(p=>p.id===line.productId);if(!product||!Number.isFinite(line.quantity)||line.quantity<=0||line.quantity>1000||Math.abs(line.quantity/product.rounding-Math.round(line.quantity/product.rounding))>1e-8)throw Error('quantity');}}
+export function validateQuantities(lines:Line[],products:Product[]){if(!lines.length)throw Error('quantity');for(const line of lines){const product=products.find(p=>p.id===line.productId);if(!product||!Number.isInteger(line.quantity)||line.quantity<=0||line.quantity>1000||Math.abs(line.quantity/product.rounding-Math.round(line.quantity/product.rounding))>1e-8)throw Error('quantity');}}
 
 export class SupplyAccessError extends Error {constructor(){super('access');}}

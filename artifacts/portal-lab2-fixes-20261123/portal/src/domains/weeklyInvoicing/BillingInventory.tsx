@@ -5,6 +5,7 @@ import {parsePortalSession,type PortalScope} from '@/auth/portal-api';
 import {money} from './contract';
 import styles from '../fiscal/FiscalAssignment.module.css';
 import s from './BillingInventory.module.css';
+import {describeQuantityDetail,isWholePieces} from '@/lib/pieces';
 
 /**
  * «Inventario Facturación» (owner 2026-11-28): Facturación decides what Vafri invoices to each
@@ -19,7 +20,7 @@ type Workspace={receiverName:string;currency:string;discount:string|null;lines:L
 const MESSAGES:Record<string,string>={company_not_issuer:'Inventario Facturación es de Vafri: elige la pestaña Vafri.',discount_missing:'Este receptor no tiene descuento de compra configurado; no se puede facturar.',
  quantity_exceeds_pending:'La cantidad supera lo pendiente. Consulta de nuevo.',stale_revision:'Los pendientes cambiaron mientras capturabas. Consulta de nuevo antes de crear el borrador.',
  invalid_state:'El borrador ya no se puede cancelar (no está en borrador).',forbidden:'Tu acceso no permite esta operación.',unauthenticated:'Tu sesión venció. Ingresa nuevamente.'};
-class ApiError extends Error{constructor(public code:string){super(MESSAGES[code]??'No se pudo completar la operación. Intenta de nuevo.');}}
+class ApiError extends Error{constructor(public code:string,detail?:unknown){super(describeQuantityDetail(detail)??MESSAGES[code]??'No se pudo completar la operación. Intenta de nuevo.');}}
 const obj=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x);
 const sameScope=(v:unknown,scope:PortalScope)=>obj(v)&&v.identityId===scope.identityId&&v.accessId===scope.accessId&&v.companyId===scope.companyId;
 async function call(path:string,scope:PortalScope,body?:Record<string,unknown>){
@@ -27,7 +28,7 @@ async function call(path:string,scope:PortalScope,body?:Record<string,unknown>){
  if(body){const r=await fetch('/portal/session',{credentials:'same-origin',cache:'no-store'});if(!r.ok)throw new ApiError('unauthenticated');csrf=parsePortalSession(await r.json()).csrfToken;}
  const r=await fetch(path,{credentials:'same-origin',cache:'no-store',method:body?'POST':'GET',headers:body?{'Content-Type':'application/json','X-Vafri-CSRF':csrf!}:undefined,body:body?JSON.stringify({...body,expectedScope:scope}):undefined});
  const v:unknown=await r.json().catch(()=>null);
- if(!r.ok)throw new ApiError(obj(v)&&typeof v.code==='string'?v.code:'service_unavailable');
+ if(!r.ok)throw new ApiError(obj(v)&&typeof v.code==='string'?v.code:'service_unavailable',obj(v)?v.detail:undefined);
  return v;
 }
 export function BillingInventory(){
@@ -46,7 +47,7 @@ export function BillingInventory(){
   setData(v as unknown as Workspace);setQuantities({});}
  if(!scope)return null;
  const selected=data?.lines.filter(l=>Number(quantities[l.key])>0)??[];
- const invalid=!selected.length||selected.some(l=>!Number.isFinite(Number(quantities[l.key]))||Number(quantities[l.key])>l.quantity)||!data?.discount;
+ const invalid=!selected.length||selected.some(l=>!isWholePieces(quantities[l.key])||Number(quantities[l.key])>l.quantity)||!data?.discount;
  const estimate=selected.reduce((sum,l)=>sum+Number(quantities[l.key])*(l.unitTotal??0),0);
  return <section className={styles.page} aria-label="Inventario Facturación">
   <h2>Inventario Facturación</h2>
@@ -65,7 +66,7 @@ export function BillingInventory(){
    {!data.lines.length?<p className={s.empty}>No hay mercancía entregada pendiente de facturar a este receptor{from||to?' en esas fechas':''}.</p>:
    <ul className={s.lines}>{data.lines.map(l=><li key={l.key}><div><strong>{l.name}</strong><span>{l.order} · {l.customer} · entregado {l.date.split('-').reverse().join('/')}</span>
     <span>Pendiente: {l.quantity} {l.unit}{l.unitTotal!==null?` · ${money(l.unitTotal)} c/u con IVA`:''}</span></div>
-    <label>Cantidad<input type="number" inputMode="decimal" min={0} max={l.quantity} step="any" aria-label={`Cantidad a facturar de ${l.name} (${l.order})`} value={quantities[l.key]??''} onChange={e=>setQuantities(q=>({...q,[l.key]:e.target.value}))}/></label>
+    <label>Cantidad<input type="number" inputMode="numeric" min={0} max={l.quantity} step={1} aria-label={`Cantidad a facturar de ${l.name} (${l.order})`} value={quantities[l.key]??''} onChange={e=>setQuantities(q=>({...q,[l.key]:e.target.value}))}/></label>
     <button type="button" className={s.all} onClick={()=>setQuantities(q=>({...q,[l.key]:String(l.quantity)}))}>Todo</button></li>)}</ul>}
    {data.lines.length>0&&<div className={s.summary}><strong>Estimado: {money(estimate)}</strong><span>Odoo calcula el total final con impuestos al crear el borrador.</span>
     <button type="button" disabled={invalid||busy} onClick={()=>void run(async()=>{const v=await call('/billing-inventory/commands',scope,{operationId:crypto.randomUUID(),action:'create',receiverId:receiver,quoteToken:data.quoteToken,lines:selected.map(l=>({key:l.key,quantity:Number(quantities[l.key])}))});

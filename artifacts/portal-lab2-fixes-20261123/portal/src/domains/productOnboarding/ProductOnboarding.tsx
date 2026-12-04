@@ -225,7 +225,7 @@ function ScopedOnboarding({scope}:{scope:PortalScope}){
     <legend>Inventario</legend>
     <div className={s.grid}>
      {field('weightKg','Peso (kg)',{inputMode:'decimal',placeholder:'0.150'},'Opcional. El 0.01 del sistema anterior no es un peso real.')}
-     {field('initialQuantity','Existencia inicial',{inputMode:'decimal',placeholder:'0'},owner?`Opcional. Entra a ${owner.links.find(l=>l.id===form.linkId)?.label??'la bodega elegida'}.`:'Opcional.')}
+     {field('initialQuantity','Existencia inicial (piezas enteras)',{inputMode:'numeric',placeholder:'0'},owner?`Opcional. Entra a ${owner.links.find(l=>l.id===form.linkId)?.label??'la bodega elegida'}.`:'Opcional.')}
     </div>
     {options.aliasesEnabled&&<label className={`${s.wide} ${fieldError('aliases')?s.invalid:''}`}>Claves equivalentes
      <textarea value={form.aliases} maxLength={800} onChange={e=>update('aliases',e.target.value)} placeholder={'736E\n0073631'}/>

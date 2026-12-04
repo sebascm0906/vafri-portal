@@ -6,6 +6,7 @@ import {MESSAGES,errorMessage,money,quantity} from './contract';
 import {clearPending,readPending,savePending,validateCommand,withCommandLock,type Command} from './pending';
 import {sendCommand,validProducts,type Product} from './commands';
 import s from './WarehouseMovements.module.css';
+import {piecesProblem} from '@/lib/pieces';
 export type RecordProps={scope:PortalScope;canRecord:boolean;currency:string;warehouses:{id:string;label:string}[];onDone:(message:string)=>void};
 const STORAGE_ERROR='No se pudo verificar el registro pendiente en este navegador. No enviaremos otro registro hasta recuperarlo.';
 
@@ -47,7 +48,7 @@ export function RecordForm({scope,canRecord,currency,warehouses,onDone}:RecordPr
   finally{if(mounted.current&&epoch===searchEpoch.current&&!controller.signal.aborted)setSearching(false);}
  }
  const n=Number(amount),c=cost.trim()===''?0:Number(cost);
- const valid=allowed&&warehouses.some(w=>w.id===warehouseId)&&!!product&&Number.isFinite(n)&&n>0&&n<1e9
+ const valid=allowed&&warehouses.some(w=>w.id===warehouseId)&&!!product&&Number.isFinite(n)&&Number.isInteger(n)&&n>0&&n<1e9
   &&Math.abs(n/product.uomRounding-Math.round(n/product.uomRounding))<1e-7&&reason.trim().length<=1000
   &&(kind==='entry'?Number.isFinite(c)&&c>=0&&c<1e9&&!!supplier.trim()&&supplier.trim().length<=120&&!!reference.trim()&&reference.trim().length<=120:!!reason.trim());
  async function submit(recover=false){
@@ -107,7 +108,7 @@ export function RecordForm({scope,canRecord,currency,warehouses,onDone}:RecordPr
     </div>
     {!product&&found&&<ul className={s.found} aria-label="Productos encontrados">{found.length?found.map(p=><li key={p.id}><button type="button" onClick={()=>{setProduct(p);setCost(String(p.standardPrice));setFound(null);}}>{p.name} · {p.uom}</button></li>):<li>Sin productos para esta búsqueda.</li>}</ul>}
     {kind==='adjustment'&&<label>Movimiento<select value={sense} onChange={e=>setSense(e.target.value as 'add'|'remove')}><option value="remove">Restar (salida)</option><option value="add">Sumar (entrada)</option></select></label>}
-    <label>Cantidad{product?` (${product.uom})`:''}<input type="number" min={0} step={product?.uomRounding??'any'} value={amount} onChange={e=>setAmount(e.target.value)} required/></label>
+    <label>Cantidad{product?` (${product.uom})`:''}<input type="number" inputMode="numeric" min={1} step={1} value={amount} onChange={e=>setAmount(e.target.value)} required/></label>{amount.trim()&&piecesProblem(amount)&&<span role="alert">{piecesProblem(amount)}</span>}
     {kind==='entry'&&<><label>Costo unitario ({currency}, sin IVA)<input type="number" min={0} step="any" value={cost} onChange={e=>setCost(e.target.value)}/></label>
      <label>Proveedor<input value={supplier} maxLength={120} onChange={e=>setSupplier(e.target.value)} required/></label>
      <label>Factura o remisión<input value={reference} maxLength={120} onChange={e=>setReference(e.target.value)} required/></label></>}

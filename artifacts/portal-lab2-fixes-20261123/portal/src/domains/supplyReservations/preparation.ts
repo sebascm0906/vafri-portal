@@ -63,6 +63,7 @@ export function lineProblem(l:PrepLine):string|null{
  if(l.input.trim()===''||!Number.isFinite(Number(l.input)))return 'Captura la cantidad a surtir.';
  const n=Number(l.input);
  if(n<0)return 'La cantidad no puede ser negativa.';
+ if(!Number.isInteger(n))return `Usa piezas enteras (${l.uom}): ${l.input.trim()} trae decimales.`;
  if(!onStep(n,l.rounding))return `Usa la unidad del producto (${l.uom}).`;
  if(l.added&&n<=0)return 'Captura cuánto vas a surtir o quita el producto.';
  if(l.available!==null&&n>l.available+1e-9)return `Solo hay ${qty(l.available)} disponibles.`;

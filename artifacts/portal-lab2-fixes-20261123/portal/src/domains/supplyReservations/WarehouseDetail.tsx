@@ -110,7 +110,7 @@ function Preparation({scope,request:r,fraction:f,capabilities,command,disabled,o
     <div className={desk.cell}><span className={desk.cellLabel}>Pidió</span><span className={desk.cellValue}>{l.requested===null?'—':qty(l.requested)}</span></div>
     <div className={desk.cell}><span className={desk.cellLabel}>Disponible</span><span className={desk.cellValue} data-short={shortage(l)||undefined}>{l.available===null?'—':qty(l.available)}</span></div>
     <label className={desk.cell}><span className={desk.cellLabel}>Surtir <span className={req.uom}>{l.uom}</span></span>
-     <input className={desk.qtyInput} type="number" inputMode="decimal" min="0" step={l.rounding} max={l.available??undefined} value={l.input} disabled={disabled||l.ready}
+     <input className={desk.qtyInput} type="number" inputMode="numeric" min="0" step={1} max={l.available??undefined} value={l.input} disabled={disabled||l.ready}
       aria-label={`Surtir ${l.productName}`} aria-invalid={!!problem&&!!l.input||undefined} placeholder={def===null?'0':String(def)} onChange={e=>typed(l,e.target.value)}/></label>
    </div>
    {notice[l.productId]&&<p role="alert" className={desk.lineAlert}>{notice[l.productId]}</p>}

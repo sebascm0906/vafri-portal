@@ -1,6 +1,7 @@
 // Fast capture of many lines (owner 2026-12-02: «se vuelve lenta la captura al estar regresando el cursor a la búsqueda»).
 // Pure helpers: parse a pasted list «clave cantidad» and decide which product each clave names.
 import {productDisplayName} from '@/lib/product-display';
+import {describeQuantityDetail} from '@/lib/pieces';
 
 export type PickProduct={id:number;name:string;code:string};
 export type ListLine={row:number;raw:string;clave:string;hint:string;quantity:number|null;error?:string};
@@ -103,20 +104,7 @@ export function slipProblems(items:readonly {product:PickProduct;quantity:string
 }
 
 /** Odoo (19.0.2.6.0+) names what failed in «detail»: the product and quantity, or the cap. */
-export function describeRejection(detail:unknown):string|null{
- if(!detail||typeof detail!=='object')return null;
- const d=detail as Record<string,unknown>;
- const num=(v:unknown)=>typeof v==='number'&&Number.isFinite(v)?v:null;
- const str=(v:unknown)=>typeof v==='string'?v.trim():'';
- const who=str(d.productCode)?`${str(d.productCode)}${str(d.productName)?` (${str(d.productName)})`:''}`:`El producto ${num(d.productId)??''}`.trim();
- switch(d.reason){
-  case 'too_many_lines':return num(d.lines)!==null&&num(d.max)!==null?`Llevaba ${d.lines} productos y el máximo es ${d.max} por solicitud.`:null;
-  case 'quantity_not_whole':return num(d.quantity)!==null?`${who}: la cantidad ${d.quantity} trae decimales; deben ser piezas enteras.`:null;
-  case 'quantity_invalid':return `${who}: la cantidad${num(d.quantity)!==null?` ${d.quantity}`:''} no es válida; debe ser de 1 a ${num(d.max)??MAX_LINE_QUANTITY} piezas.`;
-  case 'duplicate_product':return `${who}: viene dos veces en la solicitud.`;
-  default:return null;
- }
-}
+export const describeRejection=describeQuantityDetail;
 
 /** Why Odoo answered «invalid_request» to a kept request body, in words (Odoo itself names no line). */
 export function sentBodyProblems(body:Record<string,unknown>):string[]{
