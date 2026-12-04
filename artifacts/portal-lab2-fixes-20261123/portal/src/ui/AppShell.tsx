@@ -18,6 +18,7 @@ const ICONS:Record<string,string>={
  boxes:'M3 7l9-4 9 4-9 4z M3 7v10l9 4 9-4V7 M12 11v10',
  truck:'M2 6h12v10H2z M14 10h4l3 3v3h-7 M6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4 M17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4',
  catalog:'M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M16.5 13v7 M13 16.5h7',
+ productAdd:'M3 7l9-4 9 4-9 4z M3 7v10l9 4 3-1.3 M21 7v6 M12 11v10 M19 16v6 M16 19h6',
  purchasing:'M6 2l-3 4v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z M3 6h18 M16 10a4 4 0 0 1-8 0',
  invoice:'M6 2h9l5 5v15H6z M14 2v6h6 M9 13h8 M9 17h6',
  commissions:'M12 2v20 M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6',

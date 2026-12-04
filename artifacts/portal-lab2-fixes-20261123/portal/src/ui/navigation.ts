@@ -23,6 +23,8 @@ export function portalNavigation(role:PortalRole,{catalog,supply=false,loads=fal
    {id:'mini',label:'Mini almacenes',href:`${base}/mini-almacenes`,icon:'truck'},
    {id:'movements',label:'Entradas y salidas',href:`${base}/movimientos`,icon:'movements'},
    ...(catalog?[{id:'catalog',label:'Catálogo',href:`${base}/catalogo`,icon:'catalog'}]:[]),
+   // Owner 2026-12-03: Gerencia and Subgerencia register new products ready to operate (supply row, Lista A, minimum).
+   {id:'product-onboarding',label:'Alta de productos',href:`${base}/alta-productos`,icon:'productAdd'},
   ]},
   {label:'Importaciones',items:[{id:'pedimentos',label:'Pedimentos',href:`${base}/pedimentos`,icon:'purchasing'}]},
   {label:'Control',items:[
