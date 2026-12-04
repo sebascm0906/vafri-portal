@@ -8,7 +8,7 @@ import {ScopeFlight} from './scope-flight';
 import {VendorRequests,stateLabel} from './VendorRequests';
 import {WarehouseReservations} from './WarehouseReservations';
 import {WarehouseDetail} from './WarehouseDetail';
-import {sentBodyProblems} from './quickCapture';
+import {describeRejection,sentBodyProblems} from './quickCapture';
 import styles from '../supply/Supply.module.css';
 import req from './Requests.module.css';
 export type Command=(action:string,payload:Record<string,unknown>)=>Promise<Reservation|null>;
@@ -48,7 +48,7 @@ export function ReservationWorkspace({scope,legacy,onAccessDenied,companyTabs,wa
     if(scope.role==='warehouse')archiveResolved(localStorage,scope,a.id);
     if(ticket.current()&&mounted.current){setPending(readAttempt(localStorage,scope));if(!warehouseDetail)refresh();}
     return r;
-   }catch(e){if(e instanceof ReservationRequestError&&e.code==='idempotency_conflict')recordConflict(localStorage,scope,a.id);else if(e instanceof ReservationRequestError&&!e.uncertain)recordRejection(localStorage,scope,a.id,e.code);throw e;}
+   }catch(e){if(e instanceof ReservationRequestError&&e.code==='idempotency_conflict')recordConflict(localStorage,scope,a.id);else if(e instanceof ReservationRequestError&&!e.uncertain)recordRejection(localStorage,scope,a.id,e.code,e.detail);throw e;}
   });}catch(e){if(ticket.current()&&mounted.current){
    if(e instanceof ReservationAccessError){ticket.deny();setDenied(true);setRows([]);setWorkspace(null);}
    else{setError(e instanceof Error?e.message:'No se confirmó el resultado.');try{setPending(readAttempt(localStorage,scope));}catch{setDenied(true);}}
@@ -111,7 +111,8 @@ function retainedResult(attempt:Attempt){
  const receipt=attempt.receipt;if(!receipt||typeof receipt!=='object')return 'Resultado guardado; consulta la versión vigente.';
  const row=receipt as Record<string,unknown>;
  if(attempt.status==='rejected'&&typeof row.code==='string'){
-  const why=attempt.action==='requests'&&row.code==='invalid_request'?sentBodyProblems(attempt.body):[];
+  const named=describeRejection(row.detail);
+  const why=named?[named]:attempt.action==='requests'&&row.code==='invalid_request'?sentBodyProblems(attempt.body):[];
   return (why.length?'Odoo no la aceptó. '+why.join(' '):new ReservationRequestError(row.code,false).message)+(attempt.action==='requests'?' Nada quedó reservado; corrige y vuelve a enviar.':'')+' ('+row.code+')';
  }
  const state=typeof row.state==='string'?(stateLabel[row.state]??row.state):'registrada';

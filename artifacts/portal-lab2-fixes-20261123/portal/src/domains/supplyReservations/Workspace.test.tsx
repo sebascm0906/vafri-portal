@@ -176,12 +176,21 @@ it('production 03/12: whole-piece stepper, rows with prices go to errors and the
 });
 it('a request Odoo rejected as invalid_request says why and shows its internal code',async()=>{
  const {prepareAttempt,recordRejection}=await import('./journal');
- const a=prepareAttempt(localStorage,sellerScope,'requests',{purpose:'resupply',lines:Array.from({length:257},(_,i)=>({productId:i+1,quantity:i<2?9.99:3}))});
+ const a=prepareAttempt(localStorage,sellerScope,'requests',{purpose:'resupply',lines:Array.from({length:301},(_,i)=>({productId:i+1,quantity:i<2?9.99:3}))});
  recordRejection(localStorage,sellerScope,a.id,'invalid_request');
  mock.mockImplementation(async(_s,path)=>path==='workspace'?{...response(),enabled:true,capabilities:['supply.reserve','supply.read']}:{...response(),items:[],nextCursor:null});
  render(<ReservationWorkspace scope={sellerScope}/>);
  const box=(await screen.findByText('No se aplicó')).closest('section') as HTMLElement;
- expect(box.textContent).toContain('Llevaba 257 productos y el máximo es 100 por solicitud.');
+ expect(box.textContent).toContain('Llevaba 301 productos y el máximo es 300 por solicitud.');
  expect(box.textContent).toContain('2 productos llevaban cantidad con decimales');
  expect(box.textContent).toContain('Código interno (para soporte): '+a.id);
+});
+it('a rejection with Odoo «detail» names the product, also after reload',async()=>{
+ const {prepareAttempt,recordRejection}=await import('./journal');
+ const a=prepareAttempt(localStorage,sellerScope,'requests',{purpose:'resupply',lines:[{productId:7,quantity:9.99}]});
+ recordRejection(localStorage,sellerScope,a.id,'invalid_request',{reason:'quantity_not_whole',productId:7,quantity:9.99,productCode:'VAFRI-8013595',productName:'8013EP · FORD'});
+ mock.mockImplementation(async(_s,path)=>path==='workspace'?{...response(),enabled:true,capabilities:['supply.reserve','supply.read']}:{...response(),items:[],nextCursor:null});
+ render(<ReservationWorkspace scope={sellerScope}/>);
+ const box=(await screen.findByText('No se aplicó')).closest('section') as HTMLElement;
+ expect(box.textContent).toContain('VAFRI-8013595 (8013EP · FORD): la cantidad 9.99 trae decimales');
 });

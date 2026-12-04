@@ -26,8 +26,8 @@ export function restOf(product:PickProduct){
  return name.replace(/^\s*[^·]+?\s+·\s+/,'').trim()||name;
 }
 
-/** Odoo accepts at most 100 products per request and 1,000 pieces per product (protocol of supply-reservations/2). */
-export const MAX_REQUEST_LINES=100,MAX_LINE_QUANTITY=1000;
+/** Odoo accepts at most 300 products per request (owner 2026-12-04, was 100) and 1,000 whole pieces per product. */
+export const MAX_REQUEST_LINES=300,MAX_LINE_QUANTITY=1000;
 const NUMBER=/^\d+(?:[.,]\d+)?$/;
 
 /** Pieces are whole: «20» and «20.00» (Excel format) are 20; «10.98» or «0» are errors, never quantities. */
@@ -100,6 +100,22 @@ export function slipProblems(items:readonly {product:PickProduct;quantity:string
   if('error' in q)problems.push(`${label}: ${q.error}`);
  }
  return problems;
+}
+
+/** Odoo (19.0.2.6.0+) names what failed in «detail»: the product and quantity, or the cap. */
+export function describeRejection(detail:unknown):string|null{
+ if(!detail||typeof detail!=='object')return null;
+ const d=detail as Record<string,unknown>;
+ const num=(v:unknown)=>typeof v==='number'&&Number.isFinite(v)?v:null;
+ const str=(v:unknown)=>typeof v==='string'?v.trim():'';
+ const who=str(d.productCode)?`${str(d.productCode)}${str(d.productName)?` (${str(d.productName)})`:''}`:`El producto ${num(d.productId)??''}`.trim();
+ switch(d.reason){
+  case 'too_many_lines':return num(d.lines)!==null&&num(d.max)!==null?`Llevaba ${d.lines} productos y el máximo es ${d.max} por solicitud.`:null;
+  case 'quantity_not_whole':return num(d.quantity)!==null?`${who}: la cantidad ${d.quantity} trae decimales; deben ser piezas enteras.`:null;
+  case 'quantity_invalid':return `${who}: la cantidad${num(d.quantity)!==null?` ${d.quantity}`:''} no es válida; debe ser de 1 a ${num(d.max)??MAX_LINE_QUANTITY} piezas.`;
+  case 'duplicate_product':return `${who}: viene dos veces en la solicitud.`;
+  default:return null;
+ }
 }
 
 /** Why Odoo answered «invalid_request» to a kept request body, in words (Odoo itself names no line). */

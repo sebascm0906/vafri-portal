@@ -60,9 +60,11 @@ export function archiveConfirmed(store:Store&Pick<Storage,'removeItem'>,scope:Re
  store.removeItem(key(scope));
 }
 
-export function recordRejection(store:Store,scope:ReservationScope,id:string,code:string){
+export function recordRejection(store:Store,scope:ReservationScope,id:string,code:string,detail?:unknown){
  const attempt=readAttempt(store,scope);if(!attempt||attempt.id!==id)throw Error('Intento incorrecto.');
- store.setItem(key(scope),JSON.stringify({...attempt,status:'rejected',receipt:{code}}));
+ // Odoo's «detail» names the product and quantity that failed; kept only if it is plain data.
+ let kept:unknown;try{if(detail!==undefined){safe(detail);kept=JSON.parse(JSON.stringify(detail));}}catch{kept=undefined;}
+ store.setItem(key(scope),JSON.stringify({...attempt,status:'rejected',receipt:kept===undefined?{code}:{code,detail:kept}}));
 }
 export function archiveResolved(store:Store&Pick<Storage,'removeItem'>,scope:ReservationScope,id:string){
  const attempt=readAttempt(store,scope);if(!attempt||attempt.id!==id||attempt.conflictCode||attempt.status==='pending')throw Error('Resultado aún incierto.');

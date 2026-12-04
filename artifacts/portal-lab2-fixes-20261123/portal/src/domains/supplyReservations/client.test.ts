@@ -36,3 +36,10 @@ it('aborts a stalled request without claiming rejection',async()=>{
  vi.useFakeTimers();vi.stubGlobal('fetch',vi.fn((_url,options)=>new Promise((_resolve,reject)=>options.signal?.addEventListener('abort',()=>reject(Error('abort'))))));
  const pending=reservationRequest(seller,'requests',{});const result=expect(pending).rejects.toMatchObject({uncertain:true});await vi.advanceTimersByTimeAsync(20001);await result;vi.useRealTimers();
 });
+it('a 422 with Odoo «detail» says which product failed',async()=>{
+ const detail={reason:'quantity_not_whole',productId:7,quantity:9.99,productCode:'VAFRI-8013595',productName:'8013EP · FORD'};
+ vi.stubGlobal('fetch',vi.fn().mockResolvedValue({status:422,ok:false,json:async()=>({code:'invalid_request',detail})}));
+ await expect(reservationRequest(seller,'requests',{})).rejects.toMatchObject({code:'invalid_request',uncertain:false,detail,message:'Odoo no la aceptó. VAFRI-8013595 (8013EP · FORD): la cantidad 9.99 trae decimales; deben ser piezas enteras.'});
+ vi.stubGlobal('fetch',vi.fn().mockResolvedValue({status:422,ok:false,json:async()=>({code:'invalid_request'})}));
+ await expect(reservationRequest(seller,'requests',{})).rejects.toMatchObject({message:'Revisa los datos de la solicitud.'});
+});

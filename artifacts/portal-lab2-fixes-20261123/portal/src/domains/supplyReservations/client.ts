@@ -1,6 +1,10 @@
+import {describeRejection} from './quickCapture';
 import {assertScope,ReservationAccessError,type ReservationScope} from './contract';
 export class ReservationRequestError extends Error {
- constructor(public code:string,public uncertain:boolean){super(messages[code]??'No se confirmó el resultado. Conserva el mismo folio y vuelve a consultar.');}
+ constructor(public code:string,public uncertain:boolean,public detail?:unknown){
+  const named=describeRejection(detail);
+  super(named?`Odoo no la aceptó. ${named}`:messages[code]??'No se confirmó el resultado. Conserva el mismo folio y vuelve a consultar.');
+ }
 }
 const messages:Record<string,string>={
  stock_insufficient:'No hay existencias suficientes para reservar todas las cantidades. No se aplicó la operación.',
@@ -36,7 +40,7 @@ export async function reservationRequest(scope:ReservationScope,path:string,body
  if(!response.ok){
   const code=value&&typeof value==='object'&&typeof value.code==='string'?value.code:'service_unavailable';
   const definite=(response.status===422&&['invalid_request','unsupported_version'].includes(code))||(response.status===409&&['stock_insufficient','idempotency_conflict','stale_revision','invalid_state','uom_conflict','draft_configuration_required','parcel_not_configured','product_not_enabled','exceeds_available','minimum_configuration_invalid'].includes(code));
-  throw new ReservationRequestError(code,!definite);
+  throw new ReservationRequestError(code,!definite,value&&typeof value==='object'?(value as {detail?:unknown}).detail:undefined);
  }
  return value;
  }finally{clearTimeout(timeout);signal?.removeEventListener('abort',abort);}

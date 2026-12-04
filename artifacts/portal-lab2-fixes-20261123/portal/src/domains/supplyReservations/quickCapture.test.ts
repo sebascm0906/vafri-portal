@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {claveOf,inBatches,mergeLines,normalizeKey,parseList,resolveLine,sentBodyProblems,slipProblems,wholeQuantity} from './quickCapture';
+import {claveOf,inBatches,mergeLines,normalizeKey,parseList,resolveLine,describeRejection,sentBodyProblems,slipProblems,wholeQuantity} from './quickCapture';
 const p=(id:number,code:string,name:string)=>({id,code,name});
 const v736=p(1,'CAT-VAFRI-1-VAFRI-0073681','[CAT-VAFRI-1-VAFRI-0073681] 736V · NISSAN PLATINA');
 const g736=p(2,'CAT-VAFRI-2-TL-00736042','[CAT-VAFRI-2-TL-00736042] 736G · NISSAN PLATINA');
@@ -61,12 +61,19 @@ describe('quick capture',()=>{
    'CAT-VAFRI-1-VAFRI-0073681 (NISSAN PLATINA): La cantidad «9.99» trae decimales; escribe piezas enteras.',
    'CAT-VAFRI-5-FR-00750941 (ATLANTIC, COMBI): falta la cantidad.',
    'CAT-VAFRI-433-TL-00750942 (ATLANTIC, COMBI): Máximo 1000 piezas por renglón (trae 1001).']);
-  const many=Array.from({length:257},(_,i)=>({product:p(100+i,'C'+i,'X'),quantity:'1'}));
-  expect(slipProblems(many)[0]).toBe('Tu solicitud tiene 257 productos y el máximo es 100 por envío. Quita 157 y mándalos en otra solicitud.');
+  expect(slipProblems(Array.from({length:300},(_,i)=>({product:p(100+i,'C'+i,'X'),quantity:'1'})))).toEqual([]);
+  const many=Array.from({length:301},(_,i)=>({product:p(100+i,'C'+i,'X'),quantity:'1'}));
+  expect(slipProblems(many)[0]).toBe('Tu solicitud tiene 301 productos y el máximo es 300 por envío. Quita 1 y mándalos en otra solicitud.');
  });
  it('explains a kept request that Odoo rejected',()=>{
-  const lines=Array.from({length:257},(_,i)=>({productId:i+1,quantity:i<3?9.99:4}));
-  expect(sentBodyProblems({requestId:'x',purpose:'resupply',lines})).toEqual(['Llevaba 257 productos y el máximo es 100 por solicitud.','3 productos llevaban cantidad con decimales; deben ser piezas enteras.']);
+  const lines=Array.from({length:301},(_,i)=>({productId:i+1,quantity:i<3?9.99:4}));
+  expect(sentBodyProblems({requestId:'x',purpose:'resupply',lines})).toEqual(['Llevaba 301 productos y el máximo es 300 por solicitud.','3 productos llevaban cantidad con decimales; deben ser piezas enteras.']);
   expect(sentBodyProblems({lines:[{productId:1,quantity:2}]})).toEqual([]);
+ });
+ it('says the product and quantity Odoo named in «detail»',()=>{
+  expect(describeRejection({reason:'quantity_not_whole',productId:7,quantity:9.99,productCode:'VAFRI-8013595',productName:'8013EP · FORD'})).toBe('VAFRI-8013595 (8013EP · FORD): la cantidad 9.99 trae decimales; deben ser piezas enteras.');
+  expect(describeRejection({reason:'too_many_lines',lines:301,max:300})).toBe('Llevaba 301 productos y el máximo es 300 por solicitud.');
+  expect(describeRejection({reason:'quantity_invalid',productId:4,quantity:1001,max:1000})).toBe('El producto 4: la cantidad 1001 no es válida; debe ser de 1 a 1000 piezas.');
+  expect(describeRejection({reason:'otro'})).toBeNull();expect(describeRejection(undefined)).toBeNull();
  });
 });
