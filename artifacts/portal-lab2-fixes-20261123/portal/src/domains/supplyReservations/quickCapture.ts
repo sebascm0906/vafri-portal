@@ -3,7 +3,7 @@
 import {productDisplayName} from '@/lib/product-display';
 
 export type PickProduct={id:number;name:string;code:string};
-export type ListLine={row:number;raw:string;clave:string;hint:string;quantity:number|null};
+export type ListLine={row:number;raw:string;clave:string;hint:string;quantity:number|null;error?:string};
 export type Resolution<T extends PickProduct>=
  |{kind:'found';line:ListLine;product:T}
  |{kind:'review';line:ListLine;options:T[]}
@@ -26,15 +26,50 @@ export function restOf(product:PickProduct){
  return name.replace(/^\s*[^·]+?\s+·\s+/,'').trim()||name;
 }
 
-const QTY=/^\d+(?:\.\d+)?$/;
-/** One line per product: «736V 20», «736V,20», «736V<TAB>20» (Excel) or «750P TL 12» (brand hint). */
+/** Odoo accepts at most 100 products per request and 1,000 pieces per product (protocol of supply-reservations/2). */
+export const MAX_REQUEST_LINES=100,MAX_LINE_QUANTITY=1000;
+const NUMBER=/^\d+(?:[.,]\d+)?$/;
+
+/** Pieces are whole: «20» and «20.00» (Excel format) are 20; «10.98» or «0» are errors, never quantities. */
+export function wholeQuantity(text:string):{quantity:number}|{error:string}{
+ const value=text.trim();
+ if(!NUMBER.test(value))return {error:`La cantidad «${value}» no es un número.`};
+ const [int,dec='']=value.split(/[.,]/);
+ if(/[^0]/.test(dec))return {error:`La cantidad «${value}» trae decimales; escribe piezas enteras.`};
+ const quantity=Number(int);
+ if(quantity<1)return {error:'La cantidad debe ser de 1 pieza o más.'};
+ if(quantity>MAX_LINE_QUANTITY)return {error:`Máximo ${MAX_LINE_QUANTITY} piezas por renglón (trae ${quantity}).`};
+ return {quantity};
+}
+
+/**
+ * One line per product: «736V 20», «736V,20», «736V<TAB>20» (Excel) or «750P TL 12» (brand hint).
+ * Excel/CSV rows may have clave+cantidad or clave+marca+cantidad; any other column count is an error with its reason,
+ * so a price or stock column is never read as the quantity (production 03/12: 257 renglones with prices as pieces).
+ */
 export function parseList(text:string):ListLine[]{
  return text.split(/\r?\n/).map((raw,i)=>({raw:raw.trim(),row:i+1})).filter(l=>l.raw&&!l.raw.startsWith('#')).map(({raw,row})=>{
-  const parts=raw.split(/[\t,;]+|\s+/).map(s=>s.trim()).filter(Boolean);
+  const tabular=raw.includes('\t')?'\t':raw.includes(';')?';':raw.includes(',')?',':'';
+  if(tabular){
+   const cols=raw.split(tabular).map(s=>s.trim()).filter(Boolean);
+   const base={row,raw,clave:cols[0]??'',hint:cols.length===3?cols[1]:''};
+   if(cols.length<2)return {...base,quantity:null};
+   if(cols.length>3)return {...base,quantity:null,error:`Trae ${cols.length} columnas. Deja solo clave y cantidad (o clave, marca y cantidad).`};
+   if(cols.length===3&&NUMBER.test(cols[1]))return {...base,quantity:null,error:'Trae dos números. Deja solo clave y cantidad (o clave, marca y cantidad).'};
+   // «736V 10,5» is a decimal written with a comma, not two columns.
+   if(tabular===','&&cols.length===2&&/\s\d+$/.test(cols[0])&&/^\d+$/.test(cols[1]))return {...base,quantity:null,error:`La cantidad «${cols[0].split(/\s+/).pop()},${cols[1]}» trae decimales; escribe piezas enteras.`};
+   const q=wholeQuantity(cols[cols.length-1]);
+   return 'error' in q?{...base,quantity:null,error:q.error}:{...base,quantity:q.quantity};
+  }
+  const parts=raw.split(/\s+/).filter(Boolean);
   const last=parts[parts.length-1]??'';
-  const quantity=parts.length>1&&QTY.test(last)?Number(last):null;
-  const words=quantity===null?parts:parts.slice(0,-1);
-  return {row,raw,clave:words[0]??'',hint:words.slice(1).join(' '),quantity};
+  if(parts.length<2||!NUMBER.test(last))return {row,raw,clave:parts[0]??'',hint:parts.slice(1).join(' '),quantity:null};
+  const words=parts.slice(0,-1);
+  const base={row,raw,clave:words[0],hint:words.slice(1).join(' ')};
+  const numbers=words.slice(1).filter(w=>NUMBER.test(w));
+  if(numbers.length)return {...base,quantity:null,error:'Trae varios números. Deja solo clave y cantidad (o clave, marca y cantidad).'};
+  const q=wholeQuantity(last);
+  return 'error' in q?{...base,quantity:null,error:q.error}:{...base,quantity:q.quantity};
  });
 }
 
@@ -42,16 +77,47 @@ export function parseList(text:string):ListLine[]{
 export function mergeLines(lines:ListLine[]):ListLine[]{
  const out=new Map<string,ListLine>();
  for(const l of lines){
+  if(l.error||l.quantity===null){out.set('row:'+l.row,l);continue;}
   const k=normalizeKey(l.clave)+'|'+normalizeKey(l.hint);const prev=out.get(k);
-  if(prev&&prev.quantity!==null&&l.quantity!==null)out.set(k,{...prev,quantity:prev.quantity+l.quantity,raw:prev.raw+' + '+l.raw});
-  else if(!prev)out.set(k,l);
+  if(!prev){out.set(k,l);continue;}
+  const quantity=(prev.quantity??0)+l.quantity;
+  out.set(k,{...prev,quantity,raw:prev.raw+' + '+l.raw,...(quantity>MAX_LINE_QUANTITY?{quantity:null,error:`Repetida: suma ${quantity} piezas y el máximo es ${MAX_LINE_QUANTITY} por renglón.`}:{})});
  }
  return [...out.values()];
+}
+
+/**
+ * The same limits Odoo checks before reserving (supply-reservations/2), said per product: Odoo only answers
+ * «invalid_request» for the whole request (production 03/12: 257 products and quantities like 9.99).
+ */
+export function slipProblems(items:readonly {product:PickProduct;quantity:string}[]):string[]{
+ const problems:string[]=[];
+ if(items.length>MAX_REQUEST_LINES)problems.push(`Tu solicitud tiene ${items.length} productos y el máximo es ${MAX_REQUEST_LINES} por envío. Quita ${items.length-MAX_REQUEST_LINES} y mándalos en otra solicitud.`);
+ for(const {product,quantity} of items){
+  const label=`${product.code||claveOf(product)} (${restOf(product)})`;
+  if(!quantity.trim()){problems.push(`${label}: falta la cantidad.`);continue;}
+  const q=wholeQuantity(quantity);
+  if('error' in q)problems.push(`${label}: ${q.error}`);
+ }
+ return problems;
+}
+
+/** Why Odoo answered «invalid_request» to a kept request body, in words (Odoo itself names no line). */
+export function sentBodyProblems(body:Record<string,unknown>):string[]{
+ const lines=Array.isArray(body.lines)?body.lines as {quantity?:unknown}[]:[];
+ const problems:string[]=[];
+ if(lines.length>MAX_REQUEST_LINES)problems.push(`Llevaba ${lines.length} productos y el máximo es ${MAX_REQUEST_LINES} por solicitud.`);
+ const notWhole=lines.filter(l=>typeof l.quantity!=='number'||!Number.isInteger(l.quantity)).length;
+ if(notWhole)problems.push(`${notWhole} ${notWhole===1?'producto llevaba':'productos llevaban'} cantidad con decimales; deben ser piezas enteras.`);
+ const tooMany=lines.filter(l=>typeof l.quantity==='number'&&l.quantity>MAX_LINE_QUANTITY).length;
+ if(tooMany)problems.push(`${tooMany} ${tooMany===1?'producto pasaba':'productos pasaban'} de ${MAX_LINE_QUANTITY} piezas.`);
+ return problems;
 }
 
 /** Decide from the server results for one clave. Only an exact clave (or code) is added without asking. */
 export function resolveLine<T extends PickProduct>(line:ListLine,results:readonly T[]):Resolution<T>{
  if(!line.clave)return {kind:'invalid',line,reason:'Falta la clave.'};
+ if(line.error)return {kind:'invalid',line,reason:line.error};
  if(line.quantity===null||!(line.quantity>0))return {kind:'invalid',line,reason:'Falta la cantidad (escribe la clave y luego la cantidad).'};
  const key=normalizeKey(line.clave),hint=normalizeKey(line.hint);
  // A brand hint is a whole word of the code or name («TL» must not match «ATLANTIC»).

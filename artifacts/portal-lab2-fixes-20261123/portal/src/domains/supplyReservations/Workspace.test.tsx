@@ -145,7 +145,7 @@ it('quick capture: a pasted list adds exact claves, asks about doubtful ones and
  await userEvent.click(screen.getByText('Pegar o subir una lista de claves'));
  const box=screen.getByLabelText('Lista de claves y cantidades');await userEvent.click(box);await userEvent.paste('736V\t20\n736v 5\n750P 12\n999X 4\n8048');
  await userEvent.click(screen.getByText('Buscar y agregar'));
- await screen.findByText(/Agregamos 1 pieza/);
+ await screen.findByText(/Agregamos 1 clave \(25 piezas\)/);
  expect((screen.getByLabelText('Cantidad de [CAT-1] 736V · NISSAN') as HTMLInputElement).value).toBe('25');
  expect(screen.getByRole('region',{name:'Claves no encontradas'}).textContent).toContain('999X 4');
  expect(screen.getByRole('region',{name:'Claves no encontradas'}).textContent).toContain('Falta la cantidad');
@@ -153,4 +153,35 @@ it('quick capture: a pasted list adds exact claves, asks about doubtful ones and
  expect((screen.getByLabelText('Cantidad de [CAT-3] 750P · COMBI TL') as HTMLInputElement).value).toBe('12');
  expect((box as HTMLTextAreaElement).value).toBe('999X 4\n8048');
  expect(mock.mock.calls.every(([, ,body])=>body===undefined)).toBe(true);
+});
+it('production 03/12: whole-piece stepper, rows with prices go to errors and the send names the failing product',async()=>{
+ const catalog=[{id:81,name:'[CAT-1] 736V · NISSAN',code:'CAT-1',uom:'Units',rounding:0.01,companyId:1},{id:82,name:'[CAT-2] 8013EP · FORD',code:'CAT-2',uom:'Units',rounding:0.01,companyId:1}];
+ mock.mockImplementation(async(_s,path)=>{if(path==='workspace')return {...response(),enabled:true,capabilities:['supply.reserve','supply.read']};
+  const q=decodeURIComponent(/q=([^&]*)/.exec(path)?.[1]??'').toUpperCase();return {...response(),items:path.startsWith('products')?catalog.filter(c=>c.name.toUpperCase().includes(q)):[],nextCursor:null};});
+ render(<ReservationWorkspace scope={sellerScope}/>);await screen.findByText('Reservar solicitud completa');
+ await userEvent.click(screen.getByText('Pegar o subir una lista de claves'));
+ const box=screen.getByLabelText('Lista de claves y cantidades');await userEvent.click(box);await userEvent.paste('736V\t10\n8013EP\tFORD BALATA\t10.98\n8013EP\t12\t9.99');
+ await userEvent.click(screen.getByText('Buscar y agregar'));
+ await screen.findByText(/Agregamos 1 clave \(10 piezas\)/);
+ const region=screen.getByRole('region',{name:'Claves no encontradas'});
+ expect(region.textContent).toContain('trae decimales');expect(region.textContent).toContain('Trae dos números');
+ expect(screen.queryByLabelText('Cantidad de [CAT-2] 8013EP · FORD')).toBeNull();
+ const input=screen.getByLabelText('Cantidad de [CAT-1] 736V · NISSAN') as HTMLInputElement;
+ await userEvent.click(screen.getByRole('button',{name:'Menos [CAT-1] 736V · NISSAN'}));expect(input.value).toBe('9');
+ await userEvent.click(screen.getByRole('button',{name:'Más [CAT-1] 736V · NISSAN'}));expect(input.value).toBe('10');
+ await userEvent.clear(input);await userEvent.type(input,'9.99');
+ await userEvent.click(screen.getByText('Reservar solicitud completa'));
+ expect((await screen.findByText(/No se envió/)).textContent).toContain('CAT-1 (NISSAN): La cantidad «9.99» trae decimales');
+ expect(mock.mock.calls.every(([, ,body])=>body===undefined)).toBe(true);
+});
+it('a request Odoo rejected as invalid_request says why and shows its internal code',async()=>{
+ const {prepareAttempt,recordRejection}=await import('./journal');
+ const a=prepareAttempt(localStorage,sellerScope,'requests',{purpose:'resupply',lines:Array.from({length:257},(_,i)=>({productId:i+1,quantity:i<2?9.99:3}))});
+ recordRejection(localStorage,sellerScope,a.id,'invalid_request');
+ mock.mockImplementation(async(_s,path)=>path==='workspace'?{...response(),enabled:true,capabilities:['supply.reserve','supply.read']}:{...response(),items:[],nextCursor:null});
+ render(<ReservationWorkspace scope={sellerScope}/>);
+ const box=(await screen.findByText('No se aplicó')).closest('section') as HTMLElement;
+ expect(box.textContent).toContain('Llevaba 257 productos y el máximo es 100 por solicitud.');
+ expect(box.textContent).toContain('2 productos llevaban cantidad con decimales');
+ expect(box.textContent).toContain('Código interno (para soporte): '+a.id);
 });

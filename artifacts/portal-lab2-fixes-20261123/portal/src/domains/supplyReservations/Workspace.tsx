@@ -8,6 +8,7 @@ import {ScopeFlight} from './scope-flight';
 import {VendorRequests,stateLabel} from './VendorRequests';
 import {WarehouseReservations} from './WarehouseReservations';
 import {WarehouseDetail} from './WarehouseDetail';
+import {sentBodyProblems} from './quickCapture';
 import styles from '../supply/Supply.module.css';
 import req from './Requests.module.css';
 export type Command=(action:string,payload:Record<string,unknown>)=>Promise<Reservation|null>;
@@ -96,7 +97,7 @@ export function ReservationWorkspace({scope,legacy,onAccessDenied,companyTabs,wa
   {!pending.conflictCode&&<button type="button" className={ok?req.submit:req.secondary} disabled={busy} onClick={()=>void recover().catch(e=>setError(String(e)))}>{pending.status==='pending'?'Reintentar mismo folio':'Continuar'}</button>}
   {(()=>{const r=pending.receipt as {folio?:unknown}|undefined;const folio=typeof r?.folio==='string'?r.folio:rows.find(x=>x.requestId===String(pending.body.requestId??''))?.folio;
    return ok&&folio?<p className={req.folioLabel}><strong>Folio {folio}</strong></p>:null;})()}
-  <details className={req.folio}><summary>Código interno</summary><code>{pending.id}</code></details></section>;})()}
+  <p className={req.folio}>Código interno (para soporte): <code>{pending.id}</code></p></section>;})()}
  {workspace?.enabled&&(scope.role==='seller'?<VendorRequests scope={scope} capabilities={workspace.capabilities} rows={rows} command={command} disabled={busy||!!pending} onDenied={()=>{setDenied(true);setRows([]);}}/>:
   warehouseDetail?warehouseDetail.request.fractions.filter(f=>f.linkId===warehouseDetail.linkId).map(f=>
    <WarehouseDetail key={f.linkId} scope={scope} request={warehouseDetail.request} fraction={f} capabilities={workspace.capabilities} command={command} disabled={busy||!!pending} onBack={warehouseDetail.onBack} onDenied={()=>setDenied(true)} onUpdated={warehouseDetail.onUpdated}/>):
@@ -109,7 +110,10 @@ export function ReservationWorkspace({scope,legacy,onAccessDenied,companyTabs,wa
 function retainedResult(attempt:Attempt){
  const receipt=attempt.receipt;if(!receipt||typeof receipt!=='object')return 'Resultado guardado; consulta la versión vigente.';
  const row=receipt as Record<string,unknown>;
- if(attempt.status==='rejected'&&typeof row.code==='string')return new ReservationRequestError(row.code,false).message+(attempt.action==='requests'?' Nada quedó reservado; corrige y vuelve a enviar.':'')+' ('+row.code+')';
+ if(attempt.status==='rejected'&&typeof row.code==='string'){
+  const why=attempt.action==='requests'&&row.code==='invalid_request'?sentBodyProblems(attempt.body):[];
+  return (why.length?'Odoo no la aceptó. '+why.join(' '):new ReservationRequestError(row.code,false).message)+(attempt.action==='requests'?' Nada quedó reservado; corrige y vuelve a enviar.':'')+' ('+row.code+')';
+ }
  const state=typeof row.state==='string'?(stateLabel[row.state]??row.state):'registrada';
  return attempt.action==='requests'?`Quedó ${state.toLowerCase()}. Almacén la prepara y confirma las cantidades finales.`:`Estado actual: ${state}.`;
 }

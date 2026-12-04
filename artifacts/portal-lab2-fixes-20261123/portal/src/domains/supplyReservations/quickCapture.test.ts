@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {claveOf,inBatches,mergeLines,normalizeKey,parseList,resolveLine} from './quickCapture';
+import {claveOf,inBatches,mergeLines,normalizeKey,parseList,resolveLine,sentBodyProblems,slipProblems,wholeQuantity} from './quickCapture';
 const p=(id:number,code:string,name:string)=>({id,code,name});
 const v736=p(1,'CAT-VAFRI-1-VAFRI-0073681','[CAT-VAFRI-1-VAFRI-0073681] 736V · NISSAN PLATINA');
 const g736=p(2,'CAT-VAFRI-2-TL-00736042','[CAT-VAFRI-2-TL-00736042] 736G · NISSAN PLATINA');
@@ -10,7 +10,7 @@ const grande=p(6,'CAT-VAFRI-382-FV-VC 47 GRAND','[CAT-VAFRI-382-FV-VC 47 GRAND] 
 describe('quick capture',()=>{
  it('reads the clave people know',()=>{expect(claveOf(v736)).toBe('736V');expect(claveOf(heremex)).toBe('HEREMEX-10-10');expect(claveOf(grande)).toBe('47 GRANDE');expect(normalizeKey(' 736-v.')).toBe('736V');});
  it('parses Excel columns, commas, spaces, brand hints and missing quantities',()=>{
-  expect(parseList('736V\t20\r\n1036S,10\n# comentario\n\n750P TL 12\n8048\n3-3P 2.5').map(l=>[l.clave,l.hint,l.quantity])).toEqual([['736V','',20],['1036S','',10],['750P','TL',12],['8048','',null],['3-3P','',2.5]]);
+  expect(parseList('736V\t20\r\n1036S,10\n# comentario\n\n750P TL 12\n8048\n3-3P 2.5\n736V\tTL\t4\n1188 20.00').map(l=>[l.clave,l.hint,l.quantity,!!l.error])).toEqual([['736V','',20,false],['1036S','',10,false],['750P','TL',12,false],['8048','',null,false],['3-3P','',null,true],['736V','TL',4,false],['1188','',20,false]]);
  });
  it('sums a clave pasted twice',()=>{expect(mergeLines(parseList('736V 5\n736v 7')).map(l=>l.quantity)).toEqual([12]);});
  it('adds only an exact clave without asking',()=>{
@@ -30,5 +30,43 @@ describe('quick capture',()=>{
  it('runs lookups a few at a time and keeps order',async()=>{
   let running=0,peak=0;const out=await inBatches([1,2,3,4,5,6,7,8,9],4,async n=>{running++;peak=Math.max(peak,running);await new Promise(r=>setTimeout(r,1));running--;return n*2;});
   expect(out).toEqual([2,4,6,8,10,12,14,16,18]);expect(peak).toBe(4);
+ });
+ it('production 03/12: Excel rows with description and price never become quantities',()=>{
+  const rows=parseList('8013595\t8013EP VFR\t10.98\n8013591\t8013EP VFC\t12\t9.99\n3905105\tVFR\t9.99\n736V\t20\t35.50\n736V 9.99\n736V 20 35\n736V 10,5\n736V\t0\n736V\t1500');
+  expect(rows.map(l=>l.quantity)).toEqual([null,null,null,null,null,null,null,null,null]);
+  expect(rows.map(l=>l.error)).toEqual([
+   'La cantidad «10.98» trae decimales; escribe piezas enteras.',
+   'Trae 4 columnas. Deja solo clave y cantidad (o clave, marca y cantidad).',
+   'La cantidad «9.99» trae decimales; escribe piezas enteras.',
+   'Trae dos números. Deja solo clave y cantidad (o clave, marca y cantidad).',
+   'La cantidad «9.99» trae decimales; escribe piezas enteras.',
+   'Trae varios números. Deja solo clave y cantidad (o clave, marca y cantidad).',
+   'La cantidad «10,5» trae decimales; escribe piezas enteras.',
+   'La cantidad debe ser de 1 pieza o más.',
+   'Máximo 1000 piezas por renglón (trae 1500).']);
+  // A row with an error is reported with its reason and is never looked up or added.
+  expect(resolveLine(rows[0],[v736])).toEqual({kind:'invalid',line:rows[0],reason:rows[0].error});
+ });
+ it('repeated rows with errors stay apart; a repeated clave over 1000 is an error',()=>{
+  expect(mergeLines(parseList('736V 9.5\n736V 9.5')).length).toBe(2);
+  const [m]=mergeLines(parseList('736V 600\n736V 600'));expect(m.quantity).toBeNull();expect(m.error).toContain('1200');
+ });
+ it('whole pieces only',()=>{
+  expect(wholeQuantity('12')).toEqual({quantity:12});expect(wholeQuantity('12.000')).toEqual({quantity:12});
+  expect(wholeQuantity('12.5')).toHaveProperty('error');expect(wholeQuantity('abc')).toHaveProperty('error');
+ });
+ it('names each product that would make Odoo answer invalid_request',()=>{
+  const items=[{product:v736,quantity:'9.99'},{product:g736,quantity:'10'},{product:fr750,quantity:''},{product:tl750,quantity:'1001'}];
+  expect(slipProblems(items)).toEqual([
+   'CAT-VAFRI-1-VAFRI-0073681 (NISSAN PLATINA): La cantidad «9.99» trae decimales; escribe piezas enteras.',
+   'CAT-VAFRI-5-FR-00750941 (ATLANTIC, COMBI): falta la cantidad.',
+   'CAT-VAFRI-433-TL-00750942 (ATLANTIC, COMBI): Máximo 1000 piezas por renglón (trae 1001).']);
+  const many=Array.from({length:257},(_,i)=>({product:p(100+i,'C'+i,'X'),quantity:'1'}));
+  expect(slipProblems(many)[0]).toBe('Tu solicitud tiene 257 productos y el máximo es 100 por envío. Quita 157 y mándalos en otra solicitud.');
+ });
+ it('explains a kept request that Odoo rejected',()=>{
+  const lines=Array.from({length:257},(_,i)=>({productId:i+1,quantity:i<3?9.99:4}));
+  expect(sentBodyProblems({requestId:'x',purpose:'resupply',lines})).toEqual(['Llevaba 257 productos y el máximo es 100 por solicitud.','3 productos llevaban cantidad con decimales; deben ser piezas enteras.']);
+  expect(sentBodyProblems({lines:[{productId:1,quantity:2}]})).toEqual([]);
  });
 });

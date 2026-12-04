@@ -5,6 +5,7 @@ import {reservationRequest} from './client';
 import type {Command} from './Workspace';
 import {ProductPicker} from './ProductPicker';
 import {BulkPaste,type BulkLine} from './BulkPaste';
+import {MAX_LINE_QUANTITY,MAX_REQUEST_LINES,slipProblems} from './quickCapture';
 import req from './Requests.module.css';
 import {Clave,FolioBar,Track,qty,when} from './Slip';
 export function VendorRequests({scope,capabilities,rows,command,disabled,onDenied}:{scope:ReservationScope;capabilities:string[];rows:Reservation[];command:Command;disabled:boolean;onDenied:()=>void}){
@@ -25,8 +26,11 @@ export function VendorRequests({scope,capabilities,rows,command,disabled,onDenie
    if(kind==='products'){const p=parseProducts(raw,scope);if(p.nextCursor!==null&&p.nextCursor<=after)throw Error('cursor');setProducts(old=>[...old,...p.items.filter(x=>!old.some(y=>y.id===x.id))]);setCursor(p.nextCursor);}else{const p=parseCustomers(raw,scope);if(p.nextCursor!==null&&p.nextCursor<=after)throw Error('cursor');setCustomers(old=>[...old,...p.items.filter(x=>!old.some(y=>y.id===x.id))]);setCustomerCursor(p.nextCursor);}
   }catch(e){if(g===generation.current&&cg===customerGeneration.current){if(e instanceof ReservationAccessError)onDenied();else setError('No se pudo cargar la siguiente página.');}}finally{paging.current=false;setPagingBusy(false);}
  }
- async function send(){setError('');const lines=Object.values(selected).map(({product,quantity})=>({productId:product.id,quantity:Number(quantity)}));
-  if(!lines.length||Object.values(selected).some(({product,quantity})=>!quantity||!Number.isFinite(Number(quantity))||Number(quantity)<=0||Math.abs(Number(quantity)/product.rounding-Math.round(Number(quantity)/product.rounding))>1e-6)){setError('Captura cantidades positivas en la unidad de cada producto.');return;}
+ async function send(){setError('');const rows=Object.values(selected).sort((a,b)=>b.seq-a.seq);
+  if(!rows.length){setError('Agrega al menos un producto.');return;}
+  const problems=slipProblems(rows);
+  if(problems.length){setError(`No se envió. Corrige ${problems.length===1?'esto':'estos renglones'}: ${problems.slice(0,8).join(' · ')}${problems.length>8?` · y ${problems.length-8} más.`:''}`);return;}
+  const lines=rows.map(({product,quantity})=>({productId:product.id,quantity:Number(quantity)}));
   if(purpose==='customer'&&(!customer||!customers.some(c=>c.id===Number(customer)))){setError('Selecciona un cliente autorizado para esta solicitud.');return;}
   if(purpose==='customer'&&mode==='parcel'&&!carrier){setError('Elige la paquetería: Paquete Express o Tres Guerras.');return;}
   await command('requests',{purpose,lines,...(purpose==='customer'?{customerId:Number(customer),fulfillment:mode,...(mode==='parcel'?{carrier}:{})}:{})});
@@ -37,7 +41,8 @@ export function VendorRequests({scope,capabilities,rows,command,disabled,onDenie
  const addMany=(lines:BulkLine[])=>setSelected(old=>{const next={...old};for(const {product,quantity} of lines){const prev=Number(next[product.id]?.quantity)||0;next[product.id]={product,quantity:String(Math.round((prev+quantity)*1000)/1000),seq:++seq.current};}return next;});
  const lookup=async(clave:string,signal:AbortSignal)=>parseProducts(await reservationRequest(live.current,'products?after=0&limit=100&q='+encodeURIComponent(clave),undefined,signal),live.current).items;
  const pieces=items.reduce((n,{quantity})=>n+(Number(quantity)||0),0);
- const step=(product:Product,quantity:string,dir:number)=>{const n=Number(quantity)||0;const next=Math.max(0,Math.round((n+dir*product.rounding)/product.rounding)*product.rounding);setSelected(old=>({...old,[product.id]:{product,quantity:next?String(next):'',seq:old[product.id]?.seq??++seq.current}}));};
+ // Pieces are whole: the unit's rounding is 0.01 in Odoo 19, so stepping by it turned 10 into 9.99 (production 03/12).
+ const step=(product:Product,quantity:string,dir:number)=>{const n=Math.round(Number(quantity)||0);const next=Math.min(MAX_LINE_QUANTITY,Math.max(0,n+dir));setSelected(old=>({...old,[product.id]:{product,quantity:next?String(next):'',seq:old[product.id]?.seq??++seq.current}}));};
  const choosePurpose=(value:string)=>{setPurpose(value);setCustomer('');setCustomerQuery('');};
  const finalFor=(r:Reservation,productId:number)=>{const rows=r.fractions.flatMap(f=>f.finalLines??[]).filter(l=>l.productId===productId);return rows.length?rows.reduce((n,l)=>n+l.quantity,0):null;};
  return <div className={req.stack}>
@@ -64,11 +69,11 @@ export function VendorRequests({scope,capabilities,rows,command,disabled,onDenie
   <h3 className={req.slipTitle}>Tu solicitud</h3>{items.length>0&&<p className={req.note}>Escribe la cantidad y oprime Enter para buscar la siguiente clave. La última pieza agregada queda arriba.</p>}
   {!items.length?<p className={req.empty}>Busca un producto por nombre o clave y agrégalo aquí.</p>:<ul className={req.slipLines}>{items.map(({product,quantity})=><li key={product.id} className={req.slipLine}>
    <div className={req.product}><Clave name={product.name} code={product.code}/><span className={req.uom}>{product.uom}</span></div>
-   <div className={req.stepper}><button type="button" aria-label={`Menos ${product.name}`} onClick={()=>step(product,quantity,-1)}>−</button><input ref={node=>{if(node)quantityInputs.current.set(product.id,node);else quantityInputs.current.delete(product.id);}} aria-label={`Cantidad de ${product.name}`} type="number" inputMode="decimal" placeholder="0" min={product.rounding} step={product.rounding} value={quantity} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();backToSearch();}}} onChange={e=>setSelected(old=>({...old,[product.id]:{product,quantity:e.target.value,seq:old[product.id]?.seq??++seq.current}}))}/><button type="button" aria-label={`Más ${product.name}`} onClick={()=>step(product,quantity,1)}>+</button></div>
+   <div className={req.stepper}><button type="button" aria-label={`Menos ${product.name}`} onClick={()=>step(product,quantity,-1)}>−</button><input ref={node=>{if(node)quantityInputs.current.set(product.id,node);else quantityInputs.current.delete(product.id);}} aria-label={`Cantidad de ${product.name}`} type="number" inputMode="numeric" placeholder="0" min={1} max={MAX_LINE_QUANTITY} step={1} value={quantity} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();backToSearch();}}} onChange={e=>setSelected(old=>({...old,[product.id]:{product,quantity:e.target.value,seq:old[product.id]?.seq??++seq.current}}))}/><button type="button" aria-label={`Más ${product.name}`} onClick={()=>step(product,quantity,1)}>+</button></div>
    <button type="button" className={req.remove} aria-label={`Quitar ${product.name}`} onClick={()=>setSelected(old=>{const next={...old};delete next[product.id];return next;})}>Quitar</button>
   </li>)}</ul>}
  </div>
- <div className={req.submitBar}>{items.length>0&&<p className={req.total}><strong>{items.length} {items.length===1?'producto':'productos'}</strong><span>{qty(pieces)} en total</span></p>}<button type="button" className={req.submit} onClick={()=>void send()}>Reservar solicitud completa</button></div>
+ <div className={req.submitBar}>{items.length>0&&<p className={req.total}><strong>{items.length} {items.length===1?'producto':'productos'}</strong><span>{qty(pieces)} en total</span></p>}{items.length>MAX_REQUEST_LINES&&<p role="status" className={req.error}>Máximo {MAX_REQUEST_LINES} productos por solicitud: quita {items.length-MAX_REQUEST_LINES} y mándalos en otra.</p>}<button type="button" className={req.submit} onClick={()=>void send()}>Reservar solicitud completa</button></div>
  </fieldset>{error&&<p role="alert" className={req.error}>{error}</p>}</section>
  <section aria-labelledby="mis-solicitudes"><h2 id="mis-solicitudes" className={req.sectionTitle}>Mis solicitudes</h2>{!rows.length?<p className={req.empty}>Aún no hay solicitudes en este recorrido. La primera que envíes aparecerá aquí con su avance.</p>:<ul className={req.requests}>{rows.map(r=>{const done=r.state==='completed';return <li key={r.requestId} className={req.request} data-state={r.state}>
   <div className={req.requestTop}><h3>{r.purpose==='resupply'?'Resurtido de camioneta':`Para ${r.customerName}`}</h3><p>{when(r.createdAt)}{r.purpose==='customer'?(r.fulfillment==='parcel'?`, por ${r.carrier?CARRIERS[r.carrier]:'paquetería'}`:', en tu camioneta'):''}</p></div>
