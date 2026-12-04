@@ -31,6 +31,19 @@ export function describeQuantityDetail(detail:unknown):string|null{
   case 'quantity_invalid':{const min=num(d.min)??1,max=num(d.max);
    return `${who}: la cantidad${num(d.quantity)!==null?` ${d.quantity}`:''} no es válida; ${max!==null?`debe ser de ${min} a ${max} piezas`:`deben ser al menos ${min} ${min===1?'pieza':'piezas'}`}.`;}
   case 'duplicate_product':return `${who}: viene dos veces en la solicitud.`;
+  case 'stock_insufficient':{const lines=shortageLines(d);if(!lines.length)return null;
+   const shown=lines.slice(0,6).map(l=>`${l.productCode||'Producto '+l.productId} (pediste ${l.requested}, hay ${l.available})`).join('; ');
+   return `No alcanza la existencia en ${lines.length} ${lines.length===1?'producto':'productos'}: ${shown}${lines.length>6?` y ${lines.length-6} más`:''}.`;}
   default:return null;
  }
+}
+
+export type ShortLine={productId:number;productCode:string;requested:number;available:number};
+/** The products Odoo said do not fit (stock_insufficient «detail», 19.0.2.6.1+). */
+export function shortageLines(detail:unknown):ShortLine[]{
+ if(!detail||typeof detail!=='object')return [];
+ const d=detail as Record<string,unknown>;if(d.reason!=='stock_insufficient'||!Array.isArray(d.lines))return [];
+ return d.lines.flatMap(x=>{const l=x as Record<string,unknown>;
+  return typeof l.productId==='number'&&typeof l.requested==='number'&&typeof l.available==='number'
+   ?[{productId:l.productId,productCode:typeof l.productCode==='string'?l.productCode:'',requested:l.requested,available:Math.max(0,l.available)}]:[];});
 }

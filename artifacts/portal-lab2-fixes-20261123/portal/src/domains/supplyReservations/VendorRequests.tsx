@@ -6,9 +6,10 @@ import type {Command} from './Workspace';
 import {ProductPicker} from './ProductPicker';
 import {BulkPaste,type BulkLine} from './BulkPaste';
 import {MAX_LINE_QUANTITY,MAX_REQUEST_LINES,slipProblems} from './quickCapture';
+import type {ShortLine} from '@/lib/pieces';
 import req from './Requests.module.css';
 import {Clave,FolioBar,Track,qty,when} from './Slip';
-export function VendorRequests({scope,capabilities,rows,command,disabled,onDenied}:{scope:ReservationScope;capabilities:string[];rows:Reservation[];command:Command;disabled:boolean;onDenied:()=>void}){
+export function VendorRequests({scope,capabilities,rows,command,disabled,onDenied,shortage=null,onShortageApplied}:{scope:ReservationScope;capabilities:string[];rows:Reservation[];command:Command;disabled:boolean;onDenied:()=>void;shortage?:ShortLine[]|null;onShortageApplied?:()=>void}){
  const [purpose,setPurpose]=useState('resupply'),[customer,setCustomer]=useState(''),[mode,setMode]=useState('truck'),[carrier,setCarrier]=useState<Carrier|''>(''),[query,setQuery]=useState(''),[customerQuery,setCustomerQuery]=useState('');
  const [products,setProducts]=useState<Product[]>([]),[customers,setCustomers]=useState<Customer[]>([]),[selected,setSelected]=useState<Record<number,{product:Product;quantity:string;seq:number}>>({}),[error,setError]=useState(''),[loading,setLoading]=useState(false),[cursor,setCursor]=useState<number|null>(null),[customerCursor,setCustomerCursor]=useState<number|null>(null);
  // The sliding session renews scope.expiresAt on every session check (owner 2026-11-28: «se sigue refrescando»):
@@ -38,6 +39,14 @@ export function VendorRequests({scope,capabilities,rows,command,disabled,onDenie
  // Newest line first, right under the search: no scrolling down and back up between claves (owner 2026-12-02).
  const items=Object.values(selected).sort((a,b)=>b.seq-a.seq);
  const backToSearch=()=>{if(query!==''){generation.current++;setLoading(true);setQuery('');}searchInput.current?.focus();};
+ // «Ajustar a lo disponible» (production 04/12): each short line goes down to what Odoo said is free; none left → removed.
+ const [adjusted,setAdjusted]=useState('');
+ useEffect(()=>{if(!shortage)return;let lowered=0,removed=0;const next={...selected};
+  for(const l of shortage){const line=next[l.productId];if(!line)continue;const n=Math.floor(l.available);
+   if(n>=1){next[l.productId]={...line,quantity:String(n)};lowered++;}else{delete next[l.productId];removed++;}}
+  setSelected(next);
+  setAdjusted(`Ajustamos ${lowered} ${lowered===1?'producto':'productos'} a lo disponible${removed?` y quitamos ${removed} sin existencia`:''}. Revisa y vuelve a enviar.`);
+  onShortageApplied?.();},[shortage,selected,onShortageApplied]);
  const addMany=(lines:BulkLine[])=>setSelected(old=>{const next={...old};for(const {product,quantity} of lines){const prev=Number(next[product.id]?.quantity)||0;next[product.id]={product,quantity:String(Math.round((prev+quantity)*1000)/1000),seq:++seq.current};}return next;});
  const lookup=async(clave:string,signal:AbortSignal)=>parseProducts(await reservationRequest(live.current,'products?after=0&limit=100&q='+encodeURIComponent(clave),undefined,signal),live.current).items;
  const pieces=items.reduce((n,{quantity})=>n+(Number(quantity)||0),0);
@@ -74,7 +83,7 @@ export function VendorRequests({scope,capabilities,rows,command,disabled,onDenie
   </li>)}</ul>}
  </div>
  <div className={req.submitBar}>{items.length>0&&<p className={req.total}><strong>{items.length} {items.length===1?'producto':'productos'}</strong><span>{qty(pieces)} en total</span></p>}{items.length>MAX_REQUEST_LINES&&<p role="status" className={req.error}>Máximo {MAX_REQUEST_LINES} productos por solicitud: quita {items.length-MAX_REQUEST_LINES} y mándalos en otra.</p>}<button type="button" className={req.submit} onClick={()=>void send()}>Reservar solicitud completa</button></div>
- </fieldset>{error&&<p role="alert" className={req.error}>{error}</p>}</section>
+ </fieldset>{adjusted&&<p role="status" className={req.note}>{adjusted}</p>}{error&&<p role="alert" className={req.error}>{error}</p>}</section>
  <section aria-labelledby="mis-solicitudes"><h2 id="mis-solicitudes" className={req.sectionTitle}>Mis solicitudes</h2>{!rows.length?<p className={req.empty}>Aún no hay solicitudes en este recorrido. La primera que envíes aparecerá aquí con su avance.</p>:<ul className={req.requests}>{rows.map(r=>{const done=r.state==='completed';return <li key={r.requestId} className={req.request} data-state={r.state}>
   <div className={req.requestTop}><h3>{r.purpose==='resupply'?'Resurtido de camioneta':`Para ${r.customerName}`}</h3><p>{when(r.createdAt)}{r.purpose==='customer'?(r.fulfillment==='parcel'?`, por ${r.carrier?CARRIERS[r.carrier]:'paquetería'}`:', en tu camioneta'):''}</p></div>
   <Track state={r.state}/>

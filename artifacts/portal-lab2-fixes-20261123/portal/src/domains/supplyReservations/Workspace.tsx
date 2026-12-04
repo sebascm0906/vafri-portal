@@ -9,12 +9,14 @@ import {VendorRequests,stateLabel} from './VendorRequests';
 import {WarehouseReservations} from './WarehouseReservations';
 import {WarehouseDetail} from './WarehouseDetail';
 import {describeRejection,sentBodyProblems} from './quickCapture';
+import {shortageLines,type ShortLine} from '@/lib/pieces';
 import styles from '../supply/Supply.module.css';
 import req from './Requests.module.css';
 export type Command=(action:string,payload:Record<string,unknown>)=>Promise<Reservation|null>;
 export type OpenWarehouseRequest={request:Reservation;linkId:number};
 type WarehouseDetailView=OpenWarehouseRequest & {onBack:()=>void;onUpdated:(r:Reservation)=>void};
 export function ReservationWorkspace({scope,legacy,onAccessDenied,companyTabs,warehouseDetail}:{scope:ReservationScope;legacy?:ReactNode;onAccessDenied?:()=>void;companyTabs?:ReactNode;warehouseDetail?:WarehouseDetailView}){
+ const [shortage,setShortage]=useState<ShortLine[]|null>(null);
  const [workspace,setWorkspace]=useState<Workspace|null>(null),[rows,setRows]=useState<Reservation[]>([]),[cursor,setCursor]=useState<number|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(true),[denied,setDenied]=useState(false),[pending,setPending]=useState<Attempt|null>(null),[reload,setReload]=useState(0),[deskReload,setDeskReload]=useState(0);
  // Almacén lists refresh on their own counter: reloading the workspace would unmount the open request.
  const refresh=()=>scope.role==='warehouse'?setDeskReload(n=>n+1):setReload(n=>n+1);
@@ -94,11 +96,13 @@ export function ReservationWorkspace({scope,legacy,onAccessDenied,companyTabs,wa
   {pending.conflictCode?<p>El folio corresponde a otra operación o versión. Conservamos el intento original. Revisa el folio anterior con Almacén antes de continuar; no se creará ni reenviará otra solicitud automáticamente. ({pending.conflictCode})</p>
    :pending.status==='pending'?<p>{busy?'Enviando a Odoo…':'No sabemos si llegó. Reintenta: se usa el mismo folio y las mismas cantidades, así no se duplica.'}</p>
    :<p>{retainedResult(pending)}</p>}
+  {(()=>{const lines=pending.status==='rejected'&&pending.action==='requests'?shortageLines((pending.receipt as {detail?:unknown}|undefined)?.detail):[];
+   return lines.length?<button type="button" className={req.submit} disabled={busy} onClick={()=>{setShortage(lines);void recover().catch(e=>setError(String(e)));}}>Ajustar a lo disponible</button>:null;})()}
   {!pending.conflictCode&&<button type="button" className={ok?req.submit:req.secondary} disabled={busy} onClick={()=>void recover().catch(e=>setError(String(e)))}>{pending.status==='pending'?'Reintentar mismo folio':'Continuar'}</button>}
   {(()=>{const r=pending.receipt as {folio?:unknown}|undefined;const folio=typeof r?.folio==='string'?r.folio:rows.find(x=>x.requestId===String(pending.body.requestId??''))?.folio;
    return ok&&folio?<p className={req.folioLabel}><strong>Folio {folio}</strong></p>:null;})()}
   <p className={req.folio}>Código interno (para soporte): <code>{pending.id}</code></p></section>;})()}
- {workspace?.enabled&&(scope.role==='seller'?<VendorRequests scope={scope} capabilities={workspace.capabilities} rows={rows} command={command} disabled={busy||!!pending} onDenied={()=>{setDenied(true);setRows([]);}}/>:
+ {workspace?.enabled&&(scope.role==='seller'?<VendorRequests scope={scope} capabilities={workspace.capabilities} rows={rows} command={command} shortage={shortage} onShortageApplied={()=>setShortage(null)} disabled={busy||!!pending} onDenied={()=>{setDenied(true);setRows([]);}}/>:
   warehouseDetail?warehouseDetail.request.fractions.filter(f=>f.linkId===warehouseDetail.linkId).map(f=>
    <WarehouseDetail key={f.linkId} scope={scope} request={warehouseDetail.request} fraction={f} capabilities={workspace.capabilities} command={command} disabled={busy||!!pending} onBack={warehouseDetail.onBack} onDenied={()=>setDenied(true)} onUpdated={warehouseDetail.onUpdated}/>):
   <WarehouseReservations scope={scope} capabilities={workspace.capabilities} reloadKey={deskReload} command={command} disabled={busy||!!pending} onDenied={()=>{setDenied(true);setRows([]);}}/>)}

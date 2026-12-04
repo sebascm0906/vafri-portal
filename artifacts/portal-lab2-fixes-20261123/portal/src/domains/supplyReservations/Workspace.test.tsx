@@ -194,3 +194,24 @@ it('a rejection with Odoo «detail» names the product, also after reload',async
  const box=(await screen.findByText('No se aplicó')).closest('section') as HTMLElement;
  expect(box.textContent).toContain('VAFRI-8013595 (8013EP · FORD): la cantidad 9.99 trae decimales');
 });
+it('stock_insufficient names the products and «Ajustar a lo disponible» lowers the slip (production 04/12)',async()=>{
+ const {ReservationRequestError}=await vi.importActual<typeof import('./client')>('./client');
+ const catalog=[{id:81,name:'[CAT-1] 736V · NISSAN',code:'CAT-1',uom:'Units',rounding:0.01,companyId:1},{id:82,name:'[CAT-2] 750P · COMBI',code:'CAT-2',uom:'Units',rounding:0.01,companyId:1},{id:83,name:'[CAT-3] 1188 · TSURU',code:'CAT-3',uom:'Units',rounding:0.01,companyId:1}];
+ const detail={reason:'stock_insufficient',lines:[{productId:81,productCode:'CAT-1',productName:'736V',requested:20,available:8},{productId:83,productCode:'CAT-3',productName:'1188',requested:4,available:0}]};
+ mock.mockImplementation(async(_s,path,body)=>{if(path==='workspace')return {...response(),enabled:true,capabilities:['supply.reserve','supply.read']};
+  if(body)throw new ReservationRequestError('stock_insufficient',false,detail);
+  const q=decodeURIComponent(/q=([^&]*)/.exec(path)?.[1]??'').toUpperCase();return {...response(),items:path.startsWith('products')?catalog.filter(c=>c.name.toUpperCase().includes(q)):[],nextCursor:null};});
+ render(<ReservationWorkspace scope={sellerScope}/>);await screen.findByText('Reservar solicitud completa');
+ await userEvent.click(screen.getByText('Pegar o subir una lista de claves'));
+ const box=screen.getByLabelText('Lista de claves y cantidades');await userEvent.click(box);await userEvent.paste('736V 20\n750P 5\n1188 4');
+ await userEvent.click(screen.getByText('Buscar y agregar'));await screen.findByText(/Agregamos 3 claves/);
+ await userEvent.click(screen.getByText('Reservar solicitud completa'));
+ const notice=(await screen.findByText('No se aplicó')).closest('section') as HTMLElement;
+ expect(notice.textContent).toContain('No alcanza la existencia en 2 productos: CAT-1 (pediste 20, hay 8); CAT-3 (pediste 4, hay 0)');
+ await userEvent.click(screen.getByRole('button',{name:'Ajustar a lo disponible'}));
+ await screen.findByText('Ajustamos 1 producto a lo disponible y quitamos 1 sin existencia. Revisa y vuelve a enviar.');
+ expect((screen.getByLabelText('Cantidad de [CAT-1] 736V · NISSAN') as HTMLInputElement).value).toBe('8');
+ expect((screen.getByLabelText('Cantidad de [CAT-2] 750P · COMBI') as HTMLInputElement).value).toBe('5');
+ expect(screen.queryByLabelText('Cantidad de [CAT-3] 1188 · TSURU')).toBeNull();
+ expect(screen.queryByText('No se aplicó')).toBeNull();
+});
