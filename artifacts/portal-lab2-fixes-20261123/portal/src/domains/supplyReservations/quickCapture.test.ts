@@ -32,7 +32,7 @@ describe('quick capture',()=>{
   expect(out).toEqual([2,4,6,8,10,12,14,16,18]);expect(peak).toBe(4);
  });
  it('production 03/12: Excel rows with description and price never become quantities',()=>{
-  const rows=parseList('8013595\t8013EP VFR\t10.98\n8013591\t8013EP VFC\t12\t9.99\n3905105\tVFR\t9.99\n736V\t20\t35.50\n736V 9.99\n736V 20 35\n736V 10,5\n736V\t0\n736V\t1500');
+  const rows=parseList('8013595\t8013EP VFR\t10.98\n8013591\t8013EP VFC\t12\t9.99\n3905105\tVFR\t9.99\n736V\t20\t35.50\n736V 9.99\n736V 20 35\n736V 10,5\n736V\t0\n736V\t150000');
   expect(rows.map(l=>l.quantity)).toEqual([null,null,null,null,null,null,null,null,null]);
   expect(rows.map(l=>l.error)).toEqual([
    'La cantidad «10.98» trae decimales; escribe piezas enteras.',
@@ -43,24 +43,25 @@ describe('quick capture',()=>{
    'Trae varios números. Deja solo clave y cantidad (o clave, marca y cantidad).',
    'La cantidad «10,5» trae decimales; escribe piezas enteras.',
    'La cantidad debe ser de 1 pieza o más.',
-   'Máximo 1000 piezas por renglón (trae 1500).']);
+   'Máximo 100,000 piezas por renglón (trae 150,000).']);
   // A row with an error is reported with its reason and is never looked up or added.
   expect(resolveLine(rows[0],[v736])).toEqual({kind:'invalid',line:rows[0],reason:rows[0].error});
  });
- it('repeated rows with errors stay apart; a repeated clave over 1000 is an error',()=>{
+ it('repeated rows with errors stay apart; a repeated clave over 100,000 is an error',()=>{
   expect(mergeLines(parseList('736V 9.5\n736V 9.5')).length).toBe(2);
-  const [m]=mergeLines(parseList('736V 600\n736V 600'));expect(m.quantity).toBeNull();expect(m.error).toContain('1200');
+  const [m]=mergeLines(parseList('736V 60000\n736V 60000'));expect(m.quantity).toBeNull();expect(m.error).toContain('120,000');
+  expect(mergeLines(parseList('INDUX-3-3 600\nINDUX-3-3 600'))[0].quantity).toBe(1200);
  });
  it('whole pieces only',()=>{
   expect(wholeQuantity('12')).toEqual({quantity:12});expect(wholeQuantity('12.000')).toEqual({quantity:12});
   expect(wholeQuantity('12.5')).toHaveProperty('error');expect(wholeQuantity('abc')).toHaveProperty('error');
  });
  it('names each product that would make Odoo answer invalid_request',()=>{
-  const items=[{product:v736,quantity:'9.99'},{product:g736,quantity:'10'},{product:fr750,quantity:''},{product:tl750,quantity:'1001'}];
+  const items=[{product:v736,quantity:'9.99'},{product:g736,quantity:'10'},{product:fr750,quantity:''},{product:tl750,quantity:'100001'}];
   expect(slipProblems(items)).toEqual([
    'CAT-VAFRI-1-VAFRI-0073681 (NISSAN PLATINA): La cantidad «9.99» trae decimales; escribe piezas enteras.',
    'CAT-VAFRI-5-FR-00750941 (ATLANTIC, COMBI): falta la cantidad.',
-   'CAT-VAFRI-433-TL-00750942 (ATLANTIC, COMBI): Máximo 1000 piezas por renglón (trae 1001).']);
+   'CAT-VAFRI-433-TL-00750942 (ATLANTIC, COMBI): Máximo 100,000 piezas por renglón (trae 100,001).']);
   expect(slipProblems(Array.from({length:300},(_,i)=>({product:p(100+i,'C'+i,'X'),quantity:'1'})))).toEqual([]);
   const many=Array.from({length:301},(_,i)=>({product:p(100+i,'C'+i,'X'),quantity:'1'}));
   expect(slipProblems(many)[0]).toBe('Tu solicitud tiene 301 productos y el máximo es 300 por envío. Quita 1 y mándalos en otra solicitud.');
@@ -73,7 +74,13 @@ describe('quick capture',()=>{
  it('says the product and quantity Odoo named in «detail»',()=>{
   expect(describeRejection({reason:'quantity_not_whole',productId:7,quantity:9.99,productCode:'VAFRI-8013595',productName:'8013EP · FORD'})).toBe('VAFRI-8013595 (8013EP · FORD): la cantidad 9.99 trae decimales; deben ser piezas enteras.');
   expect(describeRejection({reason:'too_many_lines',lines:301,max:300})).toBe('Llevaba 301 productos y el máximo es 300 por solicitud.');
-  expect(describeRejection({reason:'quantity_invalid',productId:4,quantity:1001,max:1000})).toBe('El producto 4: la cantidad 1001 no es válida; debe ser de 1 a 1000 piezas.');
+  expect(describeRejection({reason:'quantity_invalid',productId:4,quantity:100001,max:100000})).toBe('El producto 4: la cantidad 100,001 no es válida; debe ser de 1 a 100,000 piezas.');
   expect(describeRejection({reason:'otro'})).toBeNull();expect(describeRejection(undefined)).toBeNull();
+ });
+ it('rivets by the thousands, as Nestor pasted them on 05/12 (Excel «6,000» is six thousand)',()=>{
+  const rows=parseList('INDUX-3-3\t6000\nINDUX-4-4\t4,000\nINDUX-7-7 3000\nINDUX-21MA\t2,500\nCAT-MEF-469-INDUX-SA167433\t1,200\n736V\t1,250,000\n736V\t6.000');
+  expect(rows.map(l=>[l.clave,l.quantity])).toEqual([['INDUX-3-3',6000],['INDUX-4-4',4000],['INDUX-7-7',3000],['INDUX-21MA',2500],['CAT-MEF-469-INDUX-SA167433',1200],['736V',null],['736V',6]]);
+  expect(rows[5].error).toBe('Máximo 100,000 piezas por renglón (trae 1,250,000).');
+  expect(wholeQuantity('6,000')).toEqual({quantity:6000});expect(wholeQuantity('6,5')).toHaveProperty('error');
  });
 });

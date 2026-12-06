@@ -18,6 +18,8 @@ export function piecesProblem(value:string,min=1):string|null{
  return null;
 }
 
+const fmt=(n:number)=>n.toLocaleString('es-MX',{maximumFractionDigits:3});
+
 /** Odoo names what failed in «detail»: the product and quantity, or a limit. */
 export function describeQuantityDetail(detail:unknown):string|null{
  if(!detail||typeof detail!=='object')return null;
@@ -29,10 +31,10 @@ export function describeQuantityDetail(detail:unknown):string|null{
   case 'too_many_lines':return num(d.lines)!==null&&num(d.max)!==null?`Llevaba ${d.lines} productos y el máximo es ${d.max} por solicitud.`:null;
   case 'quantity_not_whole':return num(d.quantity)!==null?`${who}: la cantidad ${d.quantity} trae decimales; deben ser piezas enteras.`:null;
   case 'quantity_invalid':{const min=num(d.min)??1,max=num(d.max);
-   return `${who}: la cantidad${num(d.quantity)!==null?` ${d.quantity}`:''} no es válida; ${max!==null?`debe ser de ${min} a ${max} piezas`:`deben ser al menos ${min} ${min===1?'pieza':'piezas'}`}.`;}
+   return `${who}: la cantidad${num(d.quantity)!==null?` ${fmt(d.quantity as number)}`:''} no es válida; ${max!==null?`debe ser de ${min} a ${fmt(max)} piezas`:`deben ser al menos ${min} ${min===1?'pieza':'piezas'}`}.`;}
   case 'duplicate_product':return `${who}: viene dos veces en la solicitud.`;
   case 'stock_insufficient':{const lines=shortageLines(d);if(!lines.length)return null;
-   const shown=lines.slice(0,6).map(l=>`${l.productCode||'Producto '+l.productId} (pediste ${l.requested}, hay ${l.available})`).join('; ');
+   const shown=lines.slice(0,6).map(l=>`${l.productCode||'Producto '+l.productId} (pediste ${fmt(l.requested)}, hay ${fmt(l.available)})`).join('; ');
    return `No alcanza la existencia en ${lines.length} ${lines.length===1?'producto':'productos'}: ${shown}${lines.length>6?` y ${lines.length-6} más`:''}.`;}
   default:return null;
  }

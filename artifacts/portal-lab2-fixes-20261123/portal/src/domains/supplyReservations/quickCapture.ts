@@ -27,19 +27,23 @@ export function restOf(product:PickProduct){
  return name.replace(/^\s*[^·]+?\s+·\s+/,'').trim()||name;
 }
 
-/** Odoo accepts at most 300 products per request (owner 2026-12-04, was 100) and 1,000 whole pieces per product. */
-export const MAX_REQUEST_LINES=300,MAX_LINE_QUANTITY=1000;
+/** Odoo accepts at most 300 products per request (owner 2026-12-04, was 100) and 100,000 whole pieces per product
+ * (owner 2026-12-05, was 1,000: rivets are ordered by the thousands). Free stock is checked when reserving. */
+export const MAX_REQUEST_LINES=300,MAX_LINE_QUANTITY=100000;
+const pieces=(n:number)=>n.toLocaleString('es-MX');
 const NUMBER=/^\d+(?:[.,]\d+)?$/;
 
 /** Pieces are whole: «20» and «20.00» (Excel format) are 20; «10.98» or «0» are errors, never quantities. */
 export function wholeQuantity(text:string):{quantity:number}|{error:string}{
  const value=text.trim();
+ // «6,000» from Excel is six thousand, not six: a comma before groups of three digits separates thousands.
+ if(/^\d{1,3}(,\d{3})+$/.test(value))return wholeQuantity(value.replace(/,/g,''));
  if(!NUMBER.test(value))return {error:`La cantidad «${value}» no es un número.`};
  const [int,dec='']=value.split(/[.,]/);
  if(/[^0]/.test(dec))return {error:`La cantidad «${value}» trae decimales; escribe piezas enteras.`};
  const quantity=Number(int);
  if(quantity<1)return {error:'La cantidad debe ser de 1 pieza o más.'};
- if(quantity>MAX_LINE_QUANTITY)return {error:`Máximo ${MAX_LINE_QUANTITY} piezas por renglón (trae ${quantity}).`};
+ if(quantity>MAX_LINE_QUANTITY)return {error:`Máximo ${pieces(MAX_LINE_QUANTITY)} piezas por renglón (trae ${pieces(quantity)}).`};
  return {quantity};
 }
 
@@ -82,7 +86,7 @@ export function mergeLines(lines:ListLine[]):ListLine[]{
   const k=normalizeKey(l.clave)+'|'+normalizeKey(l.hint);const prev=out.get(k);
   if(!prev){out.set(k,l);continue;}
   const quantity=(prev.quantity??0)+l.quantity;
-  out.set(k,{...prev,quantity,raw:prev.raw+' + '+l.raw,...(quantity>MAX_LINE_QUANTITY?{quantity:null,error:`Repetida: suma ${quantity} piezas y el máximo es ${MAX_LINE_QUANTITY} por renglón.`}:{})});
+  out.set(k,{...prev,quantity,raw:prev.raw+' + '+l.raw,...(quantity>MAX_LINE_QUANTITY?{quantity:null,error:`Repetida: suma ${pieces(quantity)} piezas y el máximo es ${pieces(MAX_LINE_QUANTITY)} por renglón.`}:{})});
  }
  return [...out.values()];
 }
@@ -114,7 +118,7 @@ export function sentBodyProblems(body:Record<string,unknown>):string[]{
  const notWhole=lines.filter(l=>typeof l.quantity!=='number'||!Number.isInteger(l.quantity)).length;
  if(notWhole)problems.push(`${notWhole} ${notWhole===1?'producto llevaba':'productos llevaban'} cantidad con decimales; deben ser piezas enteras.`);
  const tooMany=lines.filter(l=>typeof l.quantity==='number'&&l.quantity>MAX_LINE_QUANTITY).length;
- if(tooMany)problems.push(`${tooMany} ${tooMany===1?'producto pasaba':'productos pasaban'} de ${MAX_LINE_QUANTITY} piezas.`);
+ if(tooMany)problems.push(`${tooMany} ${tooMany===1?'producto pasaba':'productos pasaban'} de ${pieces(MAX_LINE_QUANTITY)} piezas.`);
  return problems;
 }
 
