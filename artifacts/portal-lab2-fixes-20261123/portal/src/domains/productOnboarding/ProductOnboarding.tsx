@@ -6,6 +6,7 @@ import {PortalWorkspaceContext} from '@/auth/portal-workspace-context';
 import {EMPTY,MESSAGES,companyForBrand,localDateTime,localErrors,money,productPayload,proposeMinimum,tiers,validCheck,validOptions,validSubmit,
  type Check,type FieldError,type Form,type Options,type Submit} from './contract';
 import s from './ProductOnboarding.module.css';
+import {unitLabel} from '@/lib/pieces';
 
 /**
  * «Alta de productos» for Gerencia and Subgerencia (owner 2026-12-03). One product ready to operate: it appears in
@@ -252,12 +253,12 @@ function ScopedOnboarding({scope}:{scope:PortalScope}){
      ?`(origen: ${plan.minimumProposal.label})`:`(editado a mano; propuesto ${money(plan.minimumProposal.value)}, ${plan.minimumProposal.label})`}</small></dd></div>
     <div><dt>Listas</dt><dd>{plan.lists.map(l=>`${l.listName}`).join(' · ')}</dd></div>
     <div><dt>Impuestos</dt><dd>{plan.taxes.map(t=>`${t.name} (${t.companyName})`).join(' · ')}</dd></div>
-    <div><dt>Existencia inicial</dt><dd>{plan.initialQuantity} {plan.uom}</dd></div>
+    <div><dt>Existencia inicial</dt><dd>{plan.initialQuantity} {unitLabel(plan.uom)}</dd></div>
     <div><dt>Peso</dt><dd>{plan.weightKg?`${plan.weightKg} kg`:'Sin capturar'}</dd></div>
     {(plan.type||plan.subtype)&&<div><dt>Tipo · subtipo</dt><dd>{[plan.type,plan.subtype].filter(Boolean).join(' · ')}</dd></div>}
     {plan.barcode&&<div><dt>Código de barras</dt><dd>{plan.barcode}</dd></div>}
     {plan.aliases.length>0&&<div><dt>Claves equivalentes</dt><dd>{plan.aliases.join(', ')}</dd></div>}
-    <div><dt>Copia unidad, categoría y clave SAT de</dt><dd>{plan.reference.name} <small>({plan.reference.category||'sin categoría'} · {plan.reference.uom})</small></dd></div>
+    <div><dt>Copia unidad, categoría y clave SAT de</dt><dd>{plan.reference.name} <small>({plan.reference.category||'sin categoría'} · {unitLabel(plan.reference.uom)})</small></dd></div>
    </dl>
    {plan.warnings.length>0&&<ul className={s.warnings}>{plan.warnings.map(w=><li key={w}>{w}</li>)}</ul>}
    {plan.similar.length>0&&<details className={s.similar}><summary>Productos con la misma clave ({plan.similar.length})</summary>

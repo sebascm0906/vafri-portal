@@ -5,6 +5,7 @@ import {MESSAGES,errorMessage,localDate,params,quantity,money,validMovements,typ
 import type {PortalScope} from '@/auth/portal-api';
 import {RecordForm} from './RecordForm';
 import s from './WarehouseMovements.module.css';
+import {unitLabel} from '@/lib/pieces';
 
 /**
  * «Entradas y salidas de almacén» for Gerencia and Subgerencia: read-only. One company per call
@@ -112,10 +113,10 @@ function ScopedMovements({scope}:{scope:PortalScope}){
     <div className={`${s.tableWrap} ${s.desktop}`} tabIndex={0} role="region" aria-label="Movimientos"><table><caption>Movimientos · {data.companyName}</caption>
      <thead><tr><th scope="col">Fecha</th><th scope="col">Tipo</th><th scope="col">Producto</th><th scope="col">Cantidad</th><th scope="col">Costo unitario</th><th scope="col">Valor</th><th scope="col">Origen → destino</th><th scope="col">Detalle</th></tr></thead>
      <tbody>{rows.map(r=><tr key={r.id}><td>{localDate(r.date)}</td><td><b className={s[r.direction]}>{SENSE[r.direction]}</b><span>{r.typeLabel}</span></td>
-      <td>{r.name}</td><td className={s.num}>{quantity(r.quantity)} <span>{r.uom}</span></td><td className={s.num}>{money(r.unitCost,data.currency)}</td><td className={s.num}>{money(r.value,data.currency)}</td><td>{r.from} → {r.to}</td><td><Detail r={r}/></td></tr>)}</tbody></table></div>
+      <td>{r.name}</td><td className={s.num}>{quantity(r.quantity)} <span>{unitLabel(r.uom)}</span></td><td className={s.num}>{money(r.unitCost,data.currency)}</td><td className={s.num}>{money(r.value,data.currency)}</td><td>{r.from} → {r.to}</td><td><Detail r={r}/></td></tr>)}</tbody></table></div>
     <ul className={s.cards} aria-label="Movimientos">{rows.map(r=><li key={r.id}>
      <div className={s.cardHead}><b className={s[r.direction]}>{SENSE[r.direction]}</b><span>{r.typeLabel}</span><time>{localDate(r.date)}</time></div>
-     <strong>{r.name}</strong><p className={s.qty}>{quantity(r.quantity)} {r.uom}</p><p>Costo unitario: {money(r.unitCost,data.currency)} · Valor: {money(r.value,data.currency)}</p><p>{r.from} → {r.to}</p><p className={s.small}><Detail r={r}/></p></li>)}</ul>
+     <strong>{r.name}</strong><p className={s.qty}>{quantity(r.quantity)} {unitLabel(r.uom)}</p><p>Costo unitario: {money(r.unitCost,data.currency)} · Valor: {money(r.value,data.currency)}</p><p>{r.from} → {r.to}</p><p className={s.small}><Detail r={r}/></p></li>)}</ul>
     {data.nextOffset!==null&&<button type="button" className={s.more} disabled={more} onClick={()=>void next()}>{more?'Cargando…':`Ver más (${rows.length} de ${data.totals.count})`}</button>}
    </>}
   </>}

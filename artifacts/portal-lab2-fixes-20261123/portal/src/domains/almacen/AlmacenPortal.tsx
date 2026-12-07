@@ -545,7 +545,7 @@ export function AlmacenPortal({
                     {r.destination} · Solicitud del {r.createdAt.slice(0, 10)}
                   </p>
                   <p>
-                    {r.productId} · {r.quantity} unidades ·{" "}
+                    {r.productId} · {r.quantity} pzas ·{" "}
                     {warehouseName(r.source)}
                   </p>
                   {r.status === "ready" ? (
@@ -613,7 +613,7 @@ export function AlmacenPortal({
                 </p>
                 <p>
                   {products.find((p) => p.id === t.productId)?.code} ·{" "}
-                  {t.quantity} unidades
+                  {t.quantity} pzas
                 </p>
                 <p>
                   Documentación de traslado:{" "}
@@ -789,7 +789,7 @@ export function AlmacenPortal({
                           (sum, l) => sum + Math.abs(l.received - l.expected),
                           0,
                         )}{" "}
-                      unidades
+                      pzas
                     </p>
                     <small>
                       Los cambios se registran desde recepciones o

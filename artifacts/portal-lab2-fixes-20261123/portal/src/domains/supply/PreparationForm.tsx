@@ -3,6 +3,7 @@ import {useEffect,useRef,useState} from 'react';
 import type {InboxItem,InboxScope} from './inbox';
 import {prepare,readPreparation,PreparationRejected,type PreparationDraft,type PreparationResult} from './preparation';
 import styles from './Supply.module.css';
+import {unitLabel} from '@/lib/pieces';
 export function PreparationForm({item,linkId,scope,csrf,onDone}:{item:InboxItem;linkId:number;scope:InboxScope;csrf:string;onDone:()=>void}){
  const source=item.lines.filter(l=>l.linkId===linkId);
  const initial:PreparationDraft={assignmentId:item.assignmentId,requestId:item.requestId,linkId,lines:source.map(l=>({productId:l.productId,quantity:l.quantity,reason:''}))};
@@ -32,7 +33,7 @@ export function PreparationForm({item,linkId,scope,csrf,onDone}:{item:InboxItem;
  if(result)return <p role="status">Preparación registrada. {result.loadId?'Carga pendiente de aceptación del vendedor.':'Sin mercancía preparada.'}</p>;
  return <section aria-label={`Preparar ${source[0]?.physicalWarehouseName}`}>
  <h3>{source[0]?.physicalWarehouseName} · Preparación</h3>
- {draft.lines.map((line,index)=><div className={styles.preparationRow} key={line.productId}><label>{source[index].productName}<small>Solicitado: {source[index].quantity} {source[index].uomName}</small><span>Cantidad preparada</span><input type="number" min="0" max={source[index].quantity} step="1" disabled={pending||busy||!ready} value={line.quantity} onChange={e=>setDraft({...draft,lines:draft.lines.map((l,i)=>i===index?{...l,quantity:Number(e.target.value)}:l)})}/></label>{line.quantity<source[index].quantity&&<label>Motivo del faltante ({source[index].quantity-line.quantity})<input maxLength={500} disabled={pending||busy||!ready} value={line.reason} onChange={e=>setDraft({...draft,lines:draft.lines.map((l,i)=>i===index?{...l,reason:e.target.value}:l)})}/></label>}</div>)}
+ {draft.lines.map((line,index)=><div className={styles.preparationRow} key={line.productId}><label>{source[index].productName}<small>Solicitado: {source[index].quantity} {unitLabel(source[index].uomName)}</small><span>Cantidad preparada</span><input type="number" min="0" max={source[index].quantity} step="1" disabled={pending||busy||!ready} value={line.quantity} onChange={e=>setDraft({...draft,lines:draft.lines.map((l,i)=>i===index?{...l,quantity:Number(e.target.value)}:l)})}/></label>{line.quantity<source[index].quantity&&<label>Motivo del faltante ({source[index].quantity-line.quantity})<input maxLength={500} disabled={pending||busy||!ready} value={line.reason} onChange={e=>setDraft({...draft,lines:draft.lines.map((l,i)=>i===index?{...l,reason:e.target.value}:l)})}/></label>}</div>)}
  <p>Reserva la cantidad preparada. La carga seguirá pendiente de aceptación; no autoriza su salida.</p>
  {error&&<p role="alert">{error}</p>}
  <button disabled={busy||!ready} onClick={()=>void submit()}>{busy?'Confirmando…':pending?'Reintentar el mismo folio':draft.lines.some(l=>l.quantity>0)?'Preparar y reservar':'Finalizar sin mercancía'}</button>

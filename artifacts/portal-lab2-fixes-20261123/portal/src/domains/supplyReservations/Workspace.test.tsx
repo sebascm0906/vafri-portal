@@ -39,7 +39,7 @@ it('uncertain request preserves UUID on explicit retry and never submits from se
   if(body){bodies.push(body);throw Error('Conexión interrumpida');}
   return path==='workspace'?{...response(),enabled:true,capabilities:['supply.reserve','supply.read']}:{...response(),items:path.startsWith('products')?[{id:81,name:'P',code:'P',uom:'Unidades',rounding:1,companyId:1}]:[],nextCursor:null};
  });
- render(<ReservationWorkspace scope={sellerScope}/>);await userEvent.click(await screen.findByRole('combobox',{name:'Buscar por nombre o clave'}));await screen.findByRole('option',{name:/P.*Unidades/});await userEvent.tab();await userEvent.type(screen.getByLabelText('Cantidad de P'),'2');await userEvent.click(screen.getByText('Reservar solicitud completa'));
+ render(<ReservationWorkspace scope={sellerScope}/>);await userEvent.click(await screen.findByRole('combobox',{name:'Buscar por nombre o clave'}));await screen.findByRole('option',{name:/P.*pzas/});await userEvent.tab();await userEvent.type(screen.getByLabelText('Cantidad de P'),'2');await userEvent.click(screen.getByText('Reservar solicitud completa'));
  await screen.findByText('Resultado por confirmar');await userEvent.click(screen.getByText('Reintentar mismo folio'));await waitFor(()=>expect(bodies).toHaveLength(2));expect(bodies[0]).toEqual(bodies[1]);
 });
 function preparingFixture(revision=0){
@@ -70,7 +70,7 @@ it('Surtir above Disponible shows a message and goes back to the default; a shor
 it('keeps successful receipt until explicit continue so another tab cannot silently start a new UUID',async()=>{
  Object.defineProperty(navigator,'locks',{configurable:true,value:{request:async(_k:string,work:()=>unknown)=>work()}});
  mock.mockImplementation(async(_s,path,body)=>body?{...requestFixture,requestId:body.requestId}:path==='workspace'?{...response(),enabled:true,capabilities:['supply.reserve','supply.read']}:{...response(),items:path.startsWith('products')?[{id:81,name:'P',code:'P',uom:'Unidades',rounding:1,companyId:1}]:[],nextCursor:null});
- render(<ReservationWorkspace scope={sellerScope}/>);await userEvent.click(await screen.findByRole('combobox',{name:'Buscar por nombre o clave'}));await screen.findByRole('option',{name:/P.*Unidades/});await userEvent.tab();await userEvent.type(screen.getByLabelText('Cantidad de P'),'12');await userEvent.click(screen.getByText('Reservar solicitud completa'));
+ render(<ReservationWorkspace scope={sellerScope}/>);await userEvent.click(await screen.findByRole('combobox',{name:'Buscar por nombre o clave'}));await screen.findByRole('option',{name:/P.*pzas/});await userEvent.tab();await userEvent.type(screen.getByLabelText('Cantidad de P'),'12');await userEvent.click(screen.getByText('Reservar solicitud completa'));
  await screen.findByText('Solicitud enviada a Almacén');expect(screen.getByText('Reservar solicitud completa').closest('fieldset')).toHaveProperty('disabled',true);
 });
 it('rejects warehouse receipt with matching UUID but another assignment',async()=>{
@@ -86,7 +86,7 @@ it('failed refresh after confirmed receipt keeps the original journal blocking f
   if(body)return {...requestFixture,requestId:body.requestId};if(failRefresh)throw Error('Consulta no disponible');
   return path==='workspace'?{...response(),enabled:true,capabilities:['supply.reserve','supply.read']}:{...response(),items:path.startsWith('products')?[{id:81,name:'P',code:'P',uom:'Unidades',rounding:1,companyId:1}]:[],nextCursor:null};
  });
- render(<ReservationWorkspace scope={sellerScope}/>);await userEvent.click(await screen.findByRole('combobox',{name:'Buscar por nombre o clave'}));await screen.findByRole('option',{name:/P.*Unidades/});await userEvent.tab();await userEvent.type(screen.getByLabelText('Cantidad de P'),'12');await userEvent.click(screen.getByText('Reservar solicitud completa'));
+ render(<ReservationWorkspace scope={sellerScope}/>);await userEvent.click(await screen.findByRole('combobox',{name:'Buscar por nombre o clave'}));await screen.findByRole('option',{name:/P.*pzas/});await userEvent.tab();await userEvent.type(screen.getByLabelText('Cantidad de P'),'12');await userEvent.click(screen.getByText('Reservar solicitud completa'));
  await screen.findByText('Solicitud enviada a Almacén');await waitFor(()=>expect(screen.getByText('Continuar')).toHaveProperty('disabled',false));failRefresh=true;await userEvent.click(screen.getByText('Continuar'));await screen.findByRole('alert');
  expect(screen.getByText('Solicitud enviada a Almacén')).toBeTruthy();const {readAttempt}=await import('./journal');expect(readAttempt(localStorage,sellerScope)?.status).toBe('confirmed');
 });

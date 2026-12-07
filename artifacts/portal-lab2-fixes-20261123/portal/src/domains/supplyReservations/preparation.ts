@@ -1,3 +1,4 @@
+import {unitLabel} from '@/lib/pieces';
 // Almacén preparation (owner 2026-11-28): one row per product with Pidió (fixed), Disponible (system stock)
 // and Surtir (editable). Surtir never exceeds Disponible; when Pidió > Disponible it starts at Disponible
 // with a «Faltante» badge. Every row is accepted with «Listo»; «Terminar solicitud» needs all of them.
@@ -18,7 +19,7 @@ const onStep=(n:number,rounding:number)=>Math.abs(n/rounding-Math.round(n/roundi
 export function floorTo(n:number,rounding:number){return Math.max(0,Number((Math.floor(n/rounding+1e-9)*rounding).toFixed(3)));}
 export function defaultQuantity(l:Pick<PrepLine,'requested'|'available'|'rounding'>){
  if(l.requested===null)return null;
- return l.available===null?l.requested:Math.min(l.requested,floorTo(l.available,l.rounding));
+ return l.available===null?l.requested:Math.min(l.requested,floorTo(l.available,Math.max(1,l.rounding)));  // whole pieces
 }
 export const shortage=(l:Pick<PrepLine,'requested'|'available'>)=>l.requested!==null&&l.available!==null&&l.requested>l.available+1e-9;
 
@@ -63,8 +64,8 @@ export function lineProblem(l:PrepLine):string|null{
  if(l.input.trim()===''||!Number.isFinite(Number(l.input)))return 'Captura la cantidad a surtir.';
  const n=Number(l.input);
  if(n<0)return 'La cantidad no puede ser negativa.';
- if(!Number.isInteger(n))return `Usa piezas enteras (${l.uom}): ${l.input.trim()} trae decimales.`;
- if(!onStep(n,l.rounding))return `Usa la unidad del producto (${l.uom}).`;
+ if(!Number.isInteger(n))return `Usa piezas enteras (${unitLabel(l.uom)}): ${l.input.trim()} trae decimales.`;
+ if(!onStep(n,l.rounding))return `Usa la unidad del producto (${unitLabel(l.uom)}).`;
  if(l.added&&n<=0)return 'Captura cuánto vas a surtir o quita el producto.';
  if(l.available!==null&&n>l.available+1e-9)return `Solo hay ${qty(l.available)} disponibles.`;
  if(needsReason(l)&&!reasonOf(l))return 'Elige el motivo del cambio.';

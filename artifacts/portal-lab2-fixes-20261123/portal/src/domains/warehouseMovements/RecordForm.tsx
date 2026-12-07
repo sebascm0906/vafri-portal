@@ -6,7 +6,7 @@ import {MESSAGES,errorMessage,money,quantity} from './contract';
 import {clearPending,readPending,savePending,validateCommand,withCommandLock,type Command} from './pending';
 import {sendCommand,validProducts,type Product} from './commands';
 import s from './WarehouseMovements.module.css';
-import {piecesProblem} from '@/lib/pieces';
+import {piecesProblem,unitLabel} from '@/lib/pieces';
 export type RecordProps={scope:PortalScope;canRecord:boolean;currency:string;warehouses:{id:string;label:string}[];onDone:(message:string)=>void};
 const STORAGE_ERROR='No se pudo verificar el registro pendiente en este navegador. No enviaremos otro registro hasta recuperarlo.';
 
@@ -75,7 +75,7 @@ export function RecordForm({scope,canRecord,currency,warehouses,onDone}:RecordPr
     if(!mounted.current)return;
     if(outcome.status==='confirmed'){
      clearPending(scope,payload);setPending(null);setKind(null);
-     onDone(`${outcome.record.action==='entry'?'Entrada registrada':'Ajuste registrado'}: ${quantity(outcome.record.quantity)} ${outcome.record.uom} de ${outcome.record.productName}.`);
+     onDone(`${outcome.record.action==='entry'?'Entrada registrada':'Ajuste registrado'}: ${quantity(outcome.record.quantity)} ${unitLabel(outcome.record.uom)} de ${outcome.record.productName}.`);
     }else if(outcome.status==='rejected'){
      clearPending(scope,payload);setPending(null);setKind(null);setError(errorMessage(outcome.code,'El registro fue rechazado sin modificar existencias.'));
     }else setError(errorMessage(outcome.code,'No se confirmó el resultado. Conservamos el registro; reintenta el mismo para recuperarlo.'));
@@ -106,9 +106,9 @@ export function RecordForm({scope,canRecord,currency,warehouses,onDone}:RecordPr
     <div className={s.productPick}><label>Buscar producto<input type="search" value={product?product.name:search} maxLength={120} onChange={e=>{++searchEpoch.current;searchController.current?.abort();setSearching(false);setProduct(null);setFound(null);setSearch(e.target.value);}}/></label>
      {!product&&<button type="button" className={s.secondary} disabled={searching||search.trim().length<2} onClick={()=>void find()}>{searching?'Buscando…':'Buscar'}</button>}
     </div>
-    {!product&&found&&<ul className={s.found} aria-label="Productos encontrados">{found.length?found.map(p=><li key={p.id}><button type="button" onClick={()=>{setProduct(p);setCost(String(p.standardPrice));setFound(null);}}>{p.name} · {p.uom}</button></li>):<li>Sin productos para esta búsqueda.</li>}</ul>}
+    {!product&&found&&<ul className={s.found} aria-label="Productos encontrados">{found.length?found.map(p=><li key={p.id}><button type="button" onClick={()=>{setProduct(p);setCost(String(p.standardPrice));setFound(null);}}>{p.name} · {unitLabel(p.uom)}</button></li>):<li>Sin productos para esta búsqueda.</li>}</ul>}
     {kind==='adjustment'&&<label>Movimiento<select value={sense} onChange={e=>setSense(e.target.value as 'add'|'remove')}><option value="remove">Restar (salida)</option><option value="add">Sumar (entrada)</option></select></label>}
-    <label>Cantidad{product?` (${product.uom})`:''}<input type="number" inputMode="numeric" min={1} step={1} value={amount} onChange={e=>setAmount(e.target.value)} required/></label>{amount.trim()&&piecesProblem(amount)&&<span role="alert">{piecesProblem(amount)}</span>}
+    <label>Cantidad{product?` (${unitLabel(product.uom)})`:''}<input type="number" inputMode="numeric" min={1} step={1} value={amount} onChange={e=>setAmount(e.target.value)} required/></label>{amount.trim()&&piecesProblem(amount)&&<span role="alert">{piecesProblem(amount)}</span>}
     {kind==='entry'&&<><label>Costo unitario ({currency}, sin IVA)<input type="number" min={0} step="any" value={cost} onChange={e=>setCost(e.target.value)}/></label>
      <label>Proveedor<input value={supplier} maxLength={120} onChange={e=>setSupplier(e.target.value)} required/></label>
      <label>Factura o remisión<input value={reference} maxLength={120} onChange={e=>setReference(e.target.value)} required/></label></>}

@@ -9,6 +9,7 @@ import {MAX_LINE_QUANTITY,MAX_REQUEST_LINES,slipProblems} from './quickCapture';
 import type {ShortLine} from '@/lib/pieces';
 import req from './Requests.module.css';
 import {Clave,FolioBar,Track,qty,when} from './Slip';
+import {unitLabel} from '@/lib/pieces';
 export function VendorRequests({scope,capabilities,rows,command,disabled,onDenied,shortage=null,onShortageApplied}:{scope:ReservationScope;capabilities:string[];rows:Reservation[];command:Command;disabled:boolean;onDenied:()=>void;shortage?:ShortLine[]|null;onShortageApplied?:()=>void}){
  const [purpose,setPurpose]=useState('resupply'),[customer,setCustomer]=useState(''),[mode,setMode]=useState('truck'),[carrier,setCarrier]=useState<Carrier|''>(''),[query,setQuery]=useState(''),[customerQuery,setCustomerQuery]=useState('');
  const [products,setProducts]=useState<Product[]>([]),[customers,setCustomers]=useState<Customer[]>([]),[selected,setSelected]=useState<Record<number,{product:Product;quantity:string;seq:number}>>({}),[error,setError]=useState(''),[loading,setLoading]=useState(false),[cursor,setCursor]=useState<number|null>(null),[customerCursor,setCustomerCursor]=useState<number|null>(null);
@@ -77,7 +78,7 @@ export function VendorRequests({scope,capabilities,rows,command,disabled,onDenie
  <div className={req.slip}>
   <h3 className={req.slipTitle}>Tu solicitud</h3>{items.length>0&&<p className={req.note}>Escribe la cantidad y oprime Enter para buscar la siguiente clave. La última pieza agregada queda arriba.</p>}
   {!items.length?<p className={req.empty}>Busca un producto por nombre o clave y agrégalo aquí.</p>:<ul className={req.slipLines}>{items.map(({product,quantity})=><li key={product.id} className={req.slipLine}>
-   <div className={req.product}><Clave name={product.name} code={product.code}/><span className={req.uom}>{product.uom}</span></div>
+   <div className={req.product}><Clave name={product.name} code={product.code}/><span className={req.uom}>{unitLabel(product.uom)}</span></div>
    <div className={req.stepper}><button type="button" aria-label={`Menos ${product.name}`} onClick={()=>step(product,quantity,-1)}>−</button><input ref={node=>{if(node)quantityInputs.current.set(product.id,node);else quantityInputs.current.delete(product.id);}} aria-label={`Cantidad de ${product.name}`} type="number" inputMode="numeric" placeholder="0" min={1} max={MAX_LINE_QUANTITY} step={1} value={quantity} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();backToSearch();}}} onChange={e=>setSelected(old=>({...old,[product.id]:{product,quantity:e.target.value,seq:old[product.id]?.seq??++seq.current}}))}/><button type="button" aria-label={`Más ${product.name}`} onClick={()=>step(product,quantity,1)}>+</button></div>
    <button type="button" className={req.remove} aria-label={`Quitar ${product.name}`} onClick={()=>setSelected(old=>{const next={...old};delete next[product.id];return next;})}>Quitar</button>
   </li>)}</ul>}
@@ -87,7 +88,7 @@ export function VendorRequests({scope,capabilities,rows,command,disabled,onDenie
  <section aria-labelledby="mis-solicitudes"><h2 id="mis-solicitudes" className={req.sectionTitle}>Mis solicitudes</h2>{!rows.length?<p className={req.empty}>Aún no hay solicitudes en este recorrido. La primera que envíes aparecerá aquí con su avance.</p>:<ul className={req.requests}>{rows.map(r=>{const done=r.state==='completed';return <li key={r.requestId} className={req.request} data-state={r.state}>
   <div className={req.requestTop}><h3>{r.purpose==='resupply'?'Resurtido de camioneta':`Para ${r.customerName}`}</h3><p>{when(r.createdAt)}{r.purpose==='customer'?(r.fulfillment==='parcel'?`, por ${r.carrier?CARRIERS[r.carrier]:'paquetería'}`:', en tu camioneta'):''}</p></div>
   <Track state={r.state}/>
-  <table className={req.table}><thead><tr><th scope="col">Producto</th><th scope="col">Pedido</th>{done&&<th scope="col">Surtido</th>}</tr></thead><tbody>{r.originalLines.map(l=>{const fin=finalFor(r,l.productId);return <tr key={`${l.linkId}:${l.productId}`} data-short={done&&fin!==null&&fin<l.quantity||undefined}><th scope="row"><Clave name={l.productName} code={l.productCode}/></th><td>{qty(l.quantity)} <span className={req.uom}>{l.uom}</span></td>{done&&<td>{fin===null?'—':qty(fin)}</td>}</tr>;})}</tbody></table>
+  <table className={req.table}><thead><tr><th scope="col">Producto</th><th scope="col">Pedido</th>{done&&<th scope="col">Surtido</th>}</tr></thead><tbody>{r.originalLines.map(l=>{const fin=finalFor(r,l.productId);return <tr key={`${l.linkId}:${l.productId}`} data-short={done&&fin!==null&&fin<l.quantity||undefined}><th scope="row"><Clave name={l.productName} code={l.productCode}/></th><td>{qty(l.quantity)} <span className={req.uom}>{unitLabel(l.uom)}</span></td>{done&&<td>{fin===null?'—':qty(fin)}</td>}</tr>;})}</tbody></table>
   {r.fractions.length>1&&<ul className={req.fractions}>{r.fractions.map(f=><li key={f.linkId}>{f.physicalWarehouseName}: {stateLabel[f.state]??f.state}</li>)}</ul>}
   <div className={req.requestFoot}>
    <FolioBar scope={scope} request={r}/>

@@ -1,6 +1,7 @@
 import type {InboxItem,InboxScope} from './inbox';
 import {PreparationForm} from './PreparationForm';
 import styles from './Supply.module.css';
+import {unitLabel} from '@/lib/pieces';
 const dateLabel=(value:string)=>{
  const date=new Date(value);
  return Number.isNaN(date.getTime())?value:new Intl.DateTimeFormat('es-MX',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'America/Mexico_City'}).format(date);
@@ -17,7 +18,7 @@ export function WarehouseRequestCard({item,scope,csrf,onDone}:{item:InboxItem;sc
    const receipt=item.preparations?.find(p=>p.linkId===line.linkId)?.result;
    const result=receipt?.lines.find(l=>l.productId===line.productId);
    return <li key={`${line.linkId??line.warehouseId}:${line.productId}`}>
-    <div className={styles.productHeading}><h3>{line.productName}</h3><p>{line.physicalWarehouseName} <span aria-hidden="true">·</span> {line.uomName}</p></div>
+    <div className={styles.productHeading}><h3>{line.productName}</h3><p>{line.physicalWarehouseName} <span aria-hidden="true">·</span> {unitLabel(line.uomName)}</p></div>
     <dl className={styles.quantityGrid}>
      <div><dt>Solicitado</dt><dd>{line.quantity}</dd></div>
      <div className={result?styles.preparedQuantity:''}><dt>Preparado</dt><dd>{result?result.quantity:'—'}</dd></div>

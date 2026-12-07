@@ -1,6 +1,12 @@
 // Pieces are whole (owner 2026-12-04: «Sí, exige piezas enteras en todos»). Units round to 0.01 in Odoo 19, so a
 // rounding check alone let 9.99 pieces through; Odoo now rejects decimals and names the product in «detail».
 
+// Owner 2026-12-07 (almacén Morelia): «26 Units» se lee raro; las piezas se muestran como «pzas».
+// Every active product is in Odoo's «Units» (en_US name of «Unidades»), so the label is a presentation choice.
+const PIECE_UNITS=/^(units?|unit\(s\)|unidad(es)?|piezas?|pzas?\.?|pz|pcs?)$/i;
+/** Label for a unit of measure: «pzas» for pieces, the unit's own name otherwise (e.g. «Juego»). */
+export function unitLabel(uom?:string|null):string{const t=(uom??'').trim();return !t||PIECE_UNITS.test(t)?'pzas':t;}
+
 /** Attributes for a quantity field in pieces: numeric keyboard, steps of one. */
 export const PIECE_INPUT={type:'number',inputMode:'numeric',step:1} as const;
 

@@ -186,7 +186,7 @@ function SaleForm({data,customer,onBack,onSold,onReload}:{data:Workspace;custome
     <div><strong>{displayName}</strong>{p.sku&&<small>{p.sku}</small>}{commercial&&price&&<small>{option?.allowed?`${DOCUMENT_LABELS[option.kind]}${!invoice&&option.kind==='invoice'?' obligatoria':''}`:`${invoice?'Con':'Sin'} factura no disponible: ${documentReason(option?.reason)}`}{price.priceListCode?` · Lista ${price.priceListCode}`:''}</small>}{mini&&ready&&commercial&&!option?.allowed&&<small className={s.blocked}>Cambia la opción de factura o quita el producto para continuar.</small>}<small>Disponibles: {p.available}{p.uom?` ${p.uom.name}`:''}</small>{mini&&!ready&&<small className={s.blocked}>{OFFER_REASONS[reason??'']??REASONS[reason??'']??'Producto pendiente de autorización comercial.'}</small>}</div>
     <span className={s.price}>{price?money(Math.round(price.unitPrice*100)):'Sin precio'}</span>
     <label className={s.qty}><span className={s.sr}>Cantidad de {displayName}</span>
-     <input type="number" inputMode="numeric" min={0} max={p.available} value={line?.quantity??0} disabled={!ready||!p.available||busy||quoting||!!pending||stale}
+     <input type="number" inputMode="numeric" min={0} step={1} max={p.available} value={line?.quantity??0} disabled={!ready||!p.available||busy||quoting||!!pending||stale}
       onChange={e=>set(p.id,{quantity:Math.max(0,Math.min(p.available,Math.floor(Number(e.target.value)||0)))})}/></label>
     {customer.discountsAllowed&&ready&&price&&(commercial?(price.maxDiscount??0)<27.1:allowedDiscount(price,mini)<19)&&<small>Máx. {commercial?price.maxDiscount:allowedDiscount(price,mini)}% {commercial?'permitido':'por precio mínimo'}</small>}
    </li>;})}</ul>

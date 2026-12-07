@@ -3,6 +3,7 @@ import {useEffect,useState} from 'react';
 import {fetchMovements,MovementError,type MovementFilters} from './client';
 import {TYPES,type MovementPage,type MovementRow,type MovementScope,type MovementType} from './contract';
 import s from './MiniMovements.module.css';
+import {unitLabel} from '@/lib/pieces';
 const labels:Record<MovementType,string>={entry:'Entrada',exit:'Salida',transfer:'Traslado',return:'Devolución',adjustment:'Ajuste',reservation:'Reserva',release:'Liberación de reserva',supply_event:'Evento de surtido'};
 type Props={scope:MovementScope;routeId?:string;locationId?:string};
 export function MiniMovements(props:Props){return <Browser key={JSON.stringify([props.scope.identityId,props.scope.accessId,props.scope.role,props.routeId,props.locationId])} {...props}/>;}
@@ -50,7 +51,7 @@ function History({scope,filters,onPage}:{scope:MovementScope;filters:MovementFil
    <ol className={s.rows}>{state.rows.map(row=><li key={row.eventId}>
     <div className={s.top}><strong>{row.stockEffect==='none'?'Sin movimiento físico':'Movimiento físico'} · {labels[row.type]}</strong><time dateTime={row.occurredAt}>{new Date(row.occurredAt).toLocaleString('es-MX',{timeZone:'America/Mexico_City'})} CDMX</time></div>
     {row.product&&<p data-testid="movement-product">{row.product.name}</p>}
-    {row.quantity!==null&&<p>{row.quantity.toLocaleString('es-MX')} {row.uom?.name}</p>}
+    {row.quantity!==null&&<p>{row.quantity.toLocaleString('es-MX')} {unitLabel(row.uom?.name)}</p>}
     {(row.from||row.to)&&<p>{row.from?.name??'Origen no registrado'} → {row.to?.name??'Destino no registrado'}</p>}
     <p>Responsable: {row.actor?.name??'no registrado'}</p>
     {(row.references.pickingName||row.references.folio)&&<p>Referencia: {row.references.pickingName||row.references.folio}</p>}
