@@ -81,6 +81,9 @@ export function parsePortalSession(value: unknown): PortalSession {
   }
   return value as PortalSession;
 }
+// 08/12: Odoo held a company lock for 16 min and the session check never answered, leaving
+// «Verificando acceso…» on screen. Give up after this and say so instead of waiting forever.
+export const SESSION_TIMEOUT_MS = 20_000;
 export class PortalApi {
   session: PortalSession | null = null;
   private generation = 0;
@@ -98,13 +101,24 @@ export class PortalApi {
       headers["X-Vafri-CSRF"] = this.session.csrfToken;
     // Only an explicit user-activity ping slides the idle expiry; background checks do not.
     if (activity) headers["X-Vafri-Activity"] = "1";
-    const response = await fetch(`/portal/session${path}`, {
-      method,
-      headers,
-      credentials: "same-origin",
-      cache: "no-store",
-      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-    });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), SESSION_TIMEOUT_MS);
+    let response: Response;
+    try {
+      response = await fetch(`/portal/session${path}`, {
+        method,
+        headers,
+        credentials: "same-origin",
+        cache: "no-store",
+        signal: controller.signal,
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      });
+    } catch (e) {
+      if (controller.signal.aborted) throw new PortalError("timeout", 0);
+      throw e;
+    } finally {
+      clearTimeout(timer);
+    }
     if (generation !== this.generation) throw new PortalError("stale_response");
     if (response.status === 429) {
       const retryAfter = response.headers.get("Retry-After");

@@ -19,7 +19,9 @@ const messages:Record<string,string>={
  exceeds_available:'Una cantidad a surtir es mayor que lo disponible en la bodega. Actualiza y revisa los productos marcados.',
  invalid_request:'Revisa los datos de la solicitud.',unsupported_version:'Este acceso requiere una versión compatible del portal.',
 };
-export async function reservationRequest(scope:ReservationScope,path:string,body?:Record<string,unknown>,signal?:AbortSignal):Promise<unknown>{
+/** Almacén's confirmations of long requests took 24 s in Odoo (SOL-00015, 155 lines, 08/12). */
+export const WAREHOUSE_ACTION_TIMEOUT_MS=60000;
+export async function reservationRequest(scope:ReservationScope,path:string,body?:Record<string,unknown>,signal?:AbortSignal,timeoutMs=20000):Promise<unknown>{
  assertScope(scope);
  const [endpoint,query]=path.split('?');
  const allowed=scope.role==='seller'?['workspace','products','customers','requests','cancel']:['warehouse/workspace','warehouse/products','warehouse/requests','warehouse/summary','warehouse/start','warehouse/draft','warehouse/confirm','warehouse/finish'];
@@ -30,7 +32,7 @@ export async function reservationRequest(scope:ReservationScope,path:string,body
  if(body){headers['X-Vafri-CSRF']=scope.csrfToken;headers['Content-Type']='application/json';}
  const controller=new AbortController();
  const abort=()=>controller.abort();if(signal?.aborted)abort();else signal?.addEventListener('abort',abort,{once:true});
- const timeout=setTimeout(abort,20000);
+ const timeout=setTimeout(abort,timeoutMs);
  try{
  let response:Response;
  try{response=await fetch(`/supply/v2/${path}`,{method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',headers,signal:controller.signal,...(body?{body:JSON.stringify(body)}:{})});}

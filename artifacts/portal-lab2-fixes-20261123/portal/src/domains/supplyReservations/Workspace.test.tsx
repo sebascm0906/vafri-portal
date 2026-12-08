@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import {ReservationWorkspace} from './Workspace';
 import {sellerScope,warehouseScope,requestFixture} from './fixtures';
 vi.mock('./client',async()=>{const actual=await vi.importActual('./client');return {...actual,reservationRequest:vi.fn()};});
-import {reservationRequest} from './client';
+import {reservationRequest,ReservationRequestError,WAREHOUSE_ACTION_TIMEOUT_MS} from './client';
 const mock=vi.mocked(reservationRequest);
 afterEach(()=>{cleanup();vi.resetAllMocks();localStorage.clear();});
 function response(scope= sellerScope){return {version:2,contractVersion:'2.0.0',scope:scope.role==='seller'?{identityId:41,assignmentId:51,portalAccessId:'supply:51'}:{identityId:42,companyId:1,portalAccessId:'wh:1'},identityId:scope.identityId,portalAccessId:scope.accessId,...(scope.role==='seller'?{assignmentId:51,routeId:61,routeName:'Ruta'}:{companyId:1})};}
@@ -214,4 +214,26 @@ it('stock_insufficient names the products and «Ajustar a lo disponible» lowers
  expect((screen.getByLabelText('Cantidad de [CAT-2] 750P · COMBI') as HTMLInputElement).value).toBe('5');
  expect(screen.queryByLabelText('Cantidad de [CAT-3] 1188 · TSURU')).toBeNull();
  expect(screen.queryByText('No se aplicó')).toBeNull();
+});
+
+async function finishWith(fail:(attempt:number)=>Error){
+ Object.defineProperty(navigator,'locks',{configurable:true,value:{request:async(_k:string,work:()=>unknown)=>work()}});
+ const r=preparingFixture(3);let attempt=0;
+ mock.mockImplementation(async(_s,path,body)=>{if(body)throw fail(++attempt);return path==='warehouse/workspace'?{...response(warehouseScope),enabled:true,capabilities:['supply.start','supply.draft','supply.confirm']}:path==='warehouse/summary'?{...response(warehouseScope),received:0,preparing:1,done:0,doneDays:7}:{...response(warehouseScope),items:String(path).includes('stage=preparing')?[r]:[],nextCursor:null};});
+ render(<ReservationWorkspace scope={warehouseScope}/>);await userEvent.click(await screen.findByRole('tab',{name:/En preparación/}));await userEvent.click(await screen.findByRole('button',{name:/Ruta/}));
+ await userEvent.click(await screen.findByRole('button',{name:'Listo'}));await userEvent.click(screen.getByRole('button',{name:'Terminar solicitud'}));
+ await userEvent.click(screen.getByText('Confirmar y mover mercancía'));
+ return ()=>mock.mock.calls.filter(([, ,b])=>b);
+}
+it('production 08/12: Almacén waits 60 s and asks once more with the same folio when the result is unknown',async()=>{
+ const writes=await finishWith(()=>new ReservationRequestError('network',true));
+ await screen.findByText('Resultado por confirmar');
+ expect(writes()).toHaveLength(2);
+ expect(writes()[1][2]).toEqual(writes()[0][2]);
+ expect(writes().every(([, , ,_signal,timeout])=>timeout===WAREHOUSE_ACTION_TIMEOUT_MS)).toBe(true);
+});
+it('a definite rejection is not sent again',async()=>{
+ const writes=await finishWith(()=>new ReservationRequestError('stock_insufficient',false));
+ await waitFor(()=>expect(writes()).toHaveLength(1));
+ expect(screen.queryByText('Resultado por confirmar')).toBeNull();
 });

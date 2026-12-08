@@ -2,7 +2,7 @@
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import Link from 'next/link';
 import {parseRequest,parseRequests,parseWorkspace,ReservationAccessError,scopeKey,type ReservationScope,type Reservation,type Workspace} from './contract';
-import {reservationRequest,ReservationRequestError} from './client';
+import {reservationRequest,ReservationRequestError,WAREHOUSE_ACTION_TIMEOUT_MS} from './client';
 import {readAttempt,prepareAttempt,recordReceipt,recordRejection,recordConflict,archiveResolved,serializedAttempt,type Attempt} from './journal';
 import {ScopeFlight} from './scope-flight';
 import {VendorRequests,stateLabel} from './VendorRequests';
@@ -43,7 +43,16 @@ export function ReservationWorkspace({scope,legacy,onAccessDenied,companyTabs,wa
   try{done=await serializedAttempt(scope,async()=>{
    const a=prepareAttempt(localStorage,scope,action,payload);if(mounted.current&&ticket.current())setPending(a);
    try{
-    const r=parseRequest(await reservationRequest(scope,action,a.body,ticket.signal),scope);
+    const send=()=>reservationRequest(scope,action,a.body,ticket.signal,action.startsWith('warehouse/')?WAREHOUSE_ACTION_TIMEOUT_MS:undefined);
+    let raw:unknown;
+    try{raw=await send();}
+    catch(e){
+     // Unknown result in Almacén: ask again with the same folio once. Odoo returns the saved result
+     // if it already applied it (or waits for that first attempt), so nothing is applied twice.
+     if(!(scope.role==='warehouse'&&e instanceof ReservationRequestError&&e.uncertain&&ticket.current()))throw e;
+     raw=await send();
+    }
+    const r=parseRequest(raw,scope);
     if(r.requestId.toLowerCase()!==String(a.body.requestId).toLowerCase()||(scope.role==='warehouse'&&(r.assignmentId!==a.body.assignmentId||!r.fractions.some(f=>f.linkId===a.body.linkId))))throw Error('El resultado no corresponde al folio.');
     recordReceipt(localStorage,scope,a.id,r);
     // Almacén sees the result on the request screen itself: a confirmed receipt needs no extra «Continuar».

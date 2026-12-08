@@ -5,6 +5,11 @@ import { COMPANY_EVENT, installCompanyFetch, projectSession } from "./company-sc
 export const ACCESS_EVENT = "vafri-access-changed";
 let backgroundRetryAt = 0;
 const busyMessage = "Odoo está recibiendo demasiadas solicitudes. Espera un momento e intenta de nuevo.";
+const slowMessage = "Odoo está tardando en responder. Espera un momento y vuelve a cargar la página.";
+const unverified = (e: unknown) =>
+  e instanceof PortalError && e.code === "timeout"
+    ? slowMessage
+    : "No se pudo verificar el acceso. Revisa tu conexión e intenta nuevamente.";
 
 function deferBackgroundCheck(error: unknown) {
   if (!(error instanceof PortalError) || error.status !== 429) return false;
@@ -54,10 +59,7 @@ export function usePortalSession() {
       if (!lost && api.session) return;
       setSession(null);
       if (lost) setError("");
-      else
-        setError(
-          "No se pudo verificar el acceso. Revisa tu conexión e intenta nuevamente.",
-        );
+      else setError(unverified(e));
     } finally {
       setLoading(false);
     }
@@ -81,9 +83,7 @@ export function usePortalSession() {
             (e.status === 401 || e.code === "stale_response")
           )
         )
-          setError(
-            "No se pudo verificar el acceso. Revisa tu conexión e intenta nuevamente.",
-          );
+          setError(unverified(e));
       })
       .finally(() => {
         if (active) setLoading(false);
