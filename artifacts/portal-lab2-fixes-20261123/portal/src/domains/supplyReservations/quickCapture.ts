@@ -3,11 +3,12 @@
 import {productDisplayName} from '@/lib/product-display';
 import {describeQuantityDetail} from '@/lib/pieces';
 
-export type PickProduct={id:number;name:string;code:string};
+/** key: printed catalog key (Odoo 19.0.1.1.5+); brand: catalog brand. Both optional: older servers omit them. */
+export type PickProduct={id:number;name:string;code:string;key?:string;brand?:string};
 export type ListLine={row:number;raw:string;clave:string;hint:string;quantity:number|null;error?:string};
 export type Resolution<T extends PickProduct>=
  |{kind:'found';line:ListLine;product:T}
- |{kind:'review';line:ListLine;options:T[]}
+ |{kind:'review';line:ListLine;options:T[];note?:string}
  |{kind:'missing';line:ListLine}
  |{kind:'invalid';line:ListLine;reason:string};
 
@@ -122,24 +123,48 @@ export function sentBodyProblems(body:Record<string,unknown>):string[]{
  return problems;
 }
 
-/** Decide from the server results for one clave. Only an exact clave (or code) is added without asking. */
+/** «CAT-MEF-303-FORTRO-R1478F» → brand FORTRO, clave R1478F (operational codes: CAT-<owner>-<n>-<brand>-<clave>). */
+export function catParts(code:string){
+ const m=/^CAT-[^-]+-\d+-([^-]+)-(.+)$/i.exec(code.trim());
+ return m?{brand:m[1].trim(),clave:m[2].trim()}:null;
+}
+
+/** Every spelling of a product's clave that a pasted clave may equal exactly. */
+function claves(p:PickProduct){
+ return [claveOf(p),p.code,p.key??'',catParts(p.code)?.clave??''].map(normalizeKey).filter(Boolean);
+}
+const noZeros=(k:string)=>k.replace(/^0+(?=.)/,'');
+
+/**
+ * Decide from the server results for one clave. Only an exact clave is added without asking: the clave in the name,
+ * the code, the catalog key or the clave inside the CAT code (production 11/12: «R1478F FORTRO 100» has name
+ * «R1478 · …» and code CAT-MEF-303-FORTRO-R1478F, and was offered as «parecida»). Excel drops leading zeros
+ * («00139» → 139), so a unique match ignoring them is exact too. A brand column narrows by catalog brand or the
+ * brand inside the code; when it leaves nothing but the clave exists in another brand, that is offered, never hidden.
+ */
 export function resolveLine<T extends PickProduct>(line:ListLine,results:readonly T[]):Resolution<T>{
  if(!line.clave)return {kind:'invalid',line,reason:'Falta la clave.'};
  if(line.error)return {kind:'invalid',line,reason:line.error};
  if(line.quantity===null||!(line.quantity>0))return {kind:'invalid',line,reason:'Falta la cantidad (escribe la clave y luego la cantidad).'};
  const key=normalizeKey(line.clave),hint=normalizeKey(line.hint);
- // A brand hint is a whole word of the code or name («TL» must not match «ATLANTIC»).
  const hintWords=line.hint.split(/\s+/).map(normalizeKey).filter(Boolean);
- const byHint=hintWords.length?results.filter(p=>{const words=new Set(`${p.code} ${p.name}`.split(/[\s\-·,()[\]]+/).map(normalizeKey));return hintWords.every(w=>words.has(w));}):results;
- // «47 GRANDE 20»: a clave with a space reads as clave + hint, so the joined form is also exact.
+ const words=(p:T)=>new Set([...`${p.code} ${p.name}`.split(/[\s\-·,()[\]]+/),p.brand??'',catParts(p.code)?.brand??''].map(normalizeKey).filter(Boolean));
+ const byHint=hintWords.length?results.filter(p=>{const w=words(p);return hintWords.every(h=>w.has(h));}):results;
  const whole=exact(results,key+hint);if(hint&&whole.length===1)return {kind:'found',line,product:whole[0]};
  const exactHits=exact(byHint,key);
  if(exactHits.length===1)return {kind:'found',line,product:exactHits[0]};
  if(exactHits.length>1)return {kind:'review',line,options:exactHits.slice(0,6)};
- if(byHint.length)return {kind:'review',line,options:byHint.slice(0,6)};
+ const zeroHits=byHint.filter(p=>claves(p).some(c=>noZeros(c)===noZeros(key)));
+ if(zeroHits.length===1)return {kind:'found',line,product:zeroHits[0]};
+ if(byHint.length)return {kind:'review',line,options:(zeroHits.length?zeroHits:byHint).slice(0,6)};
+ const elsewhere=exact(results,key);
+ if(hintWords.length&&elsewhere.length){
+  const brands=[...new Set(elsewhere.map(p=>p.brand||catParts(p.code)?.brand||'').filter(Boolean))];
+  return {kind:'review',line,options:elsewhere.slice(0,6),note:`No existe en ${line.hint.trim()}${brands.length?`; existe en ${brands.join(', ')}`:''}. Elige solo si es la misma pieza.`};
+ }
  return {kind:'missing',line};
 }
-const exact=<T extends PickProduct>(list:readonly T[],key:string)=>list.filter(p=>normalizeKey(claveOf(p))===key||normalizeKey(p.code)===key);
+const exact=<T extends PickProduct>(list:readonly T[],key:string)=>list.filter(p=>claves(p).includes(key));
 
 /** Run lookups with a bounded number in flight (the portal uses 1: see BulkPaste). */
 export async function inBatches<A,B>(items:readonly A[],size:number,work:(item:A)=>Promise<B>,signal?:AbortSignal):Promise<B[]>{

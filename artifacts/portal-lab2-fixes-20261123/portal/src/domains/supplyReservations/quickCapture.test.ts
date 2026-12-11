@@ -84,3 +84,34 @@ describe('quick capture',()=>{
   expect(wholeQuantity('6,000')).toEqual({quantity:6000});expect(wholeQuantity('6,5')).toHaveProperty('error');
  });
 });
+
+describe('Nestor 11/12: FORTRO list pasted as clave, marca, cantidad',()=>{
+ const r1478=p(10,'CAT-MEF-303-FORTRO-R1478F','[CAT-MEF-303-FORTRO-R1478F] R1478 · R CON GOTA TAPAS Y MAZA DISCO 14,15 1/2');
+ const f226=p(11,'CAT-MEF-175-FORTRO-F226','[CAT-MEF-175-FORTRO-F226] F226226 · AJUSTADOR MANUAL');
+ const leva=p(12,'CAT-MEF-4-FORTRO-00139','[CAT-MEF-4-FORTRO-00139] 00139 · LEVA DE CUCHILLA NAVISTAR');
+ const iatco=p(13,'CAT-MEF-145-IATCO-B0231','[CAT-MEF-145-IATCO-B0231] B0231 · BUJE 1 3/4');
+ const fv=p(14,'CAT-VAFRI-391-FV-VCBC134','[CAT-VAFRI-391-FV-VCBC134] B0231 · BUJE DE COBRE 1 3/4"');
+ const line=(t:string)=>parseList(t)[0];
+ it('the clave inside the CAT code is exact, even when the name says another one',()=>{
+  expect(resolveLine(line('R1478F\tFORTRO\t100'),[r1478])).toMatchObject({kind:'found',product:{id:10}});
+  expect(resolveLine(line('F226 FORTRO 1'),[f226])).toMatchObject({kind:'found',product:{id:11}});
+  expect(resolveLine(line('R1478F 100'),[r1478])).toMatchObject({kind:'found',product:{id:10}});
+ });
+ it('the catalog key Odoo sends is exact',()=>{
+  expect(resolveLine(line('R14950CPF FORTRO 700'),[{id:15,code:'MEF-305',name:'R14950CP · REMACHE GOTA',key:'R14950CPF',brand:'FORTRO'}])).toMatchObject({kind:'found',product:{id:15}});
+ });
+ it('the brand column accepts the brand name, its code in the CAT code or any case',()=>{
+  expect(resolveLine(line('1212 fortro 2'),[p(16,'CAT-MEF-43-FORTRO-1212','1212 · TAPA CHICA'),p(17,'CAT-MEF-44-IATCO-1212','1212 · TAPA')])).toMatchObject({kind:'found',product:{id:16}});
+  expect(resolveLine(line('1212 IATCO 2'),[{id:18,code:'X-1212',name:'1212 · TAPA',brand:'IATCO'},{id:19,code:'Y-1212',name:'1212 · TAPA',brand:'FORTRO'}])).toMatchObject({kind:'found',product:{id:18}});
+ });
+ it('leading zeros: «00139» is exact and Excel’s «139» still finds it',()=>{
+  expect(resolveLine(line('00139\tFORTRO\t1'),[leva])).toMatchObject({kind:'found',product:{id:12}});
+  expect(resolveLine(line('139\tFORTRO\t1'),[leva])).toMatchObject({kind:'found',product:{id:12}});
+ });
+ it('a clave that exists only in another brand is offered with the reason, never hidden as «no encontrada»',()=>{
+  const r=resolveLine(line('B0231\tFORTRO\t5'),[fv,iatco]);
+  expect(r).toMatchObject({kind:'review',options:[{id:14},{id:13}]});
+  expect(r.kind==='review'&&r.note).toBe('No existe en FORTRO; existe en FV, IATCO. Elige solo si es la misma pieza.');
+  expect(resolveLine(line('ZZ999\tFORTRO\t5'),[fv]).kind).toBe('missing');
+ });
+});
