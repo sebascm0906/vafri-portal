@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
+import {useInShell} from '@/ui/shell-context';
 import {usePortalSession} from '@/auth/use-portal-session';
 import {sellerMiniScope,SellerMiniAccessError,type SellerMiniScope} from './session';
 import {loadSellerMini} from './client';
@@ -25,6 +26,7 @@ export function SellerMini(){
  return <><Inventory key={key} initialScope={scope}/><SessionExpiryNotice {...keeper}/></>;
 }
 function Inventory({initialScope}:{initialScope:SellerMiniScope}){
+ const inShell=useInShell();
  // Latest expiry for requests without restarting the view; global session expiry unmounts this view.
  const live=useRef(initialScope);live.current=initialScope;
  const [scope]=useState(initialScope);
@@ -65,7 +67,7 @@ function Inventory({initialScope}:{initialScope:SellerMiniScope}){
  const number=(n:number)=>new Intl.NumberFormat('es-MX',{maximumFractionDigits:6}).format(n);
  if(history&&data&&!denied)return <main className={styles.page}><button type="button" onClick={()=>setHistory(false)}>Volver a existencias</button><MiniMovements scope={{identityId:scope.identityId,accessId:scope.accessId,role:'supply'}} routeId={String(data.route.id)}/></main>;
  return <main className={styles.page}>
-  <header className={styles.header}><Link href="/vendedor/solicitudes">← Solicitudes de mercancía</Link><Link href="/">Cambiar acceso</Link></header>
+  {!inShell&&<header className={styles.header}><Link href="/vendedor/solicitudes">← Solicitudes de mercancía</Link><Link href="/">Cambiar acceso</Link></header>}
   <div className={styles.heading}><div><p className={styles.eyebrow}>INVENTARIO DE TU RUTA · SÓLO CONSULTA</p><h1>Mi minialmacén</h1>{data&&<p className={styles.route}>{data.route.name} <span>{data.route.code}</span></p>}</div>
    {!denied&&<button disabled={busy} onClick={()=>{resetView();setAfter(0);setPages([]);setRevision(x=>x+1);}}>{error?'Reintentar':'Actualizar'}</button>}
   </div>

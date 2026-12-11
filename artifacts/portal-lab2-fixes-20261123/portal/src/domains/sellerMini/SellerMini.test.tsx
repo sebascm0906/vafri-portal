@@ -40,3 +40,14 @@ it('opens authorized route movements from seller minialmacen without changing ac
  const value=JSON.parse(screen.getByTestId('movement-scope').textContent!);expect(value.scope).toMatchObject({identityId:sellerSession().identityId,accessId:sellerSession().activeAccess!.id,role:'supply'});expect(value.routeId).toBe(String(inventoryFixture().route.id));
  fireEvent.click(screen.getByRole('button',{name:'Volver a existencias'}));expect(screen.getByText('Producto sintético')).toBeTruthy();
 });
+it('repeats the navigation links only outside the portal shell (owner 11/12: the navbar already has them)',async()=>{
+ const {InShell}=await import('@/ui/shell-context');
+ state.session=sellerSession();vi.stubGlobal('fetch',vi.fn(async()=>reply()));
+ render(<SellerMini/>);await screen.findByText('Producto sintético');
+ expect(screen.getByRole('link',{name:'Cambiar acceso'})).toBeTruthy();
+ cleanup();vi.stubGlobal('fetch',vi.fn(async()=>reply()));
+ render(<InShell.Provider value={true}><SellerMini/></InShell.Provider>);await screen.findByText('Producto sintético');
+ expect(screen.queryByRole('link',{name:'Cambiar acceso'})).toBeNull();
+ expect(screen.queryByRole('link',{name:/Solicitudes de mercancía/})).toBeNull();
+ expect(screen.getByRole('heading',{name:'Mi minialmacén'})).toBeTruthy();
+});

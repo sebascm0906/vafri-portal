@@ -237,3 +237,15 @@ it('a definite rejection is not sent again',async()=>{
  await waitFor(()=>expect(writes()).toHaveLength(1));
  expect(screen.queryByText('Resultado por confirmar')).toBeNull();
 });
+it('seller «Solicitar mercancía» keeps the route but drops the duplicated link row inside the portal shell',async()=>{
+ const {InShell}=await import('@/ui/shell-context');
+ mock.mockImplementation(async(_s,path)=>path==='workspace'?{...response(),enabled:true,capabilities:['supply.reserve','supply.read','supply.cancel-own']}:{...response(),items:[],nextCursor:null});
+ render(<ReservationWorkspace scope={sellerScope}/>);await screen.findByText('Reservar solicitud completa');
+ expect(screen.getByRole('link',{name:'VAFRI · Cambiar acceso'})).toBeTruthy();
+ cleanup();
+ render(<InShell.Provider value={true}><ReservationWorkspace scope={sellerScope}/></InShell.Provider>);await screen.findByText('Reservar solicitud completa');
+ expect(screen.queryByRole('link',{name:'VAFRI · Cambiar acceso'})).toBeNull();
+ expect(screen.queryByRole('link',{name:'Mi minialmacén'})).toBeNull();
+ expect(screen.getByRole('heading',{name:'Solicitar mercancía'})).toBeTruthy();
+ expect(screen.getByText('Ruta')).toBeTruthy();
+});

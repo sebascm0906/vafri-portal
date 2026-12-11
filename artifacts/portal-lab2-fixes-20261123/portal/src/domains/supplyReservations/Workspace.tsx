@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import Link from 'next/link';
+import {useInShell} from '@/ui/shell-context';
 import {parseRequest,parseRequests,parseWorkspace,ReservationAccessError,scopeKey,type ReservationScope,type Reservation,type Workspace} from './contract';
 import {reservationRequest,ReservationRequestError,WAREHOUSE_ACTION_TIMEOUT_MS} from './client';
 import {readAttempt,prepareAttempt,recordReceipt,recordRejection,recordConflict,archiveResolved,serializedAttempt,type Attempt} from './journal';
@@ -16,6 +17,7 @@ export type Command=(action:string,payload:Record<string,unknown>)=>Promise<Rese
 export type OpenWarehouseRequest={request:Reservation;linkId:number};
 type WarehouseDetailView=OpenWarehouseRequest & {onBack:()=>void;onUpdated:(r:Reservation)=>void};
 export function ReservationWorkspace({scope,legacy,onAccessDenied,companyTabs,warehouseDetail}:{scope:ReservationScope;legacy?:ReactNode;onAccessDenied?:()=>void;companyTabs?:ReactNode;warehouseDetail?:WarehouseDetailView}){
+ const inShell=useInShell();
  const [shortage,setShortage]=useState<ShortLine[]|null>(null);
  const [workspace,setWorkspace]=useState<Workspace|null>(null),[rows,setRows]=useState<Reservation[]>([]),[cursor,setCursor]=useState<number|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(true),[denied,setDenied]=useState(false),[pending,setPending]=useState<Attempt|null>(null),[reload,setReload]=useState(0),[deskReload,setDeskReload]=useState(0);
  // Almacén lists refresh on their own counter: reloading the workspace would unmount the open request.
@@ -93,7 +95,7 @@ export function ReservationWorkspace({scope,legacy,onAccessDenied,companyTabs,wa
  if(denied)return <main className={styles.page}><h1>Acceso por verificar</h1><p>Tu sesión o permiso cambió. Vuelve al acceso único.</p><Link href="/">Ir al acceso único</Link></main>;
  if(workspace&&!workspace.enabled)return <>{legacy??<p>Este flujo aún no está habilitado.</p>}</>;
  const Container=warehouseDetail?"div":"main";
- return <Container className={warehouseDetail?undefined:`${styles.page} ${req.page}`}>{scope.role==='seller'&&<header className={styles.header}><Link href="/">VAFRI · Cambiar acceso</Link><Link href="/vendedor/minialmacen">Mi minialmacén</Link></header>}
+ return <Container className={warehouseDetail?undefined:`${styles.page} ${req.page}`}>{scope.role==='seller'&&!inShell&&<header className={styles.header}><Link href="/">VAFRI · Cambiar acceso</Link><Link href="/vendedor/minialmacen">Mi minialmacén</Link></header>}
  {!warehouseDetail&& <div className={req.pageHead}><div><h1>{scope.role==='seller'?'Solicitar mercancía':'Solicitudes de mercancía'}</h1>{workspace?.routeName?<p>{workspace.routeName}</p>:scope.role==='warehouse'&&<p>{companyTabs?'Todas tus bodegas, por empresa':'Tus bodegas autorizadas'}</p>}</div><button type="button" className={req.refresh} disabled={busy} onClick={()=>{setError('');refresh();}}>{busy?'Actualizando…':'Actualizar'}</button></div>
 }
  {companyTabs}

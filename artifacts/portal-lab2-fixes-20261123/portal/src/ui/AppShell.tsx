@@ -4,6 +4,7 @@ import Link from 'next/link';
 import {usePathname} from 'next/navigation';
 import {CompanyBrand} from '@/auth/CompanyBrand';
 import {activeItem,type NavGroup} from './navigation';
+import {InShell} from './shell-context';
 import s from './AppShell.module.css';
 
 const ICONS:Record<string,string>={
@@ -91,7 +92,7 @@ export function AppShell({portalLabel,companyName,brandName=companyName,userName
      onClick={()=>storeCollapsed(!collapsed)}>
      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d={collapsed?'M9 6l6 6-6 6':'M15 6l-6 6 6 6'}/></svg></button>
     {menu(false)}</aside>}
-   <div className={s.content}>{children}</div>
+   <div className={s.content}><InShell.Provider value={true}>{children}</InShell.Provider></div>
   </div>
   {open&&<div className={s.scrim} onClick={e=>{if(e.target===e.currentTarget)close();}}>
    <div ref={drawer} className={s.drawer} role="dialog" aria-modal="true" aria-label={`Menú de ${portalLabel}`} onKeyDown={e=>{
