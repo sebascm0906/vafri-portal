@@ -6,3 +6,5 @@ describe('warehouse adjustments',()=>{
 });
 
 it('limits reason to server maximum',()=>{expect(validateCount('3',0,1,'a'.repeat(1001))).toBe(false);expect(validateCount('3',0,1,'a'.repeat(1000))).toBe(true);});
+
+it('no manda filtros cuando no hay bodega elegida',()=>{expect(stockQuery(null,0,{q:'',categoryId:'',brand:'',availability:'positive'})).toBe('');});

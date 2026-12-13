@@ -22,7 +22,7 @@ it('distinguishes pending links from configured empty inventory',async()=>{
  await screen.findByText('Pendiente de configuración');
  expect(screen.queryByText('Sin existencias en esta bodega para la empresa seleccionada.')).toBeNull();
  fireEvent.click(screen.getByRole('button',{name:'Consultar Bodega 1'}));
- await screen.findByText('Sin existencias en esta bodega para la empresa seleccionada.');
+ await screen.findByText(/^Sin existencias disponibles en esta bodega para la empresa seleccionada\. Para ver productos en cero/);
  expect(screen.queryByRole('button',{name:'Consultar Bodega 2'})).toBeNull();
 });
 it('uses private GET and paginates without presenting partial totals',async()=>{
@@ -30,7 +30,7 @@ it('uses private GET and paginates without presenting partial totals',async()=>{
  render(view());await screen.findByText('Bodega 1');fireEvent.click(screen.getByRole('button',{name:'Consultar Bodega 1'}));
  await screen.findByText('Pasta');expect(screen.queryByText('SKU-1')).toBeNull();expect(screen.queryByText(/\[SKU-1\]/)).toBeNull();fireEvent.click(screen.getByRole('button',{name:'Siguiente página'}));await screen.findByText('Pasta 2');
  expect(screen.queryByText('Pasta')).toBeNull();
- expect(fetcher.mock.calls[2][0]).toBe('/portal/physical-warehouses?warehouseId=1&offset=50');
+ expect(fetcher.mock.calls[2][0]).toBe('/portal/physical-warehouses?warehouseId=1&offset=50&availability=positive');
  expect(fetcher.mock.calls[2][1]).toMatchObject({credentials:'same-origin',cache:'no-store'});
  expect(screen.queryByText(/total de existencias/i)).toBeNull();
 });
@@ -49,7 +49,7 @@ it('discards an in-flight response after scope changes',async()=>{
 });
 it('applies filters at the server and returns to first page',async()=>{
  const facets={categories:[{id:'4',name:'Remaches'}],brands:['HEREMEX']};
- const fetcher=vi.fn(async(url:string)=>{const u=new URL(url,'http://test');return response({...base,filters:facets,selectedWarehouseId:u.searchParams.get('warehouseId'),rows:u.searchParams.has('warehouseId')?[row]:[],nextOffset:u.searchParams.get('offset')==='0'&&!u.searchParams.has('q')?50:null});});vi.stubGlobal('fetch',fetcher);render(view());fireEvent.click(await screen.findByText('Consultar Bodega 1'));await screen.findByText('Pasta');fireEvent.click(screen.getByText('Siguiente página'));await waitFor(()=>expect(fetcher).toHaveBeenLastCalledWith('/portal/physical-warehouses?warehouseId=1&offset=50',expect.anything()));await screen.findByText('Pasta');fireEvent.change(screen.getByLabelText('Buscar producto'),{target:{value:'FMSI'}});fireEvent.change(screen.getByLabelText('Marca'),{target:{value:'HEREMEX'}});fireEvent.click(screen.getByText('Aplicar filtros'));await waitFor(()=>expect(fetcher).toHaveBeenLastCalledWith('/portal/physical-warehouses?warehouseId=1&offset=0&q=FMSI&brand=HEREMEX',expect.anything()));expect(screen.queryByText('Ajustar')).toBeNull();
+ const fetcher=vi.fn(async(url:string)=>{const u=new URL(url,'http://test');return response({...base,filters:facets,selectedWarehouseId:u.searchParams.get('warehouseId'),rows:u.searchParams.has('warehouseId')?[row]:[],nextOffset:u.searchParams.get('offset')==='0'&&!u.searchParams.has('q')?50:null});});vi.stubGlobal('fetch',fetcher);render(view());fireEvent.click(await screen.findByText('Consultar Bodega 1'));await screen.findByText('Pasta');fireEvent.click(screen.getByText('Siguiente página'));await waitFor(()=>expect(fetcher).toHaveBeenLastCalledWith('/portal/physical-warehouses?warehouseId=1&offset=50&availability=positive',expect.anything()));await screen.findByText('Pasta');fireEvent.change(screen.getByLabelText('Buscar producto'),{target:{value:'FMSI'}});fireEvent.change(screen.getByLabelText('Marca'),{target:{value:'HEREMEX'}});fireEvent.click(screen.getByText('Aplicar filtros'));await waitFor(()=>expect(fetcher).toHaveBeenLastCalledWith('/portal/physical-warehouses?warehouseId=1&offset=0&q=FMSI&brand=HEREMEX&availability=positive',expect.anything()));expect(screen.queryByText('Ajustar')).toBeNull();
 });
 
 it('al cambiar de pestaña o regresar no oculta ni vacía la tabla y actualiza en segundo plano',async()=>{
@@ -99,6 +99,31 @@ it.each([
  expect(screen.queryByRole('tablist',{name:'Empresa'})).toBeNull();
  expect(fetcher.mock.calls.map(([url,opts])=>[url,(opts.headers as Record<string,string>)['X-Vafri-Company']])).toEqual([
   ['/portal/physical-warehouses','3'],['/portal/physical-warehouses','1'],
-  ['/portal/physical-warehouses?warehouseId='+warehouseId+'&offset=0',company],
+  ['/portal/physical-warehouses?warehouseId='+warehouseId+'&offset=0&availability=positive',company],
  ]);
+});
+
+it('abre con «Con disponible» y sólo muestra productos en cero al pedirlos',async()=>{
+ const zero={...row,productId:'2',sku:'SKU-0',name:'[SKU-0] Sin piezas',quantity:0,reserved:0,available:0};
+ const fetcher=vi.fn(async(url:string)=>{const u=new URL(url,'http://test');const mode=u.searchParams.get('availability')??'all';
+  const rows=!u.searchParams.has('warehouseId')?[]:[row,zero].filter(r=>mode==='all'||mode==='positive'&&r.available>0||mode==='zero'&&r.available===0);
+  return response({...base,selectedWarehouseId:u.searchParams.get('warehouseId'),rows});});
+ vi.stubGlobal('fetch',fetcher);render(view());
+ expect(await screen.findByText('Consultar Bodega 1')).toBeTruthy();
+ expect(fetcher.mock.calls[0][0]).toBe('/portal/physical-warehouses');
+ fireEvent.click(screen.getByText('Consultar Bodega 1'));await screen.findByText('Pasta');
+ expect(fetcher).toHaveBeenLastCalledWith('/portal/physical-warehouses?warehouseId=1&offset=0&availability=positive',expect.anything());
+ expect((screen.getByLabelText('Disponibilidad') as HTMLSelectElement).value).toBe('positive');
+ expect(screen.queryByText('Sin piezas')).toBeNull();
+ fireEvent.change(screen.getByLabelText('Disponibilidad'),{target:{value:'all'}});fireEvent.click(screen.getByText('Aplicar filtros'));
+ await screen.findByText('Sin piezas');expect(screen.getByText('Pasta')).toBeTruthy();
+ expect(fetcher).toHaveBeenLastCalledWith('/portal/physical-warehouses?warehouseId=1&offset=0',expect.anything());
+ fireEvent.change(screen.getByLabelText('Disponibilidad'),{target:{value:'zero'}});fireEvent.click(screen.getByText('Aplicar filtros'));
+ await waitFor(()=>expect(fetcher).toHaveBeenLastCalledWith('/portal/physical-warehouses?warehouseId=1&offset=0&availability=zero',expect.anything()));
+ await screen.findByText('Sin piezas');expect(screen.queryByText('Pasta')).toBeNull();
+});
+it('con «Con disponible» y todo en cero explica cómo ver los productos en cero',async()=>{
+ vi.stubGlobal('fetch',vi.fn(async(url:string)=>response({...base,selectedWarehouseId:url.includes('warehouseId')?'1':null,rows:[]})));
+ render(view());fireEvent.click(await screen.findByText('Consultar Bodega 1'));
+ await screen.findByText('Sin existencias disponibles en esta bodega para la empresa seleccionada. Para ver productos en cero elige «Sin disponible» o «Todas» en Disponibilidad.');
 });

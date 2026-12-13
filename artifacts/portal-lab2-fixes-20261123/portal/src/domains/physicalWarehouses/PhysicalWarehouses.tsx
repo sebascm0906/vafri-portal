@@ -6,7 +6,7 @@ import type {WarehouseResult,StockRow} from './contract';
 import {loadWarehouses,OperationalInventoryContext,type OperationalWarehouse,useOperationalWarehouses} from './operational';
 import {AdjustmentHistory} from './AdjustmentHistory';
 import {AdjustmentForm} from './AdjustmentForm';
-import {emptyFilters,type StockFilters} from './adjustment';
+import {defaultStockFilters,isDefaultStockFilters,type StockFilters} from './adjustment';
 import styles from './PhysicalWarehouses.module.css';
 import {productName} from '../productName';
 import {CompanyTabs,UNIFIED_ACCESS,type ScopeCompany} from '../warehouseScope/CompanyTabs';
@@ -59,7 +59,7 @@ function ScopedWarehouses({scope}:{scope:PortalScope}){
 }
 
 function WarehouseView({scope,operational,tabs}:{scope:PortalScope;operational?:OperationalWarehouse;tabs?:ReactNode}){
- const [filters,setFilters]=useState<StockFilters>(emptyFilters),[draft,setDraft]=useState<StockFilters>(emptyFilters),[adjusting,setAdjusting]=useState<StockRow|null>(null);
+ const [filters,setFilters]=useState<StockFilters>(defaultStockFilters),[draft,setDraft]=useState<StockFilters>(defaultStockFilters),[adjusting,setAdjusting]=useState<StockRow|null>(null);
  const editing=useRef(false);editing.current=!!adjusting;
  const [data,setData]=useState<WarehouseResult|null>(null);
  const [selected,setSelected]=useState<string|null>(operational?.warehouse.id??null),[offset,setOffset]=useState(0),[history,setHistory]=useState<number[]>([]);
@@ -114,7 +114,7 @@ function WarehouseView({scope,operational,tabs}:{scope:PortalScope;operational?:
    </form>}
    {warehouse&&<section className={styles.detail} aria-label="Detalle de existencias">{!operational&&<h2>{warehouse.name} · {data.companyName}</h2>}
     {!warehouse.configured?<p>Pendiente de configuración para esta empresa.</p>:<>
-     {!data.rows.length?<p>{Object.values(filters).some(v=>v&&v!=='all')?'No hay existencias que coincidan con estos filtros.':(operational?'Sin existencias en esta bodega.':'Sin existencias en esta bodega para la empresa seleccionada.')}</p>:<>
+     {!data.rows.length?<p>{isDefaultStockFilters(filters)?(operational?'Sin existencias disponibles en esta bodega.':'Sin existencias disponibles en esta bodega para la empresa seleccionada.')+' Para ver productos en cero elige «Sin disponible» o «Todas» en Disponibilidad.':Object.values(filters).some(v=>v&&v!=='all')?'No hay existencias que coincidan con estos filtros.':(operational?'Sin existencias en esta bodega.':'Sin existencias en esta bodega para la empresa seleccionada.')}</p>:<>
       <p>Página {history.length+1} · Cantidades por producto, unidad y ubicación. No se presentan totales agregados.</p>
       <div className={styles.tableWrap} tabIndex={0} role="region" aria-label="Existencias por producto"><table><thead><tr><th>Producto</th><th>Unidad</th><th>Ubicación</th><th>Física</th><th>Reservada</th><th>Disponible</th>{data.canAdjust&&<th>Acciones</th>}</tr></thead><tbody>{data.rows.map((row,index)=><tr key={`${row.productId}:${row.location}:${index}`}><td><strong>{productName(row.name)}</strong><small>{[row.originalKey,row.fmsi,row.brand,row.categoryName].filter(Boolean).join(" · ")}</small></td><td>{unitLabel(row.uom)}</td><td>{row.location}<small>{[row.lotName,row.packageName].filter(Boolean).join(" · ")}</small></td><td>{number(row.quantity)}</td><td>{number(row.reserved)}</td><td>{number(row.available)}</td>{data.canAdjust&&<td><button disabled={!!adjusting} onClick={()=>setAdjusting(row)}>Ajustar</button></td>}</tr>)}</tbody></table></div>
      </>}
