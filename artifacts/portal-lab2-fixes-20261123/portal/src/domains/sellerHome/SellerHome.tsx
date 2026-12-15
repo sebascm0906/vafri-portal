@@ -39,7 +39,7 @@ export function SellerHome(){
   {data?.error&&<p role="alert" className={s.alert}>{data.error}</p>}
   {(w?.state==='not_departed'||w?.state==='no_load'||returned.length>0)&&<ul className={s.alerts} aria-label="Avisos">
    {w?.state==='not_departed'&&<li>Tu carga todavía no sale del almacén. <Link href="/vendedor/solicitudes">Revisa tu solicitud de mercancía</Link></li>}
-   {w?.state==='no_load'&&<li>No tienes carga en esta empresa. <Link href="/vendedor/solicitudes">Pide tu mercancía</Link></li>}
+   {w?.state==='no_load'&&<li>No tienes carga vigente. <Link href="/vendedor/solicitudes">Pide tu mercancía</Link></li>}
    {returned.length>0&&<li>{returned.length===1?'Atención devolvió 1 alta de cliente':`Atención devolvió ${returned.length} altas de cliente`}. <Link href="/vendedor/clientes">Corrígela</Link></li>}
   </ul>}
   {sum&&<div className={s.kpis}>

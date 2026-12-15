@@ -62,9 +62,9 @@ export function SellerSales(){
   {!current&&<p role="status">Consultando inventario disponible…</p>}
   {current?.error&&<p role="alert" className={s.error}>{current.error} <button type="button" onClick={reload}>Reintentar</button></p>}
   {data&&data.state!=='ready'&&<div className={s.notice} role="status">{
-   data.state==='no_load'?'No tienes una carga asignada en esta empresa. Cuando Almacén te asigne una y salga, aquí podrás vender.':
+   data.state==='no_load'?'No tienes una carga asignada. Cuando Almacén te asigne una y salga, aquí podrás vender.':
    data.state==='not_departed'?'Tu carga todavía no ha salido del almacén. Podrás vender en cuanto se registre la salida.':
-   'Tienes más de una carga vigente en esta empresa. Avisa a Almacén para resolverlo.'}</div>}
+   'Tienes más de una carga vigente. Avisa a Almacén para resolverlo.'}</div>}
   {data?.commercialQuotations==='commercial-quotation/1'&&<nav className={s.documentNav} aria-label="Documentos comerciales"><a href="#vender">Vender</a><a href="#ventas">Ventas</a><a href="#cotizaciones">Cotizaciones</a></nav>}
   {data?.state==='ready'&&<>
    {customer&&<div hidden={view!=='sell'}><SaleForm key={`${scopeKey}:${customer.id}:${data.catalogRevision??revision}`} data={data} customer={customer} onBack={()=>setCustomerId(null)} onSold={next=>{setSales(next);}} onReload={reload}/></div>}
