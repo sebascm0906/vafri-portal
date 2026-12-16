@@ -10,8 +10,10 @@ export type MinimumSource='legacy'|'brand'|'none';
 export type MinimumRule={discountPct:number;promptPaymentPct:number};
 export type LegacyMinimum={value:string;legacyId:string;clave:string;fmsi:string;formula:string;brand:string;price:string;count:number};
 export type MinimumProposal={value:string;source:MinimumSource;label:string;detail:string};
+/** FV that is not tacón is kept in Bodega 2 (Vafri, 2026-12-16). Absent on an older Odoo. */
+export type SecondBodega={brand:string;linkId:string;taconFormulas:string[]};
 export type Options = {scope:Scope;role:'management'|'submanagement';canCreate:boolean;companies:CompanyOption[];brands:{name:string;companyRole:'vafri'|'fv'}[];
- vafriBrands:string[];fortroLines:string[];formulas:string[];variantFormulas:string[];types:string[];subtypes:string[];aliasesEnabled:boolean;recent:Summary[];
+ secondBodega?:SecondBodega|null;vafriBrands:string[];fortroLines:string[];formulas:string[];variantFormulas:string[];types:string[];subtypes:string[];aliasesEnabled:boolean;recent:Summary[];
  minimumRules:Record<string,MinimumRule>;brandSpelling:Record<string,string>};
 export type Match = {id:string;code:string;name:string;brand:string;formula:string;active:boolean;operational:boolean;bodega:string;reason:string};
 export type Check = {scope:Scope;clave:string;brand:string;formula:string;suggestedCompanyRole:'vafri'|'fv'|null;duplicates:Match[];similar:Match[];legacyMinimum:LegacyMinimum|null};
@@ -54,6 +56,7 @@ export function validOptions(v:unknown,scope:PortalScope):v is Options{
  if(!Array.isArray(v.brands)||!v.brands.every(b=>object(b)&&str(b.name)&&['vafri','fv'].includes(b.companyRole as string)))return false;
  if(!['vafriBrands','fortroLines','formulas','variantFormulas','types','subtypes'].every(k=>strings(v[k])))return false;
  if(!object(v.minimumRules)||!Object.values(v.minimumRules).every(r=>object(r)&&pct(r.discountPct)&&pct(r.promptPaymentPct)))return false;
+ if(v.secondBodega!==undefined&&v.secondBodega!==null&&!(object(v.secondBodega)&&str(v.secondBodega.brand)&&id(v.secondBodega.linkId)&&strings(v.secondBodega.taconFormulas)))return false;
  if(!object(v.brandSpelling)||!Object.values(v.brandSpelling).every(str))return false;
  return Array.isArray(v.recent)&&v.recent.every(summary);
 }
@@ -91,6 +94,17 @@ export function companyForBrand(brand:string,options:Pick<Options,'vafriBrands'|
  if(!key)return undefined;
  const role=options.vafriBrands.includes(key)?'vafri':'fv';
  return options.companies.find(c=>c.role===role);
+}
+const plain=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/\s+/g,' ').toUpperCase();
+/** Same rule as Odoo: the type decides when captured, then fórmula, then how the description starts. */
+export function isTacon(form:Pick<Form,'type'|'formula'|'description'>,formulas:string[]){
+ if(plain(form.type))return plain(form.type).includes('TACON');
+ return formulas.includes(plain(form.formula))||/^(PASTA )?TACON\b/.test(plain(form.description));
+}
+export function suggestedLink(form:Form,company:CompanyOption,options:Pick<Options,'secondBodega'>){
+ const second=options.secondBodega;
+ if(second&&company.role==='vafri'&&form.brand.trim().toUpperCase()===second.brand&&company.links.some(l=>l.id===second.linkId)&&!isTacon(form,second.taconFormulas))return second.linkId;
+ return company.suggestedLinkId??company.links[0]?.id??'';
 }
 /** Quick checks before asking Odoo; the server repeats every rule. */
 export function localErrors(form:Form,options:Pick<Options,'fortroLines'>):FieldError[]{

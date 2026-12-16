@@ -203,3 +203,17 @@ it('fills the minimum by itself, follows Lista A and brand until edited, and sho
  expect(posts[0].product.minimum).toBe('57.47');
  expect(within(review).getByText(/origen: sistema anterior/)).toBeTruthy();
 });
+
+it('sends FV that is not tacón to Vafri, Bodega 2, and keeps a bodega chosen by hand',async()=>{
+ const second={...options,secondBodega:{brand:'FV',linkId:'10',taconFormulas:['CERAMETALICO','VC-SD']},
+  companies:[{...options.companies[0],links:[...options.companies[0].links,{id:'10',label:'Bodega B2 · Bodega 2',location:'B2VA/Stock'}]},options.companies[1]]};
+ vi.stubGlobal('fetch',vi.fn(async()=>json(second)));render(view());
+ const set=async(label:RegExp,value:string)=>fireEvent.change(await screen.findByLabelText(label),{target:{value}});
+ const bodega=()=>(screen.getByLabelText(/^Bodega \*/) as HTMLSelectElement).value;
+ await set(/^Marca \*/,'fv');expect(bodega()).toBe('10');
+ await set(/^Fórmula/,'VC-SD');expect(bodega()).toBe('1');
+ await set(/^Tipo/,'Balata');expect(bodega()).toBe('10');
+ await set(/^Tipo/,'Tacón Cerametálico');expect(bodega()).toBe('1');
+ await set(/^Marca \*/,'TL');expect(bodega()).toBe('1');
+ await set(/^Marca \*/,'FV');await set(/^Bodega \*/,'10');await set(/^Tipo/,'Pasta Tacon');expect(bodega()).toBe('10');
+});

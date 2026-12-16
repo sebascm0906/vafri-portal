@@ -4,7 +4,7 @@ import {PortalScopeContext} from '@/auth/PortalGuard';
 import {PortalApi,type PortalScope} from '@/auth/portal-api';
 import {PortalWorkspaceContext} from '@/auth/portal-workspace-context';
 import {EMPTY,MESSAGES,companyForBrand,localDateTime,localErrors,money,productPayload,proposeMinimum,tiers,validCheck,validOptions,validSubmit,
- type Check,type FieldError,type Form,type Options,type Submit} from './contract';
+ suggestedLink,type Check,type FieldError,type Form,type Options,type Submit} from './contract';
 import s from './ProductOnboarding.module.css';
 import {unitLabel} from '@/lib/pieces';
 
@@ -57,11 +57,11 @@ function ScopedOnboarding({scope}:{scope:PortalScope}){
  const update=useCallback((key:keyof Form,value:string)=>{
   setForm(f=>{
    const next={...f,[key]:value};
-   if(key==='brand'&&!companyTouched&&options){
-    const company=companyForBrand(value,options);
-    if(company){next.ownerCompanyId=company.id;next.linkId=company.suggestedLinkId??company.links[0]?.id??'';}
+   if(['brand','type','formula','description'].includes(key)&&!companyTouched&&options){
+    const company=companyForBrand(next.brand,options);
+    if(company){next.ownerCompanyId=company.id;next.linkId=suggestedLink(next,company,options);}
    }
-   if(key==='ownerCompanyId'&&options){const company=options.companies.find(c=>c.id===value);next.linkId=company?.suggestedLinkId??company?.links[0]?.id??'';}
+   if(key==='ownerCompanyId'&&options){const company=options.companies.find(c=>c.id===value);next.linkId=company?suggestedLink(next,company,options):'';}
    return next;
   });
   setPreview(null);setErrors(es=>es.filter(e=>e.field!==key));setError('');
@@ -205,7 +205,7 @@ function ScopedOnboarding({scope}:{scope:PortalScope}){
       {fieldError('linkId')&&<span className={s.fieldError}>{fieldError('linkId')}</span>}
      </label>
     </div>
-    <p className={s.hint}>Se sugiere por la marca: {options.vafriBrands.join(', ')} van a Vafri, Bodega 1; las demás, a Fricciones, Bodega 2.
+    <p className={s.hint}>Se sugiere por la marca: {options.vafriBrands.join(', ')} van a Vafri, Bodega 1; las demás, a Fricciones, Bodega 2.{options.secondBodega&&` Lo ${options.secondBodega.brand} que no es tacón ni pasta tacón va a Vafri, Bodega 2.`}
      {suggested&&owner&&suggested.id!==owner.id&&<strong className={s.warn}> La marca {form.brand.trim().toUpperCase()} normalmente va a {suggested.name}.</strong>}</p>
    </fieldset>
    <fieldset disabled={!editable||!options.canCreate||!!preview}>
