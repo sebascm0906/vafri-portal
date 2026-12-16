@@ -150,7 +150,7 @@ function AddProduct({scope,fraction:f,exclude,onPick,onClose,onDenied}:{scope:Re
   <label className={req.field}>Agregar producto de esta bodega<input ref={input} type="search" value={query} maxLength={100} placeholder="Nombre o clave" onChange={e=>setQuery(e.target.value)}/></label>
   {loading&&<p role="status" className={req.note}>Buscando…</p>}{error&&<p role="alert" className={req.error}>{error}</p>}
   {!loading&&query.trim()&&!shown.length&&!error&&<p className={req.note}>Sin coincidencias.</p>}
-  {shown.length>0&&<ul className={req.addList}>{shown.slice(0,8).map(p=><li key={p.id}><div className={req.product}><Clave name={p.name} code={p.code}/><span className={req.uom}>{p.available===undefined?p.uom:`Disponible ${qty(p.available)} ${unitLabel(p.uom)}`}</span></div>
+  {shown.length>0&&<ul className={req.addList}>{shown.slice(0,8).map(p=><li key={p.id}><div className={req.product}><Clave name={p.name} code={p.code} catalogKey={p.key} formula={p.formula} brand={p.brand}/><span className={req.uom}>{p.available===undefined?p.uom:`Disponible ${qty(p.available)} ${unitLabel(p.uom)}`}</span></div>
    <button type="button" className={req.quiet} disabled={p.available!==undefined&&p.available<=0} aria-label={`Agregar ${p.name}`} onClick={()=>onPick(p)}>{p.available!==undefined&&p.available<=0?'Sin existencia':'Agregar'}</button></li>)}</ul>}
   <button type="button" className={req.quiet} onClick={onClose}>Cancelar</button>
  </div>;
