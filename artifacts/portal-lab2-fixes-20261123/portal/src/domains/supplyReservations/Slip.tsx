@@ -11,9 +11,17 @@ export function splitProduct(name:string,code?:string){
  return {clave:code?.trim()??'',name:productDisplayName(name,code)};
 }
 
-export function Clave({name,code}:{name:string;code?:string}){
+/** The clave people know (catalog key) instead of the compound internal code, plus formula and brand as their
+ own data (warehouse report 2026-12-15). The same key exists in two brands for some products: brand stays visible. */
+export function Clave({name,code,catalogKey,formula,brand}:{name:string;code?:string;catalogKey?:string;formula?:string;brand?:string}){
  const p=splitProduct(name,code);
- return <><span className={req.clave}>{p.clave||'Sin clave'}</span><span className={req.pname}>{p.name}</span></>;
+ return <><span className={req.clave}>{catalogKey?.trim()||p.clave||'Sin clave'}</span><span className={req.pname}>{p.name}</span><ProductTags formula={formula} brand={brand}/></>;
+}
+
+export function ProductTags({formula,brand}:{formula?:string;brand?:string}){
+ const f=formula?.trim(),b=brand?.trim();
+ if(!f&&!b)return null;
+ return <span className={req.tags}>{f&&<span className={req.formula}>Fórmula {f}</span>}{b&&<span>{b}</span>}</span>;
 }
 
 const STEPS:{key:Reservation['state'];label:string}[]=[{key:'reserved',label:'Reservada'},{key:'preparing',label:'En preparación'},{key:'completed',label:'Surtida'}];

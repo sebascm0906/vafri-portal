@@ -9,7 +9,7 @@ export const REDUCE_REASONS=['Sin existencia suficiente','Merma o producto daña
 export const INCREASE_REASONS=['Ajuste acordado con el vendedor','Otro'] as const;
 export const ADDED_REASON='Agregado por Almacén';
 
-export type PrepLine={productId:number;productName:string;productCode:string;uom:string;rounding:number;
+export type PrepLine={productId:number;productName:string;productCode:string;catalogKey?:string;formula?:string;brand?:string;uom:string;rounding:number;
  /** Seller quantity; null for a product Almacén added. */requested:number|null;
  /** Last quantity saved on the server (draft), used to decide whether a reason is needed. */saved:number|null;
  available:number|null;input:string;reasonKind:string;reasonText:string;ready:boolean;added:boolean};
@@ -28,7 +28,7 @@ export function initialLines(f:Fraction):PrepLine[]{
  return f.draftLines.map(d=>{
   const requested=original.get(d.productId)??null;
   const available=f.availability?.[String(d.productId)]??null;
-  const base={productId:d.productId,productName:d.productName,productCode:d.productCode,uom:d.uom,rounding:d.rounding,requested,saved:d.quantity,available,ready:false,added:requested===null};
+  const base={productId:d.productId,productName:d.productName,productCode:d.productCode,catalogKey:d.catalogKey,formula:d.formula,brand:d.brand,uom:d.uom,rounding:d.rounding,requested,saved:d.quantity,available,ready:false,added:requested===null};
   const fallback=defaultQuantity(base);
   // A draft saved earlier (older screen) is kept only while it still fits Disponible.
   const keepDraft=!!d.reason&&(available===null||d.quantity<=available+1e-9);
@@ -41,7 +41,7 @@ export function initialLines(f:Fraction):PrepLine[]{
 }
 
 export function addedLine(p:Product):PrepLine{
- return {productId:p.id,productName:p.name,productCode:p.code,uom:p.uom,rounding:p.rounding,requested:null,saved:null,available:p.available??null,input:'',reasonKind:'',reasonText:'',ready:false,added:true};
+ return {productId:p.id,productName:p.name,productCode:p.code,catalogKey:p.key,formula:p.formula,brand:p.brand,uom:p.uom,rounding:p.rounding,requested:null,saved:null,available:p.available??null,input:'',reasonKind:'',reasonText:'',ready:false,added:true};
 }
 
 export function needsReason(l:PrepLine){

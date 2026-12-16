@@ -67,7 +67,7 @@ function Received({request:r,fraction:f,capabilities,command,disabled,onUpdated,
 function ProductTable({fraction:f}:{fraction:Fraction}){
  return <table className={`${req.table} ${desk.table}`}><thead><tr><th scope="col">Producto</th><th scope="col">Pidió</th><th scope="col">Disponible</th></tr></thead>
   <tbody>{f.originalLines.map(l=>{const a=f.availability?.[String(l.productId)];const short=a!==undefined&&a<l.quantity;return <tr key={l.productId}>
-   <th scope="row"><Clave name={l.productName} code={l.productCode}/>{short&&<span className={desk.short}>Faltante</span>}</th>
+   <th scope="row"><Clave name={l.productName} code={l.productCode} catalogKey={l.catalogKey} formula={l.formula} brand={l.brand}/>{short&&<span className={desk.short}>Faltante</span>}</th>
    <td>{qty(l.quantity)} <span className={req.uom}>{unitLabel(l.uom)}</span></td><td data-short={short||undefined}>{a===undefined?'—':qty(a)}</td></tr>;})}</tbody></table>;
 }
 
@@ -97,7 +97,7 @@ function Preparation({scope,request:r,fraction:f,capabilities,command,disabled,o
   <h3 className={desk.reviewTitle}>{allZero?'Terminar sin surtir':'Terminar solicitud'}</h3>
   <p>{allZero?'No se surte ningún producto: se libera la reserva y no sale mercancía.':`Se moverá la mercancía de ${f.physicalWarehouseName} hacia ${f.destination?.name??'su destino'} y la carga sale con estas cantidades. Es definitivo y se aplica completo o nada.`}{r.fulfillment==='parcel'?' La salida no confirma la entrega al cliente.':''}</p>
   <table className={req.table}><thead><tr><th scope="col">Producto</th><th scope="col">Pidió</th><th scope="col">Surtir</th></tr></thead><tbody>{lines.map(l=><tr key={l.productId} data-short={(l.requested!==null&&Number(l.input)<l.requested)||undefined}>
-   <th scope="row"><Clave name={l.productName} code={l.productCode}/>{needsReason(l)&&<span className={req.uom}>{reasonOf(l)}</span>}</th>
+   <th scope="row"><Clave name={l.productName} code={l.productCode} catalogKey={l.catalogKey} formula={l.formula} brand={l.brand}/>{needsReason(l)&&<span className={req.uom}>{reasonOf(l)}</span>}</th>
    <td>{l.requested===null?'—':qty(l.requested)}</td><td>{qty(Number(l.input))} <span className={req.uom}>{unitLabel(l.uom)}</span></td></tr>)}</tbody></table>
   <div className={req.reviewActions}><button type="button" className={req.submit} disabled={disabled||!canFinish} onClick={()=>void finish()}>{allZero?'Confirmar sin traslado':'Confirmar y mover mercancía'}</button>
   <button type="button" className={req.secondary} disabled={disabled} onClick={()=>setReview(false)}>Volver a revisar</button></div>
@@ -105,7 +105,7 @@ function Preparation({scope,request:r,fraction:f,capabilities,command,disabled,o
  return <section className={desk.block} aria-label="Preparación">
   <div className={desk.progress}><strong>{ready} de {lines.length} listos</strong><span className={desk.progressBar} aria-hidden="true"><span style={{width:`${lines.length?ready/lines.length*100:0}%`}}/></span></div>
   <ul className={desk.prepLines}>{lines.map(l=>{const problem=lineProblem(l);const def=defaultQuantity(l);return <li key={l.productId} className={desk.prepLine} data-ready={l.ready||undefined}>
-   <div className={desk.prepProduct}><Clave name={l.productName} code={l.productCode}/>
+   <div className={desk.prepProduct}><Clave name={l.productName} code={l.productCode} catalogKey={l.catalogKey} formula={l.formula} brand={l.brand}/>
     {l.added&&<span className={desk.addedTag}>Agregado por Almacén</span>}{shortage(l)&&<span className={desk.short}>Faltante</span>}</div>
    <div className={desk.prepNumbers}>
     <div className={desk.cell}><span className={desk.cellLabel}>Pidió</span><span className={desk.cellValue}>{l.requested===null?'—':qty(l.requested)}</span></div>
@@ -163,7 +163,7 @@ function Finished({request:r,fraction:f}:{request:Reservation;fraction:Fraction}
  return <section className={desk.block} aria-label="Resultado">
   <p className={desk.outcome} data-state={f.state}>{f.state==='confirmed'?`Salida confirmada${f.pickingId?` · movimiento #${f.pickingId}`:''}${f.updatedAt?` · ${when(f.updatedAt)}`:''}`:f.state==='released'?'Terminada sin traslado: se liberó la reserva.':'El vendedor canceló la solicitud y la reserva quedó libre.'}</p>
   <table className={`${req.table} ${desk.table}`}><thead><tr><th scope="col">Producto</th><th scope="col">Pidió</th><th scope="col">Surtido</th></tr></thead><tbody>{ids.map(id=>{const o=original.get(id),x=final.get(id);const l=(x??o)!;const short=!!o&&!!x&&x.quantity<o.quantity;return <tr key={id} data-short={short||undefined}>
-   <th scope="row"><Clave name={l.productName} code={l.productCode}/>{x?.reason&&<span className={req.uom}>{x.reason}</span>}</th>
+   <th scope="row"><Clave name={l.productName} code={l.productCode} catalogKey={l.catalogKey} formula={l.formula} brand={l.brand}/>{x?.reason&&<span className={req.uom}>{x.reason}</span>}</th>
    <td>{o?qty(o.quantity):'—'}</td><td>{x?qty(x.quantity):'—'} <span className={req.uom}>{unitLabel(l.uom)}</span></td></tr>;})}</tbody></table>
   {r.fulfillment==='parcel'&&f.state==='confirmed'&&<p className={req.note}>La salida por paquetería no confirma la entrega al cliente.</p>}
  </section>;
