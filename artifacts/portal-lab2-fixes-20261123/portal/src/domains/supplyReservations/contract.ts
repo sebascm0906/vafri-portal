@@ -16,9 +16,9 @@ export function scopeKey(scope:ReservationScope){
  assertScope(scope);
  return JSON.stringify(scope.role==='seller'?['seller',scope.identityId,scope.assignmentId,[...scope.companyIds].sort((a,b)=>a-b)]:['warehouse',scope.identityId,scope.companyId,scope.accessId]);
 }
-export type Product={id:number;name:string;code:string;uom:string;rounding:number;companyId:number;/** Almacén only: free stock in that warehouse. */available?:number;/** Printed catalog key and brand (seller search). */key?:string;brand?:string};
+export type Product={id:number;name:string;code:string;uom:string;rounding:number;companyId:number;/** Almacén only: free stock in that warehouse. */available?:number;/** Printed catalog key and brand (seller search). */key?:string;brand?:string;/** VFB/VFC/VFR… from the catalog, never derived from the clave. */formula?:string};
 export type Customer={id:number;name:string;companyIds:number[]};
-export type ReservationLine={productId:number;quantity:number;productName:string;productCode:string;uomId:number;uom:string;rounding:number;companyId?:number;linkId?:number;reason?:string};
+export type ReservationLine={productId:number;quantity:number;productName:string;productCode:string;uomId:number;uom:string;rounding:number;companyId?:number;linkId?:number;reason?:string;/** Catalog data Odoo sends since 2026-12-16; absent in older answers. */catalogKey?:string;brand?:string;formula?:string};
 export type Fraction={linkId:number;companyId:number;warehouseId:number;physicalWarehouseId:number;warehouseName:string;physicalWarehouseName:string;state:'reserved'|'preparing'|'confirmed'|'released'|'cancelled';revision:number;originalLines:ReservationLine[];draftLines:ReservationLine[];finalLines:ReservationLine[]|null;pickingId:number|null;authority:'warehouse_confirmation'|null;canStart:boolean;canDraft:boolean;canConfirm:boolean;blockingReason:string|null;destination:{id:number;name:string;usage:string}|null;/** Almacén, open fractions: «Disponible» per product id (free stock + this fraction's reservation). */availability?:Record<string,number>|null;updatedAt?:string};
 /** Parcel carriers (owner 2026-11-28). */
 export type Carrier='paquete_express'|'tres_guerras';
@@ -47,7 +47,7 @@ export function parseWorkspace(value:unknown,s:ReservationScope):Workspace{
 }
 function lines(value:unknown,s:ReservationScope,original:boolean):ReservationLine[]{
  requireValue(Array.isArray(value));const seen=new Set<number>();
- for(const l of value){requireValue(object(l)&&id(l.productId)&&!seen.has(l.productId)&&number(l.quantity)&&l.quantity>=0&&id(l.uomId)&&text(l.productName)&&text(l.productCode)&&text(l.uom)&&number(l.rounding)&&l.rounding>0);seen.add(l.productId);
+ for(const l of value){requireValue(object(l)&&id(l.productId)&&!seen.has(l.productId)&&number(l.quantity)&&l.quantity>=0&&id(l.uomId)&&text(l.productName)&&text(l.productCode)&&text(l.uom)&&number(l.rounding)&&l.rounding>0&&[l.catalogKey,l.brand,l.formula].every(x=>x===undefined||text(x)));seen.add(l.productId);
   requireValue(Math.abs(l.quantity/l.rounding-Math.round(l.quantity/l.rounding))<1e-6);
   if(original)requireValue(companyAllowed(l.companyId,s)&&id(l.linkId)&&l.quantity>0);
   else requireValue(text(l.reason));
@@ -75,7 +75,7 @@ export function parseRequest(value:unknown,s:ReservationScope):Reservation{
 }
 function page(value:unknown,s:ReservationScope){const v=envelope(value,s);requireValue(Array.isArray(v.items)&&(v.nextCursor===null||id(v.nextCursor)));return {items:v.items,nextCursor:v.nextCursor as number|null};}
 export function parseRequests(value:unknown,s:ReservationScope){const p=page(value,s);const items=p.items.map(x=>parseRequest(x,s));requireValue(new Set(items.map(x=>x.requestId.toLowerCase())).size===items.length);return {...p,items};}
-export function parseProducts(value:unknown,s:ReservationScope){const p=page(value,s);for(const v of p.items)requireValue(object(v)&&id(v.id)&&text(v.name)&&text(v.code)&&text(v.uom)&&number(v.rounding)&&v.rounding>0&&companyAllowed(v.companyId,s)&&(v.available===undefined||(number(v.available)&&v.available>=0))&&(v.key===undefined||typeof v.key==='string')&&(v.brand===undefined||typeof v.brand==='string'));requireValue(new Set(p.items.map(x=>(x as Obj).id)).size===p.items.length);return {...p,items:p.items as Product[]};}
+export function parseProducts(value:unknown,s:ReservationScope){const p=page(value,s);for(const v of p.items)requireValue(object(v)&&id(v.id)&&text(v.name)&&text(v.code)&&text(v.uom)&&number(v.rounding)&&v.rounding>0&&companyAllowed(v.companyId,s)&&(v.available===undefined||(number(v.available)&&v.available>=0))&&(v.key===undefined||typeof v.key==='string')&&(v.brand===undefined||typeof v.brand==='string')&&(v.formula===undefined||typeof v.formula==='string'));requireValue(new Set(p.items.map(x=>(x as Obj).id)).size===p.items.length);return {...p,items:p.items as Product[]};}
 export function parseCustomers(value:unknown,s:ReservationScope){const p=page(value,s);requireValue(s.role==='seller');for(const v of p.items)requireValue(object(v)&&id(v.id)&&text(v.name)&&Array.isArray(v.companyIds)&&v.companyIds.length>0&&v.companyIds.every(x=>companyAllowed(x,s)));return {...p,items:p.items as Customer[]};}
 /** Almacén views (owner 2026-11-28). Terminadas keeps only the last `doneDays` days; older ones live in Historial. */
 export type Stage='received'|'preparing'|'done'|'history';

@@ -39,7 +39,7 @@ export const SETTLEMENT_ERRORS:Record<string,string>={
  dependency_pending_credit:'Esta venta a crédito ya no está pendiente de entrega. Actualiza la pantalla.',
  idempotency_conflict:'Este registro ya se envió con otros datos. Actualiza la pantalla.',
  invalid_request:'Odoo no aceptó los datos o la firma. Revisa la firma y vuelve a intentar.',
- assignment_required:'No tienes una carga vigente en esta empresa.',
+ assignment_required:'No tienes una carga vigente.',
 };
 
 export type Signature={signerName:string;imageData:string};

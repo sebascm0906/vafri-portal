@@ -102,7 +102,7 @@ export function maxDiscount(unitPrice:number,minimumGross:string):number{
 }
 export const money=(cents:number)=>(cents/100).toLocaleString('es-MX',{style:'currency',currency:'MXN'});
 export const REASONS:Record<string,string>={
- customer_not_authorized:'Cliente no autorizado en esta empresa',invoice_date_missing:'Factura sin fecha de emisión',overdue_balance:'Saldo vencido',
+ customer_not_authorized:'Cliente no autorizado',invoice_date_missing:'Factura sin fecha de emisión',overdue_balance:'Saldo vencido',
  commercial_configuration_invalid:'Sin precio válido en su lista',product_unavailable:'Producto no disponible para venta',quantity_pricing_unsupported:'Precio por volumen no soportado',
 };
 export const PENDING:Record<string,string>={
@@ -117,7 +117,7 @@ export const ERRORS:Record<string,string>={
  mixed_load_unsupported:'Hay otra carga con los mismos productos en ruta. Avisa a Almacén.',
  minimum_configuration_invalid:'El precio quedaría por debajo del mínimo autorizado.',
  weekly_close_conflict:'La semana de esta carga ya está en cierre.',
- assignment_required:'No tienes una carga vigente en esta empresa.',
+ assignment_required:'No tienes una carga vigente.',
  idempotency_conflict:'Esta venta ya se registró con otros datos. Actualiza la pantalla.',
  scope_mismatch:'La venta no corresponde a tu carga o ruta. Actualiza la pantalla.',
  // Same commercial rules the app explains before sending (vafri_commercial_request).
@@ -130,12 +130,13 @@ export const ERRORS:Record<string,string>={
  credit_requires_invoice:'La venta a crédito requiere factura de Fricciones. Marca «Con factura» o véndela de contado.',
 };
 
-/** «week:MORELIA:2026-11-30» → «Ruta Morelia · semana del 30/11» (owner 2026-11-29: no internal codes for sellers). */
+/** «week:MORELIA:2026-11-30» → «Ruta Morelia · recorrido desde el 30/11» (owner 2026-11-29: no internal codes for sellers).
+ The route stays open until Gerencia closes it (07/12), so «semana del 30/11» read as an old week on 17/12. */
 export function routeLabel(routeKey:string,routeDate:string):string{
  const m=/^week:(.+):(\d{4})-(\d{2})-(\d{2})$/.exec(routeKey);
  const name=(m?m[1]:routeKey).toLowerCase().replace(/(^|[\s–-])(\p{L})/gu,(_,a:string,b:string)=>a+b.toUpperCase());
  const date=m?`${m[4]}/${m[3]}`:(routeDate?`${routeDate.slice(8,10)}/${routeDate.slice(5,7)}`:'');
- return date?`Ruta ${name} · semana del ${date}`:`Ruta ${name}`;
+ return date?`Ruta ${name} · recorrido desde el ${date}`:`Ruta ${name}`;
 }
 /** «Lista A — Vafri (bruto)» → «Lista A»: sellers never see a company. */
 export const listLabel=(name:string)=>/^Lista [A-Z]\b/.exec(name)?.[0]??name;

@@ -1,10 +1,10 @@
 'use client';
 import {useEffect, useId, useRef, useState, type Ref} from 'react';
 import styles from './ProductPicker.module.css';
-import {splitProduct} from './Slip';
+import {ProductTags,splitProduct} from './Slip';
 import {unitLabel} from '@/lib/pieces';
 
-export type PickerProduct = {id:number; name:string; code:string; uom:string; available?:number};
+export type PickerProduct = {id:number; name:string; code:string; uom:string; available?:number; key?:string; brand?:string; formula?:string};
 export type ProductPickerProps<T extends PickerProduct> = {
  query:string;
  /** Exact query that produced options. Do not relabel old results with a new query. */
@@ -57,7 +57,7 @@ export function ProductPicker<T extends PickerProduct>({query,resultsQuery,optio
   <ul id={`${id}-list`} role="listbox" aria-label="Productos" hidden={!visible||!options.length} className={styles.list}>
    {visible&&options.map((product,i)=><li key={product.id} id={`${id}-option-${product.id}`} role="option" ref={index===i?activeOption:undefined} aria-selected={index===i}
     onMouseDown={e=>e.preventDefault()} onClick={()=>choose(product)} className={styles.option}>
-    {(()=>{const p=splitProduct(product.name,product.code);return <><span className={styles.clave}>{p.clave||'Sin clave'}</span><strong>{p.name}</strong><span className={styles.uom}>{unitLabel(product.uom)}</span></>;})()}
+    {(()=>{const p=splitProduct(product.name,product.code);return <><span className={styles.clave}>{product.key?.trim()||p.clave||'Sin clave'}</span><strong>{p.name}</strong><ProductTags formula={product.formula} brand={product.brand}/><span className={styles.uom}>{unitLabel(product.uom)}</span></>;})()}
     {product.available!==undefined&&<small>{product.available<=0?'Sin existencia':`Disponible: ${product.available}`}</small>}
    </li>)}
   </ul>

@@ -8,7 +8,7 @@ import s from './CustomerApplication.module.css';
 const EMPTY:ApplicationDraft={businessName:'',contactName:'',phone:'',address:'',routeNotes:''};
 const STEPS=['Negocio','Contacto','Para Atención','Revisar'] as const;
 const FIELDS:Record<number,(keyof ApplicationDraft)[]>={0:['businessName','address'],1:['contactName','phone'],2:['routeNotes']};
-const ERRORS:Record<string,string>={revision_conflict:'Tu acceso cambió. Actualiza la página y vuelve a intentar.',idempotency_conflict:'Esta solicitud ya se envió con otros datos. Actualiza la lista.',invalid_transition:'Esa solicitud ya no se puede corregir. Actualiza la lista.',scope_mismatch:'La solicitud no corresponde a tu ruta. Actualiza la lista.',forbidden:'Tu acceso no permite registrar altas en esta empresa.',assignment_required:'Necesitas una carga vigente en esta empresa para registrar altas.',
+const ERRORS:Record<string,string>={revision_conflict:'Tu acceso cambió. Actualiza la página y vuelve a intentar.',idempotency_conflict:'Esta solicitud ya se envió con otros datos. Actualiza la lista.',invalid_transition:'Esa solicitud ya no se puede corregir. Actualiza la lista.',scope_mismatch:'La solicitud no corresponde a tu ruta. Actualiza la lista.',forbidden:'Tu acceso no permite registrar altas.',assignment_required:'Necesitas una carga vigente para registrar altas.',
  weekly_close_conflict:'La semana de tu carga ya está en cierre; registra el alta la próxima semana.',version_conflict:'La solicitud cambió. Actualiza y vuelve a intentar.',invalid_request:'Odoo no aceptó los datos. Revisa los campos.'};
 
 /** Steps keep the form short on a phone; nothing reloads while typing (refresh only after sending or «Actualizar»). */
@@ -66,7 +66,7 @@ export function CustomerApplication(){
   <section className={s.card} aria-labelledby="mis"><div className={s.listHead}><h2 id="mis">Mis solicitudes</h2><button type="button" className={s.secondary} onClick={()=>setRevision(n=>n+1)}>Actualizar</button></div>
    {listError&&<p role="alert" className={s.error}>{listError}</p>}
    {!apps&&!listError&&<p role="status" className={s.hint}>Consultando…</p>}
-   {apps&&!apps.length&&<p className={s.hint}>Todavía no envías altas en esta empresa.</p>}
+   {apps&&!apps.length&&<p className={s.hint}>Todavía no envías altas.</p>}
    {apps&&<ul className={s.list}>{apps.map(a=><li key={a.id}><div><strong>{a.businessName}</strong><small>{a.contactName} · {a.phone}</small>
     {a.state==='returned'&&a.reason&&<small className={s.reason}>Motivo: {a.reason}</small>}</div>
     <span className={`${s.badge} ${s[a.state]}`}>{STATE_LABEL[a.state]}</span>
