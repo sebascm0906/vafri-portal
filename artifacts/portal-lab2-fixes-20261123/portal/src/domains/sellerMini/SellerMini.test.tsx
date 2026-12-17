@@ -51,3 +51,5 @@ it('repeats the navigation links only outside the portal shell (owner 11/12: the
  expect(screen.queryByRole('link',{name:/Solicitudes de mercancía/})).toBeNull();
  expect(screen.getByRole('heading',{name:'Mi minialmacén'})).toBeTruthy();
 });
+it('no muestra al vendedor las empresas de su recorrido ni la empresa propietaria',async()=>{state.session=sellerSession();vi.stubGlobal('fetch',vi.fn(async()=>reply()));render(<SellerMini/>);await screen.findByText('Producto sintético');
+ expect(screen.queryByText(/MEF sintética|Otra sintética/)).toBeNull();expect(screen.queryByLabelText('Empresas de tu recorrido')).toBeNull();expect(screen.queryByText(/propietari/i)).toBeNull();});
