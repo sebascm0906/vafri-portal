@@ -130,12 +130,13 @@ export const ERRORS:Record<string,string>={
  credit_requires_invoice:'La venta a crédito requiere factura de Fricciones. Marca «Con factura» o véndela de contado.',
 };
 
-/** «week:MORELIA:2026-11-30» → «Ruta Morelia · semana del 30/11» (owner 2026-11-29: no internal codes for sellers). */
+/** «week:MORELIA:2026-11-30» → «Ruta Morelia · recorrido desde el 30/11» (owner 2026-11-29: no internal codes for sellers).
+ The route stays open until Gerencia closes it (07/12), so «semana del 30/11» read as an old week on 17/12. */
 export function routeLabel(routeKey:string,routeDate:string):string{
  const m=/^week:(.+):(\d{4})-(\d{2})-(\d{2})$/.exec(routeKey);
  const name=(m?m[1]:routeKey).toLowerCase().replace(/(^|[\s–-])(\p{L})/gu,(_,a:string,b:string)=>a+b.toUpperCase());
  const date=m?`${m[4]}/${m[3]}`:(routeDate?`${routeDate.slice(8,10)}/${routeDate.slice(5,7)}`:'');
- return date?`Ruta ${name} · semana del ${date}`:`Ruta ${name}`;
+ return date?`Ruta ${name} · recorrido desde el ${date}`:`Ruta ${name}`;
 }
 /** «Lista A — Vafri (bruto)» → «Lista A»: sellers never see a company. */
 export const listLabel=(name:string)=>/^Lista [A-Z]\b/.exec(name)?.[0]??name;

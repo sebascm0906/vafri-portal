@@ -139,7 +139,7 @@ it('muestra todo el catálogo del minialmacén y explica ofertas bloqueadas sin 
  expect((screen.getByLabelText('Cantidad de Artículo sin origen') as HTMLInputElement).disabled).toBe(true);
  expect(screen.getByText(/Sin precio autorizado/)).toBeTruthy();expect(screen.getByText(/Sin origen autorizado/)).toBeTruthy();
  expect((screen.getByLabelText('Cantidad de Artículo adicional') as HTMLInputElement).max).toBe('100');
- expect(screen.getByText(/100 Pieza/)).toBeTruthy();
+ expect(screen.getByText(/100 pzas/)).toBeTruthy();
  fireEvent.change(screen.getByLabelText('Cantidad de Artículo adicional'),{target:{value:'1'}});
  expect((screen.getByLabelText('Descuento de la nota') as HTMLSelectElement).options.length).toBe(4);
 });
