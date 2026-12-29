@@ -217,3 +217,46 @@ it('sends FV that is not tacón to Vafri, Bodega 2, and keeps a bodega chosen by
  await set(/^Marca \*/,'TL');expect(bodega()).toBe('1');
  await set(/^Marca \*/,'FV');await set(/^Bodega \*/,'10');await set(/^Tipo/,'Pasta Tacon');expect(bodega()).toBe('10');
 });
+
+const identifierCodes={unknown:'XX',brands:{IATCO:'IA'},products:[{code:'MC',label:'Partes de clutch'}],formulas:{MC:['DC','LD']}};
+const identity={category:'IAMCDC',complete:true,clave:'15104SB20',difference:'T',identifier:'IAMCDC-15104SB20-T',state:'ok',message:'',products:[]};
+async function identify(answer:Record<string,unknown>){
+ const urls:string[]=[];
+ vi.stubGlobal('fetch',vi.fn(async(path:string)=>{
+  if(path==='/portal/product-onboarding')return json({...options,identifierCodes});
+  urls.push(path);
+  return json({scope,clave:'1510-4SB-20',brand:'IATCO',formula:'',suggestedCompanyRole:'fv',duplicates:[],similar:[],legacyMinimum:null,identity:{...identity,...answer}});
+ }));
+ render(view());
+ fireEvent.change(await screen.findByLabelText(/^Clave \*/),{target:{value:'1510-4SB-20'}});
+ fireEvent.change(screen.getByLabelText(/^Marca \*/),{target:{value:'IATCO'}});
+ fireEvent.change(screen.getByLabelText(/^FMSI/),{target:{value:'15104SB200T'}});
+ fireEvent.change(screen.getByLabelText(/^Código de producto/),{target:{value:'MC'}});
+ fireEvent.change(screen.getByLabelText(/^Código de fórmula/),{target:{value:'dc'}});
+ fireEvent.blur(screen.getByLabelText(/^Código de fórmula/));
+ return urls;
+}
+it('shows the identifier Odoo proposes for the codes on screen',async()=>{
+ const urls=await identify({});
+ const shown=await screen.findByRole('status',{name:'Identificador propuesto'});
+ expect(shown.textContent).toContain('IAMCDC-15104SB20-T');
+ expect(shown.textContent).toContain('diferenciador T');
+ const q=new URL(urls[0],'https://x').searchParams;
+ expect([q.get('fmsi'),q.get('productCode'),q.get('formulaCode')]).toEqual(['15104SB200T','MC','DC']);
+ // Any change of what forms the identifier takes the old proposal away.
+ fireEvent.change(screen.getByLabelText(/^FMSI/),{target:{value:'15104SB200K'}});
+ expect(screen.queryByRole('status',{name:'Identificador propuesto'})).toBeNull();
+});
+it('shows the alert, the missing codes and the technical support message',async()=>{
+ await identify({complete:false,identifier:'IAMCXX-15104SB20',state:'alert',message:'ya existe con otro categorizador'});
+ const shown=await screen.findByRole('status',{name:'Identificador propuesto'});
+ expect(shown.textContent).toContain('XX es un código que falta');
+ expect(shown.textContent).toContain('ya existe con otro categorizador');
+ cleanup();
+ await identify({identifier:'',state:'support',message:'contacta a servicio técnico para resolverlo'});
+ expect((await screen.findByRole('alert')).textContent).toContain('servicio técnico');
+});
+it('sends the codes only to an Odoo that knows them',()=>{
+ expect('productCode' in productPayload(EMPTY,{})).toBe(false);
+ expect(productPayload({...EMPTY,productCode:'MC',formulaCode:'DC'},{identifierCodes})).toMatchObject({productCode:'MC',formulaCode:'DC'});
+});

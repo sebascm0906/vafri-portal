@@ -4,7 +4,7 @@ import type {PortalScope} from '@/auth/portal-api';
 export type Scope = {identityId:string;accessId:string;companyId:string};
 export type LinkOption = {id:string;label:string;location:string};
 export type CompanyOption = {id:string;name:string;role:'vafri'|'fv';allowed:boolean;listA:{id:string;name:string}|null;links:LinkOption[];suggestedLinkId:string|null};
-export type Summary = {createdAt:string;productId:string;name:string;code:string;brand:string;formula:string;ownerCompanyName:string;bodega:string;priceA:string;minimum:string;initialQuantity:string;actorName:string;role:string;minimumSource?:string};
+export type Summary = {createdAt:string;productId:string;name:string;code:string;brand:string;formula:string;ownerCompanyName:string;bodega:string;priceA:string;minimum:string;initialQuantity:string;actorName:string;role:string;minimumSource?:string;identifier?:string};
 /** Owner rule 03/12: minimum = legacy costo mínimo; else Lista A minus the brand discounts; else Lista A. Always editable. */
 export type MinimumSource='legacy'|'brand'|'none';
 export type MinimumRule={discountPct:number;promptPaymentPct:number};
@@ -12,25 +12,28 @@ export type LegacyMinimum={value:string;legacyId:string;clave:string;fmsi:string
 export type MinimumProposal={value:string;source:MinimumSource;label:string;detail:string};
 /** FV that is not tacón is kept in Bodega 2 (Vafri, 2026-12-16). Absent on an older Odoo. */
 export type SecondBodega={brand:string;linkId:string;taconFormulas:string[]};
+/** Identifier CATEGORIZADOR-CLAVE[-DIFERENCIADOR] (owner 2026-12-28). Odoo owns the rule; absent on an older Odoo. */
+export type IdentifierCodes={unknown:string;brands:Record<string,string>;products:{code:string;label:string}[];formulas:Record<string,string[]>};
+export type Identity={category:string;complete:boolean;clave:string;difference:string;identifier:string;state:'ok'|'alert'|'blocked'|'support';message:string;products:Match[]};
 export type Options = {scope:Scope;role:'management'|'submanagement';canCreate:boolean;companies:CompanyOption[];brands:{name:string;companyRole:'vafri'|'fv'}[];
  secondBodega?:SecondBodega|null;vafriBrands:string[];fortroLines:string[];formulas:string[];variantFormulas:string[];types:string[];subtypes:string[];aliasesEnabled:boolean;recent:Summary[];
- minimumRules:Record<string,MinimumRule>;brandSpelling:Record<string,string>};
+ minimumRules:Record<string,MinimumRule>;brandSpelling:Record<string,string>;identifierCodes?:IdentifierCodes};
 export type Match = {id:string;code:string;name:string;brand:string;formula:string;active:boolean;operational:boolean;bodega:string;reason:string};
-export type Check = {scope:Scope;clave:string;brand:string;formula:string;suggestedCompanyRole:'vafri'|'fv'|null;duplicates:Match[];similar:Match[];legacyMinimum:LegacyMinimum|null};
+export type Check = {scope:Scope;clave:string;brand:string;formula:string;suggestedCompanyRole:'vafri'|'fv'|null;duplicates:Match[];similar:Match[];legacyMinimum:LegacyMinimum|null;identity?:Identity};
 export type Plan = {name:string;code:string;clave:string;brand:string;formula:string;template:{action:'new'|'extend';id:string|null;name:string;variant:boolean};
  ownerCompany:{id:string;name:string;role:string;suggestedRole:string};link:LinkOption;reference:{id:string;code:string;name:string;uom:string;category:string};
  prices:{cost:string;A:string;B:string;C:string;minimum:string};minimumProposal:MinimumProposal;lists:{companyName:string;listName:string}[];taxes:{companyName:string;name:string}[];
- weightKg:string;initialQuantity:string;uom:string;type:string;subtype:string;fmsi:string;legacyKey:string;barcode:string;aliases:string[];similar:Match[];warnings:string[]};
+ weightKg:string;initialQuantity:string;uom:string;type:string;subtype:string;fmsi:string;legacyKey:string;barcode:string;aliases:string[];similar:Match[];warnings:string[];identifier?:string};
 export type FieldError = {field:string;message:string};
-export type Checks = {supplyRequest:boolean;warehouse:boolean;priceVafri:boolean;priceFricciones:boolean;minimum:boolean;stock:boolean;taxes?:boolean};
+export type Checks = {supplyRequest:boolean;warehouse:boolean;priceVafri:boolean;priceFricciones:boolean;minimum:boolean;stock:boolean;taxes?:boolean;identifier?:boolean};
 export type Submit =
  | {ok:true;mode:'preview';scope:Scope;requestId:string;plan:Plan}
  | {ok:true;mode:'create';scope:Scope;requestId:string;plan:Plan;product:{id:string;templateId:string;code:string;displayName:string};checks:Checks;summary:Summary;replay?:boolean}
  | {ok:false;mode:'preview'|'create';scope:Scope;requestId:string;errors:FieldError[]};
 
-export type Form = {clave:string;brand:string;formula:string;legacyKey:string;fmsi:string;barcode:string;description:string;type:string;subtype:string;
+export type Form = {clave:string;brand:string;formula:string;legacyKey:string;fmsi:string;barcode:string;description:string;type:string;subtype:string;productCode:string;formulaCode:string;
  ownerCompanyId:string;linkId:string;cost:string;priceA:string;minimum:string;weightKg:string;initialQuantity:string;aliases:string};
-export const EMPTY:Form = {clave:'',brand:'',formula:'',legacyKey:'',fmsi:'',barcode:'',description:'',type:'',subtype:'',ownerCompanyId:'',linkId:'',
+export const EMPTY:Form = {clave:'',brand:'',formula:'',legacyKey:'',fmsi:'',barcode:'',description:'',type:'',subtype:'',productCode:'',formulaCode:'',ownerCompanyId:'',linkId:'',
  cost:'',priceA:'',minimum:'',weightKg:'',initialQuantity:'',aliases:''};
 
 const MONEY=/^(0|[1-9][0-9]{0,8})(\.[0-9]{1,2})?$/;
@@ -44,10 +47,14 @@ export function sameScope(value:unknown,scope:PortalScope):value is Scope{
 const link=(v:unknown):v is LinkOption=>object(v)&&id(v.id)&&str(v.label)&&str(v.location);
 const match=(v:unknown):v is Match=>object(v)&&id(v.id)&&['code','name','brand','formula','bodega','reason'].every(k=>str(v[k]))&&typeof v.active==='boolean'&&typeof v.operational==='boolean';
 const summary=(v:unknown):v is Summary=>object(v)&&['createdAt','productId','name','code','brand','formula','ownerCompanyName','bodega','priceA','minimum','initialQuantity','actorName','role'].every(k=>str(v[k]))
- &&(v.minimumSource===undefined||str(v.minimumSource));
+ &&(v.minimumSource===undefined||str(v.minimumSource))&&(v.identifier===undefined||str(v.identifier));
 const pct=(v:unknown)=>typeof v==='number'&&Number.isInteger(v)&&v>=0&&v<100;
 const legacyMinimum=(v:unknown):v is LegacyMinimum=>object(v)&&['value','legacyId','clave','fmsi','formula','brand','price'].every(k=>str(v[k]))&&MONEY.test(v.value as string)
  &&typeof v.count==='number';
+const identity=(v:unknown):v is Identity=>object(v)&&['category','clave','difference','identifier','message'].every(k=>str(v[k]))&&typeof v.complete==='boolean'
+ &&['ok','alert','blocked','support'].includes(v.state as string)&&Array.isArray(v.products)&&v.products.every(match);
+const identifierCodes=(v:unknown):v is IdentifierCodes=>object(v)&&str(v.unknown)&&object(v.brands)&&Object.values(v.brands).every(str)
+ &&Array.isArray(v.products)&&v.products.every(p=>object(p)&&str(p.code)&&str(p.label))&&object(v.formulas)&&Object.values(v.formulas).every(strings);
 const proposal=(v:unknown):v is MinimumProposal=>object(v)&&['legacy','brand','none'].includes(v.source as string)&&str(v.value)&&str(v.label)&&str(v.detail);
 export function validOptions(v:unknown,scope:PortalScope):v is Options{
  if(!object(v)||!sameScope(v.scope,scope)||!['management','submanagement'].includes(v.role as string)||typeof v.canCreate!=='boolean'||typeof v.aliasesEnabled!=='boolean')return false;
@@ -58,15 +65,17 @@ export function validOptions(v:unknown,scope:PortalScope):v is Options{
  if(!object(v.minimumRules)||!Object.values(v.minimumRules).every(r=>object(r)&&pct(r.discountPct)&&pct(r.promptPaymentPct)))return false;
  if(v.secondBodega!==undefined&&v.secondBodega!==null&&!(object(v.secondBodega)&&str(v.secondBodega.brand)&&id(v.secondBodega.linkId)&&strings(v.secondBodega.taconFormulas)))return false;
  if(!object(v.brandSpelling)||!Object.values(v.brandSpelling).every(str))return false;
+ if(v.identifierCodes!==undefined&&!identifierCodes(v.identifierCodes))return false;
  return Array.isArray(v.recent)&&v.recent.every(summary);
 }
 export function validCheck(v:unknown,scope:PortalScope):v is Check{
  return object(v)&&sameScope(v.scope,scope)&&str(v.clave)&&str(v.brand)&&str(v.formula)&&(v.suggestedCompanyRole===null||['vafri','fv'].includes(v.suggestedCompanyRole as string))
   &&Array.isArray(v.duplicates)&&v.duplicates.every(match)&&Array.isArray(v.similar)&&v.similar.every(match)
-  &&(v.legacyMinimum===null||legacyMinimum(v.legacyMinimum));
+  &&(v.legacyMinimum===null||legacyMinimum(v.legacyMinimum))&&(v.identity===undefined||identity(v.identity));
 }
 function plan(v:unknown):v is Plan{
  if(!object(v)||!['name','code','clave','brand','formula','weightKg','initialQuantity','uom','type','subtype','fmsi','legacyKey','barcode'].every(k=>str(v[k])))return false;
+ if(v.identifier!==undefined&&!str(v.identifier))return false;
  const t=v.template,o=v.ownerCompany,p=v.prices,r=v.reference;
  if(!object(t)||!['new','extend'].includes(t.action as string)||typeof t.variant!=='boolean'||!str(t.name)||!(t.id===null||id(t.id)))return false;
  if(!object(o)||!id(o.id)||!str(o.name)||!link(v.link)||!object(r)||!id(r.id)||!['code','name','uom','category'].every(k=>str(r[k])))return false;
@@ -85,9 +94,10 @@ export function validSubmit(v:unknown,scope:PortalScope,requestId:string,mode:'p
 }
 
 /** The exact wire body the server validates (strings only; it normalizes spaces and case). */
-export function productPayload(form:Form){
- const {aliases,...rest}=form;
- return {...rest,aliases:aliases.split(/[\n,;]+/).map(a=>a.trim()).filter(Boolean)};
+export function productPayload(form:Form,options?:Pick<Options,'identifierCodes'>){
+ const {aliases,productCode,formulaCode,...rest}=form;
+ // An Odoo without the identifier rejects unknown fields.
+ return {...rest,...(options?.identifierCodes?{productCode,formulaCode}:{}),aliases:aliases.split(/[\n,;]+/).map(a=>a.trim()).filter(Boolean)};
 }
 export function companyForBrand(brand:string,options:Pick<Options,'vafriBrands'|'companies'>){
  const key=brand.trim().toUpperCase();

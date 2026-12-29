@@ -16,7 +16,7 @@ import {unitLabel} from '@/lib/pieces';
  */
 const headers=(scope:PortalScope)=>({'X-Vafri-Company':scope.companyId,'X-Vafri-Identity':scope.identityId,'X-Vafri-Access':scope.accessId});
 const CHECK_LABELS={supplyRequest:'Aparece en «Solicitar mercancía»',warehouse:'Aparece en Almacén (Bodegas y Solicitudes)',priceVafri:'Precio en Lista A de Vafri',
- priceFricciones:'Precio en Lista A de Fricciones',minimum:'Precio mínimo en las dos empresas',stock:'Existencia inicial registrada',taxes:'IVA 16 % incluido en las dos empresas'} as const;
+ priceFricciones:'Precio en Lista A de Fricciones',minimum:'Precio mínimo en las dos empresas',stock:'Existencia inicial registrada',taxes:'IVA 16 % incluido en las dos empresas',identifier:'Identificador asignado'} as const;
 
 export function ProductOnboarding(){
  const scope=useContext(PortalScopeContext);
@@ -61,11 +61,12 @@ function ScopedOnboarding({scope}:{scope:PortalScope}){
     const company=companyForBrand(next.brand,options);
     if(company){next.ownerCompanyId=company.id;next.linkId=suggestedLink(next,company,options);}
    }
+   if(key==='productCode')next.formulaCode='';
    if(key==='ownerCompanyId'&&options){const company=options.companies.find(c=>c.id===value);next.linkId=company?suggestedLink(next,company,options):'';}
    return next;
   });
   setPreview(null);setErrors(es=>es.filter(e=>e.field!==key));setError('');
-  if(['clave','brand','formula','legacyKey'].includes(key))setCheck(null);
+  if(['clave','brand','formula','legacyKey','fmsi','type','productCode','formulaCode'].includes(key)){checkEpoch.current++;setCheck(null);}
   if(key==='minimum')setMinimumEdited(true);
  },[companyTouched,options]);
 
@@ -74,7 +75,8 @@ function ScopedOnboarding({scope}:{scope:PortalScope}){
   if(!options||!form.clave.trim()||!form.brand.trim())return;
   const epoch=++checkEpoch.current;
   try{
-   const q=new URLSearchParams({clave:form.clave.trim(),brand:form.brand.trim(),formula:form.formula.trim(),legacyKey:form.legacyKey.trim()});
+   const q=new URLSearchParams({clave:form.clave.trim(),brand:form.brand.trim(),formula:form.formula.trim(),legacyKey:form.legacyKey.trim(),
+    ...(options.identifierCodes?{fmsi:form.fmsi.trim(),type:form.type.trim(),productCode:form.productCode,formulaCode:form.formulaCode}:{})});
    const r=await fetch('/portal/product-onboarding/check?'+q,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(30000),headers:headers(scope)});
    const v:unknown=await r.json().catch(()=>null);
    if(!mounted.current||epoch!==checkEpoch.current)return;
@@ -113,7 +115,7 @@ function ScopedOnboarding({scope}:{scope:PortalScope}){
   const local=localErrors(current,options);
   setErrors(local);setError('');setCreated(null);
   if(local.length)return;
-  const payload=JSON.stringify(productPayload(current)),requestId=crypto.randomUUID();
+  const payload=JSON.stringify(productPayload(current,options)),requestId=crypto.randomUUID();
   setBusy(true);
   try{
    const result=await send('preview',payload,requestId);
@@ -150,6 +152,7 @@ function ScopedOnboarding({scope}:{scope:PortalScope}){
  const field=(key:keyof Form,label:string,props:React.InputHTMLAttributes<HTMLInputElement>={},hint?:string,checks=false)=>
   <Field label={label} value={shown[key]} error={fieldError(key)} hint={hint} input={props} onBlur={checks?blurCheck:undefined} onChange={v=>update(key,v)}/>;
  const plan=preview?.result.plan;
+ const codes=options.identifierCodes,identity=check?.identity;
 
  return <main className={s.page}>
   <p className={s.eyebrow}>Catálogo · {options.role==='management'?'Gerencia':'Subgerencia'}</p>
@@ -158,7 +161,7 @@ function ScopedOnboarding({scope}:{scope:PortalScope}){
   {!options.canCreate&&<p role="alert" className={s.error}>Tu acceso no incluye Vafri y Fricciones. El alta escribe precios y mínimos en las dos empresas; pide el acceso a Gerencia.</p>}
   {created&&<section className={s.done} aria-label="Alta registrada">
    <h2>{created.replay?'El alta ya estaba registrada':'Producto dado de alta'}</h2>
-   <p><strong>{created.product.displayName}</strong> · {created.summary.ownerCompanyName} · {created.summary.bodega}</p>
+   <p><strong>{created.product.displayName}</strong> · {created.summary.ownerCompanyName} · {created.summary.bodega}{created.summary.identifier&&<> · {created.summary.identifier}</>}</p>
    <ul className={s.checks}>{Object.entries(created.checks).map(([k,v])=><li key={k} className={v?s.ok:s.bad}>{v?'✓':'✗'} {CHECK_LABELS[k as keyof typeof CHECK_LABELS]??k}</li>)}</ul>
    <button type="button" className={s.secondary} onClick={()=>setCreated(null)}>Dar de alta otro producto</button>
   </section>}
@@ -170,7 +173,7 @@ function ScopedOnboarding({scope}:{scope:PortalScope}){
      {field('brand','Marca *',{maxLength:30,list:'onboarding-brands',autoComplete:'off'},`FORTRO: registra la submarca (${options.fortroLines.join(', ')}).`,true)}
      {field('formula','Fórmula',{maxLength:30,list:'onboarding-formulas',autoComplete:'off'},'VFC, VFB, VFR… Vacía si no aplica.',true)}
      {field('legacyKey','Clave del sistema anterior',{maxLength:40,placeholder:'0073631',autoComplete:'off'},'Opcional. Forma el código interno (MARCA-clave).',true)}
-     {field('fmsi','FMSI',{maxLength:40,autoComplete:'off'},'Opcional.')}
+     {field('fmsi','FMSI',{maxLength:40,autoComplete:'off'},options.identifierCodes?'Si la clave ya existe, el FMSI decide si es otro producto.':'Opcional.',true)}
      {field('barcode','Código de barras',{maxLength:48,inputMode:'numeric',autoComplete:'off'},'Opcional.')}
     </div>
     <datalist id="onboarding-brands">{options.brands.map(b=><option key={b.name} value={b.name}/>)}</datalist>
@@ -185,12 +188,30 @@ function ScopedOnboarding({scope}:{scope:PortalScope}){
     <legend>Descripción</legend>
     <div className={s.grid}>
      <div className={s.wide}>{field('description','Descripción o aplicación (vehículo) *',{maxLength:120,placeholder:'NISSAN PLATINA'})}</div>
-     {field('type','Tipo',{maxLength:60,list:'onboarding-types'})}
+     {field('type','Tipo',{maxLength:60,list:'onboarding-types'},undefined,true)}
      {field('subtype','Subtipo',{maxLength:60,list:'onboarding-subtypes'})}
     </div>
     <datalist id="onboarding-types">{options.types.map(t=><option key={t} value={t}/>)}</datalist>
     <datalist id="onboarding-subtypes">{options.subtypes.map(t=><option key={t} value={t}/>)}</datalist>
    </fieldset>
+   {codes&&<fieldset disabled={!editable||!options.canCreate||!!preview}>
+    <legend>Identificador</legend>
+    <div className={s.grid}>
+     <label className={fieldError('productCode')?s.invalid:undefined}>Código de producto
+      <select value={form.productCode} onBlur={blurCheck} onChange={e=>update('productCode',e.target.value)}>
+       <option value="">Según el tipo</option>{codes.products.map(p=><option key={p.code} value={p.code}>{p.code} · {p.label}</option>)}</select>
+      {fieldError('productCode')&&<span className={s.fieldError}>{fieldError('productCode')}</span>}
+     </label>
+     <Field label="Código de fórmula" value={form.formulaCode} error={fieldError('formulaCode')} hint="2 letras o números. Vacío: según el tipo y la fórmula." onBlur={blurCheck}
+      input={{maxLength:2,list:'onboarding-formula-codes',autoComplete:'off'}} onChange={v=>update('formulaCode',v.toUpperCase())}/>
+    </div>
+    <datalist id="onboarding-formula-codes">{(codes.formulas[form.productCode]??[]).map(f=><option key={f} value={f}/>)}</datalist>
+    {identity?identity.state==='blocked'||identity.state==='support'?<p role="alert" className={s.duplicate}>{identity.message}</p>:
+     <p className={s.hint} role="status" aria-label="Identificador propuesto">Identificador: <strong>{identity.identifier}</strong>
+      {identity.difference&&<> · diferenciador {identity.difference}</>}. {!identity.complete&&<strong className={s.warn}>{codes.unknown} es un código que falta: complétalo antes de confirmar, después ya no cambia. </strong>}
+      {identity.state==='alert'&&<strong className={s.warn}>{identity.message}</strong>}</p>:
+     <p className={s.hint}>Se forma con marca, producto y fórmula, y la clave sin guiones ni espacios.</p>}
+   </fieldset>}
    <fieldset disabled={!editable||!options.canCreate||!!preview}>
     <legend>Empresa y bodega</legend>
     <div className={s.grid}>
@@ -243,6 +264,7 @@ function ScopedOnboarding({scope}:{scope:PortalScope}){
    <p>Todavía no se guarda nada. Si algo no es correcto, corrige y revisa otra vez.</p>
    <dl className={s.summary}>
     <div><dt>Producto</dt><dd>{plan.name}{plan.formula?` · ${plan.formula}`:''}</dd></div>
+    {plan.identifier&&<div><dt>Identificador</dt><dd>{plan.identifier}</dd></div>}
     <div><dt>Código interno</dt><dd>{plan.code}</dd></div>
     <div><dt>Plantilla</dt><dd>{plan.template.action==='extend'?`Se agrega la fórmula ${plan.formula} a «${plan.template.name}»`:plan.template.variant?`Nueva, con la fórmula ${plan.formula} como variante`:'Nueva'}</dd></div>
     <div><dt>Marca · clave</dt><dd>{plan.brand} · {plan.clave}{plan.legacyKey?` (sistema anterior ${plan.legacyKey})`:''}</dd></div>
