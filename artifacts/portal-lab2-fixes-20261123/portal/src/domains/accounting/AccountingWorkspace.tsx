@@ -21,7 +21,7 @@ export function AccountingWorkspace(){
   <div id="accounting-settlement" hidden={active!=='collections'&&active!=='notes'} className={styles.panel}><SettlementWorkspace role="accounting" view={active==='notes'?'notes':'collections'}/></div>
   <div id="accounting-close" hidden={active!=='close'} className={styles.panel}><WeeklyCloseWorkspace role="accounting"/></div>
   <div id="accounting-rif" hidden={active!=='rif'} className={styles.panel}><RifCatalog/></div>
-  <div id="accounting-invoices" hidden={active!=='invoices'} className={styles.panel}><CompanyBillingInventory/></div>
+  <div id="accounting-invoices" hidden={active!=='invoices'} className={styles.panel}><CompanyBillingInventory canConfirm/></div>
   <div id="accounting-discount" hidden={active!=='discount'} className={styles.panel}><InvoiceDiscountWorkspace/></div>
   <div id="accounting-customers" hidden={active!=='customers'} className={styles.panel}><CustomerWorkspace/></div>
  </main>;
