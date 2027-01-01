@@ -40,7 +40,7 @@ const catalog:Record<FeatureRole,Feature[]>={
   feature('Mis registros fiscales','Elegir entre receptores autorizados antes del corte.','Entra a Razones sociales o al detalle de la solicitud.','/distribuidores'),
   feature('Confirmaciones e historial','Consultar decisiones anteriores y bloqueos del corte.','Abre el detalle de la solicitud; una confirmación vencida no se vuelve editable.','/distribuidores'),
   feature('Ayuda y seguimiento','Consultar cómo resolver solicitudes que requieren Atención.','Entra a Ayuda.','/distribuidores'),
-  feature('Nueva solicitud','Preparar una solicitud por las líneas de producto permitidas.','Conectar captura y separación comercial del nuevo modelo.'),
+  feature('Nueva solicitud','Buscar en el catálogo, armar tu solicitud y enviarla antes del corte.','Entra a Nueva solicitud; no aparta existencias ni genera factura.','/distribuidores'),
   feature('Documentos y seguimiento de pago','Consultar los documentos y pagos correspondientes.','Conectar facturación semanal y consulta del emisor correcto.')],
 };
 export function PortalFeatures({role}:{role:FeatureRole}){

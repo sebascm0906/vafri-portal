@@ -5,10 +5,12 @@ import {
   DistributorApi,
   DistributorError,
   type DistributorRequest,
+  type Submitted,
   type DistributorWorkspace,
 } from "./real-api";
 import styles from "./distribuidores.module.css";
 import ui from "./DistributorReal.module.css";
+import { NewRequest } from "./NewRequest";
 import {requestState, cutoffClosed} from "./request-state";
 const format = (value: string, zone: string) =>
   new Intl.DateTimeFormat("es-MX", {
@@ -28,6 +30,15 @@ const message = (error: unknown) => {
           "El corte ya ocurrió. Actualiza para consultar la asignación guardada.",
         revision_conflict:
           "La solicitud cambió en Odoo. Actualiza y revisa la información antes de guardar.",
+        no_open_cutoff:
+          "No hay un corte abierto, así que la solicitud no se envió. Contacta a Atención a Cliente.",
+        product_unavailable:
+          "Un producto de la solicitud ya no está disponible. Contacta a Atención a Cliente.",
+        classification_pending:
+          "Un producto de la solicitud no tiene línea comercial. Contacta a Atención a Cliente.",
+        mixed_request_classes:
+          "La solicitud mezcla misceláneo con pastas o tacón. Contacta a Atención a Cliente para separarla.",
+        empty_request: "La solicitud no tiene productos.",
         invalid_request: "Revisa la selección de factura y razón social.",
         not_found: "Esta solicitud ya no está disponible.",
       } as Record<string, string>
@@ -106,6 +117,8 @@ export function DistributorReal() {
   const [view, setView] = useState<DistributorWorkspace | null>(null);
   const [section, setSection] = useState("Solicitudes");
   const [query, setQuery] = useState("");
+  const [created, setCreated] = useState<string[]>([]);
+  const [api, setApi] = useState<DistributorApi | null>(null);
   const matching =
     view?.requests.filter((row) =>
       [
@@ -172,6 +185,7 @@ export function DistributorReal() {
       .read()
       .then((result) => {
         if (current.active) {
+          setApi(current.api);
           setElapsed(0);
           setView(result);
           setError("");
@@ -233,6 +247,18 @@ export function DistributorReal() {
       if (current.active) setBusy(false);
     }
   }
+  function submitted(result: Submitted) {
+    setElapsed(0);
+    setView(result);
+    setCreated(result.created);
+    setQuery("");
+    setSection("Solicitudes");
+    setNotice(
+      result.created.length > 1
+        ? "Solicitud enviada en dos partes, porque el misceláneo va aparte de pastas y tacón. Falta confirmar la factura de cada una."
+        : "Solicitud enviada. Falta confirmar si requieres factura.",
+    );
+  }
   return (
     <main
       className={`${styles.portal} ${ui.portal}`}
@@ -242,11 +268,14 @@ export function DistributorReal() {
         aria-label="Distribuidores"
         className={ui.navigation}
       >
-        {["Inicio", "Solicitudes", "Razones sociales", "Ayuda"].map((name) => (
+        {["Inicio", ...(view?.ordering ? ["Nueva solicitud"] : []), "Solicitudes", "Razones sociales", "Ayuda"].map((name) => (
           <button
             key={name}
             aria-pressed={section === name}
-            onClick={() => setSection(name)}
+            onClick={() => {
+              setSection(name);
+              setNotice("");
+            }}
           >
             {name}
           </button>
@@ -285,6 +314,22 @@ export function DistributorReal() {
           </button>
         </section>
       )}
+      {view?.ordering && api && scope && (
+        <div hidden={section !== "Nueva solicitud"}>
+          <NewRequest
+            key={scope.accessId}
+            api={api}
+            ordering={view.ordering}
+            closed={
+              !view.ordering.period ||
+              Date.parse(view.ordering.period.cutoff) <=
+                Date.parse(view.serverNow) + elapsed
+            }
+            disabled={busy || blocked}
+            onSent={submitted}
+          />
+        </div>
+      )}
       {view && section === "Razones sociales" && (
         <section className={styles.card}>
           <h2>Razones sociales autorizadas</h2>
@@ -305,6 +350,13 @@ export function DistributorReal() {
       {section === "Ayuda" && (
         <section className={styles.card}>
           <h2>Ayuda</h2>
+          {view?.ordering && (
+            <p>
+              En Nueva solicitud busca por clave, FMSI, marca o nombre, agrega
+              las piezas y envía. No aparta existencias. Si te equivocas
+              después de enviar, contacta a Atención a Cliente.
+            </p>
+          )}
           <p>
             Confirma si requieres factura y selecciona una razón social
             autorizada. Puedes cambiar la asignación hasta el corte indicado en
@@ -349,12 +401,17 @@ export function DistributorReal() {
                     ? `Corte: ${format(row.cutoff, row.timeZone)} (${row.timeZone})`
                     : "Sin corte configurado. Contacta a Atención a Cliente."}
                 </p>
-                <details className={ui.detail}><summary>Ver detalle y asignación · {row.lines.length} {row.lines.length === 1 ? "producto" : "productos"}</summary>
+                <details className={ui.detail} open={created.includes(row.id) || undefined}><summary>Ver detalle y asignación · {row.lines.length} {row.lines.length === 1 ? "producto" : "productos"}</summary>
                 <ul>
                   {row.lines.map((line, index) => (
                     <li key={index}>
                       {line.description} · {line.code} · Cantidad:{" "}
-                      {line.quantity}
+                      {line.quantity}{" "}
+                      {line.unit
+                        ? line.unit === "pieza" && line.quantity !== 1
+                          ? "piezas"
+                          : line.unit
+                        : "(unidad sin especificar)"}
                     </li>
                   ))}
                 </ul>

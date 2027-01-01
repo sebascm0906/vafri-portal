@@ -20,7 +20,21 @@
 .detail summary { cursor:pointer; padding:14px 0; min-height:48px; color:var(--primary); font-size:14px; font-weight:600; }
 .detail ul { padding-left:20px; font-size:14px; line-height:1.65; }
 .portal :focus-visible { outline:3px solid var(--info); outline-offset:3px; }
+.order { display:grid; gap:20px; }
+.order > section { border-radius:var(--radius-sm); padding:20px 24px; }
+.portal .products { list-style:none; padding:0; margin:12px 0; }
+.portal .results { max-height:440px; overflow-y:auto; }
+.products li { display:flex; align-items:center; gap:16px; margin:0; padding:12px 0; border-bottom:1px solid var(--line); font-size:14px; }
+.products li > span { flex:1; min-width:0; overflow-wrap:anywhere; }
+.products li > button { flex-shrink:0; }
+.products small { display:block; color:var(--muted); font-size:13px; margin-top:4px; }
+.products .problem { color:var(--danger); font-weight:600; }
+.portal .quantity { width:96px; flex-shrink:0; font-size:13px; gap:4px; }
 @media(max-width:600px){
+ .order > section { padding:16px; }
+ .order .products li { flex-wrap:wrap; gap:10px 12px; }
+ .order [aria-label="Tu lista"] li > span { flex-basis:100%; }
+
  .portal { padding:0 16px 40px; gap:16px; }
  .portal h1 { font-size:27px; overflow-wrap:anywhere; }
  .portal h2 { font-size:18px; }
