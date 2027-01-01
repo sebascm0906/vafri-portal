@@ -97,6 +97,11 @@ describe('Nestor 11/12: FORTRO list pasted as clave, marca, cantidad',()=>{
   expect(resolveLine(line('F226 FORTRO 1'),[f226])).toMatchObject({kind:'found',product:{id:11}});
   expect(resolveLine(line('R1478F 100'),[r1478])).toMatchObject({kind:'found',product:{id:10}});
  });
+ it('with the identifier as code, the clave, the brand and both codes still resolve',()=>{
+  const x={id:20,code:'FTRBXX-R1478F',internalCode:'CAT-MEF-303-FORTRO-R1478F',name:'[FTRBXX-R1478F] R1478 · R CON GOTA'};
+  for(const typed of ['R1478F\tFORTRO\t100','R1478F 100','FTRBXX-R1478F 100','CAT-MEF-303-FORTRO-R1478F 100'])expect(resolveLine(line(typed),[x])).toMatchObject({kind:'found',product:{id:20}});
+  expect(claveOf(x)).toBe('R1478');
+ });
  it('the catalog key Odoo sends is exact',()=>{
   expect(resolveLine(line('R14950CPF FORTRO 700'),[{id:15,code:'MEF-305',name:'R14950CP · REMACHE GOTA',key:'R14950CPF',brand:'FORTRO'}])).toMatchObject({kind:'found',product:{id:15}});
  });
