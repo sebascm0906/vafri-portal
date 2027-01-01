@@ -1,4 +1,5 @@
 'use client';
+import {productName} from '../productName';
 import {useContext,useEffect,useRef,useState} from 'react';
 import {PortalApi,type PortalScope} from '@/auth/portal-api';
 import {PortalWorkspaceContext} from '@/auth/portal-workspace-context';
@@ -75,7 +76,7 @@ export function RecordForm({scope,canRecord,currency,warehouses,onDone}:RecordPr
     if(!mounted.current)return;
     if(outcome.status==='confirmed'){
      clearPending(scope,payload);setPending(null);setKind(null);
-     onDone(`${outcome.record.action==='entry'?'Entrada registrada':'Ajuste registrado'}: ${quantity(outcome.record.quantity)} ${unitLabel(outcome.record.uom)} de ${outcome.record.productName}.`);
+     onDone(`${outcome.record.action==='entry'?'Entrada registrada':'Ajuste registrado'}: ${quantity(outcome.record.quantity)} ${unitLabel(outcome.record.uom)} de ${productName(outcome.record.productName)}.`);
     }else if(outcome.status==='rejected'){
      clearPending(scope,payload);setPending(null);setKind(null);setError(errorMessage(outcome.code,'El registro fue rechazado sin modificar existencias.'));
     }else setError(errorMessage(outcome.code,'No se confirmó el resultado. Conservamos el registro; reintenta el mismo para recuperarlo.'));
